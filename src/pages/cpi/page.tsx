@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import CPIHeader from './components/CPIHeader';
 import OperationalDomains from './components/OperationalDomains';
 import RealTimeFeed from './components/RealTimeFeed';
@@ -19,7 +20,27 @@ const tabs: { id: Tab; label: string; icon: string; badge?: string; badgeColor?:
 ];
 
 export default function CPIPage() {
-  const [activeTab, setActiveTab] = useState<Tab>('command');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const initialTab = tabs.some((tab) => tab.id === requestedTab) ? requestedTab as Tab : 'command';
+  const [activeTab, setActiveTab] = useState<Tab>(initialTab);
+
+  useEffect(() => {
+    if (requestedTab && tabs.some((tab) => tab.id === requestedTab)) {
+      setActiveTab(requestedTab as Tab);
+    } else if (!requestedTab) {
+      setActiveTab('command');
+    }
+  }, [requestedTab]);
+
+  const selectTab = (tab: Tab) => {
+    setActiveTab(tab);
+    if (tab === 'command') {
+      setSearchParams({}, { replace: true });
+    } else {
+      setSearchParams({ tab }, { replace: true });
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background font-sans">
@@ -31,7 +52,7 @@ export default function CPIPage() {
             {tabs.map((tab) => (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => selectTab(tab.id)}
                 className={`flex items-center space-x-2 px-4 py-4 text-sm font-semibold border-b-2 transition-all duration-200 cursor-pointer whitespace-nowrap ${
                   activeTab === tab.id
                     ? 'border-ai-600 text-ai-700'
