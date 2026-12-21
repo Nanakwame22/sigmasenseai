@@ -22,9 +22,9 @@ const menuItems = [
     icon: 'ri-heart-pulse-line',
     submenu: [
       { label: 'CPI Command Center', path: '/dashboard/cpi', icon: 'ri-heart-pulse-line' },
-      { label: 'Clinical Intelligence', path: '/dashboard/cpi/clinical-intelligence', icon: 'ri-brain-line' },
-      { label: 'Healthcare Workflows', path: '/dashboard/cpi/workflows', icon: 'ri-git-branch-line' },
-      { label: 'Health Integrations', path: '/dashboard/cpi/integrations', icon: 'ri-links-line' },
+      { label: 'Clinical Intelligence', path: '/dashboard/cpi?tab=intelligence', icon: 'ri-brain-line' },
+      { label: 'Healthcare Workflows', path: '/dashboard/cpi?tab=workflows', icon: 'ri-git-branch-line' },
+      { label: 'Health Integrations', path: '/dashboard/cpi?tab=integrations', icon: 'ri-links-line' },
     ],
   },
   {
@@ -92,6 +92,20 @@ const menuItems = [
   },
 ];
 
+const queryVariantPaths = new Set(
+  menuItems
+    .flatMap((section) => section.submenu || [])
+    .filter((item) => item.path.includes('?'))
+    .map((item) => item.path.split('?')[0])
+);
+
+const matchesMenuPath = (itemPath: string, pathname: string, search: string) => {
+  const [itemPathname, itemSearch = ''] = itemPath.split('?');
+  if (pathname !== itemPathname) return false;
+  if (itemSearch) return search === `?${itemSearch}`;
+  return !queryVariantPaths.has(itemPathname) || !search;
+};
+
 export default function DashboardLayout() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -126,7 +140,7 @@ export default function DashboardLayout() {
 
   const currentItem = menuItems
     .flatMap((s) => s.submenu || [])
-    .find((item) => item.path === location.pathname);
+    .find((item) => matchesMenuPath(item.path, location.pathname, location.search));
   const isAIM = location.pathname === '/dashboard/aim' || location.pathname.startsWith('/aim');
 
   return (
@@ -207,7 +221,7 @@ export default function DashboardLayout() {
               {openSubmenu[section.label] && (
                 <div className={`${sidebarOpen ? 'mt-0.5 space-y-0.5' : 'hidden'}`}>
                   {section.submenu?.map((item) => {
-                    const isActive = location.pathname === item.path;
+                    const isActive = matchesMenuPath(item.path, location.pathname, location.search);
                     return (
                       <Link
                         key={item.label}
@@ -246,9 +260,9 @@ export default function DashboardLayout() {
             {sidebarOpen && (
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-semibold text-white/90 truncate leading-snug">
-                  {user?.email?.split('@')[0] || 'User'}
+                  {user?.email?.split('@')[0] || 'Account'}
                 </p>
-                <p className="text-[10px] text-white/40 truncate leading-snug">{user?.email || 'user@example.com'}</p>
+                <p className="text-[10px] text-white/40 truncate leading-snug">{user?.email || 'Signed in'}</p>
               </div>
             )}
             {sidebarOpen && (
