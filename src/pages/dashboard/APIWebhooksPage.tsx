@@ -126,17 +126,26 @@ export default function APIWebhooksPage() {
     }
   };
 
-  const generateAPIKey = () => {
-    return 'sk_' + Array.from({ length: 32 }, () => 
-      'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[Math.floor(Math.random() * 62)]
-    ).join('');
+  // Credentials must be unguessable: use the browser's CSPRNG, not
+  // Math.random(). Rejection sampling (drop bytes >= 248) keeps all 62
+  // characters equally likely instead of biasing toward the first few.
+  const randomToken = (length: number) => {
+    const alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    const limit = 256 - (256 % alphabet.length); // 248
+    let out = '';
+    while (out.length < length) {
+      const bytes = crypto.getRandomValues(new Uint8Array(length * 2));
+      for (const b of bytes) {
+        if (b < limit) out += alphabet[b % alphabet.length];
+        if (out.length === length) break;
+      }
+    }
+    return out;
   };
 
-  const generateSecret = () => {
-    return 'whsec_' + Array.from({ length: 32 }, () => 
-      'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[Math.floor(Math.random() * 62)]
-    ).join('');
-  };
+  const generateAPIKey = () => 'sk_' + randomToken(32);
+
+  const generateSecret = () => 'whsec_' + randomToken(32);
 
   const handleCreateAPIKey = async (e: React.FormEvent) => {
     e.preventDefault();
