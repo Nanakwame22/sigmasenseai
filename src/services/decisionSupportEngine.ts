@@ -67,16 +67,6 @@ const formatCurrency = (value: number) => {
 };
 
 async function getOrganizationId(userId: string): Promise<string | null> {
-  const { data } = await supabase
-    .from('user_profiles')
-    .select('organization_id')
-    .eq('id', userId)
-    .maybeSingle();
-
-  if (data?.organization_id) {
-    return data.organization_id;
-  }
-
   const { data: membership } = await fetchOrgMembership(userId);
 
   return membership?.organization_id ?? null;

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../contexts/AuthContext';
 import CPIClinicalPanel from './CPIClinicalPanel';
-import { fetchOrgMembership } from '../../../lib/activeOrganization';
+import { fetchOrgMembership, resolveOrganizationId } from '../../../lib/activeOrganization';
 
 interface OverviewStats {
   overallPerformance: number;
@@ -96,20 +96,16 @@ export default function OverviewSection() {
     try {
       setLoading(true);
 
-      const { data: userOrg } = await supabase
-        .from('user_profiles')
-        .select('organization_id')
-        .eq('id', user.id)
-        .maybeSingle();
-
-      const orgId = userOrg?.organization_id;
+      // Memberships are the source of truth (user_profiles has no organization_id).
+      const orgId = await resolveOrganizationId(user.id);
+      if (!orgId) return;
 
       const [kpisRes, metricsRes] = await Promise.all([
         supabase
           .from('kpis')
-          .select('current_value, target_value')
+          .select('last_value, target_value')
           .eq('organization_id', orgId)
-          .not('current_value', 'is', null)
+          .not('last_value', 'is', null)
           .not('target_value', 'is', null),
         supabase
           .from('metrics')
@@ -123,7 +119,7 @@ export default function OverviewSection() {
 
       kpisRes.data?.forEach((kpi) => {
         if (kpi.target_value && kpi.target_value !== 0) {
-          allPerformances.push(Math.min((kpi.current_value / kpi.target_value) * 100, 150));
+          allPerformances.push(Math.min((kpi.last_value / kpi.target_value) * 100, 150));
         }
       });
 
@@ -137,13 +133,14 @@ export default function OverviewSection() {
         ? Math.round(allPerformances.reduce((a, b) => a + b, 0) / allPerformances.length)
         : 0;
 
-      const { data: opportunities } = await supabase
+      // head:true returns no rows; the number is in `count`.
+      const { count: opportunities } = await supabase
         .from('recommendations')
         .select('id', { count: 'exact', head: true })
         .eq('organization_id', orgId)
         .in('status', ['pending', 'in_progress']);
 
-      const activeOpportunities = opportunities || 0;
+      const activeOpportunities = opportunities ?? 0;
 
       const [recsRes, projectsRes] = await Promise.all([
         supabase

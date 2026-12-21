@@ -77,13 +77,11 @@ export default function ActionTrackerPage() {
       // Load team members
       const { data: members } = await supabase
         .from('user_organizations')
-        .select('user_id, user_profiles(id, full_name, email)')
+        .select('user_id, full_name, email')
         .eq('organization_id', orgData.organization_id);
 
       if (members) {
-        const teamList = members
-          .map((m: any) => m.user_profiles)
-          .filter(Boolean);
+        const teamList = members.map((m) => ({ id: m.user_id, full_name: m.full_name || m.email || 'Unknown', email: m.email || '' }));
         setTeamMembers(teamList);
       }
 

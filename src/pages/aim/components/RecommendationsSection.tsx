@@ -4,6 +4,7 @@ import type { Recommendation } from '../../../services/recommendationsEngine';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useAIMData } from '../../../hooks/useAIMData';
 import { supabase } from '../../../lib/supabase';
+import { resolveOrganizationId } from '../../../lib/activeOrganization';
 import { addToast } from '../../../hooks/useToast';
 import { AIMEmptyState, AIMMetricTiles, AIMPanel, AIMSectionIntro } from './AIMSectionSystem';
 import {
@@ -229,12 +230,7 @@ export default function RecommendationsSection() {
       return;
     }
 
-    const { data } = await supabase
-      .from('user_profiles')
-      .select('organization_id')
-      .eq('id', user.id)
-      .maybeSingle();
-    setOrganizationId(data?.organization_id ?? null);
+    setOrganizationId(await resolveOrganizationId(user.id));
   };
 
   const loadRecommendations = async () => {

@@ -331,7 +331,7 @@ async function queryProjectsIntent(intent: QueryIntent, organizationId: string):
 async function queryTeamIntent(intent: QueryIntent, organizationId: string): Promise<QueryResult> {
   const { data, error } = await supabase
     .from('user_organizations')
-    .select('*, user_profiles(*)')
+    .select('user_id, full_name, email, role, department, job_title, status, joined_at')
     .eq('organization_id', organizationId);
 
   if (error) throw error;

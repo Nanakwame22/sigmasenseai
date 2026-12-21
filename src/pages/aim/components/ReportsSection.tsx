@@ -432,17 +432,17 @@ const ReportsSection: React.FC = () => {
 
     try {
       const { data: teamMembers, error } = await supabase
-        .from('user_profiles')
-        .select('id, full_name, email')
+        .from('user_organizations')
+        .select('user_id, full_name, email, role')
         .eq('organization_id', orgId)
         .limit(10);
 
       if (error) throw error;
 
       const formattedRecipients: Recipient[] = (teamMembers || []).map((member) => ({
-        id: member.id,
-        name: member.full_name || 'Unknown',
-        role: 'Team Member',
+        id: member.user_id,
+        name: member.full_name || member.email || 'Unknown',
+        role: member.role || 'Team Member',
         email: member.email || ''
       }));
 

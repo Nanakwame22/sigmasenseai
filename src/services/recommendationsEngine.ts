@@ -791,17 +791,6 @@ export class RecommendationsEngine {
   private async getOrganizationId(): Promise<string | null> {
     if (this.organizationId) return this.organizationId;
 
-    const { data } = await supabase
-      .from('user_profiles')
-      .select('organization_id')
-      .eq('id', this.userId)
-      .maybeSingle();
-
-    if (data?.organization_id) {
-      this.organizationId = data.organization_id;
-      return this.organizationId;
-    }
-
     const { data: membership } = await fetchOrgMembership(this.userId);
 
     this.organizationId = membership?.organization_id || null;

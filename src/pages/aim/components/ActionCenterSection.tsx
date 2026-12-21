@@ -98,16 +98,7 @@ function getOutcomeDetailFromTags(tags: string[] | null | undefined): string | n
 }
 
 async function getOrganizationId(userId: string): Promise<string | null> {
-  const { data: profile } = await supabase
-    .from('user_profiles')
-    .select('organization_id')
-    .eq('id', userId)
-    .maybeSingle();
-
-  if (profile?.organization_id) {
-    return profile.organization_id;
-  }
-
+  // user_profiles has no organization_id column; memberships are the source of truth.
   const { data: membership } = await fetchOrgMembership(userId);
 
   return membership?.organization_id ?? null;
@@ -195,7 +186,7 @@ const ActionCenterSection: React.FC = () => {
       // Load Kaizen items
       const { data: kaizenItems } = await supabase
         .from('kaizen_items')
-        .select('*, user_profiles!kaizen_items_submitted_by_fkey(id, full_name)')
+        .select('*, user_profiles!kaizen_items_submitted_by_profile_fkey(id, full_name)')
         .eq('organization_id', orgId)
         .order('created_at', { ascending: false });
 
@@ -418,16 +409,17 @@ const ActionCenterSection: React.FC = () => {
       const orgId = organization?.id ?? await getOrganizationId(user.id);
       if (!orgId) return;
 
+      // Members come from memberships (user_profiles is not scoped by organization).
       const { data } = await supabase
-        .from('user_profiles')
-        .select('id, full_name, role')
+        .from('user_organizations')
+        .select('user_id, full_name, email, role')
         .eq('organization_id', orgId)
         .order('full_name');
 
       if (data) {
         const members = data.map(u => ({
-          id: u.id,
-          name: u.full_name || 'Unknown',
+          id: u.user_id,
+          name: u.full_name || u.email || 'Unknown',
           role: u.role || 'Team Member',
           avatar: u.full_name?.split(' ').map(n => n[0]).join('').toUpperCase() || 'U',
           activeActions: 0

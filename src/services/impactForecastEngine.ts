@@ -75,15 +75,7 @@ interface OrganizationForecastContext {
 async function resolveOrganizationId(userId: string): Promise<string | null> {
   const { data: membership } = await fetchOrgMembership(userId);
 
-  if (membership?.organization_id) return membership.organization_id;
-
-  const { data: profile } = await supabase
-    .from('user_profiles')
-    .select('organization_id')
-    .eq('id', userId)
-    .maybeSingle();
-
-  return profile?.organization_id ?? null;
+  return membership?.organization_id ?? null;
 }
 
 async function loadForecastContext(userId: string): Promise<OrganizationForecastContext> {
