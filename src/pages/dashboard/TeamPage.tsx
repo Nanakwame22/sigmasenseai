@@ -5,7 +5,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip, BarChart, Ba
 import { exportToPDF, exportToCSV, exportToExcel, exportChartAsImage, downloadTemplate } from '../../utils/exportUtils';
 import { useToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
-import { buildAccessProfile } from '../../services/accessControl';
+import { buildAccessProfile, getDefaultPermissions } from '../../services/accessControl';
 
 interface TeamMember {
   id: string;
@@ -84,41 +84,11 @@ const TeamPage: React.FC = () => {
   });
 
   const rolePermissions = {
-    owner: {
-      metrics: { read: true, write: true, delete: true },
-      projects: { read: true, write: true, delete: true },
-      reports: { read: true, write: true, delete: true },
-      team: { read: true, write: true, delete: true },
-      settings: { read: true, write: true, delete: true },
-    },
-    admin: {
-      metrics: { read: true, write: true, delete: true },
-      projects: { read: true, write: true, delete: true },
-      reports: { read: true, write: true, delete: true },
-      team: { read: true, write: true, delete: false },
-      settings: { read: true, write: true, delete: false },
-    },
-    manager: {
-      metrics: { read: true, write: true, delete: false },
-      projects: { read: true, write: true, delete: false },
-      reports: { read: true, write: true, delete: false },
-      team: { read: true, write: false, delete: false },
-      settings: { read: true, write: false, delete: false },
-    },
-    analyst: {
-      metrics: { read: true, write: true, delete: false },
-      projects: { read: true, write: false, delete: false },
-      reports: { read: true, write: true, delete: false },
-      team: { read: true, write: false, delete: false },
-      settings: { read: false, write: false, delete: false },
-    },
-    viewer: {
-      metrics: { read: true, write: false, delete: false },
-      projects: { read: true, write: false, delete: false },
-      reports: { read: true, write: false, delete: false },
-      team: { read: true, write: false, delete: false },
-      settings: { read: false, write: false, delete: false },
-    },
+    owner: getDefaultPermissions('owner'),
+    admin: getDefaultPermissions('admin'),
+    manager: getDefaultPermissions('manager'),
+    analyst: getDefaultPermissions('analyst'),
+    viewer: getDefaultPermissions('viewer'),
   };
 
   useEffect(() => {
