@@ -247,6 +247,19 @@ function calculateNextRun(schedule: string): string {
   return next.toISOString();
 }
 
+// Spreadsheet uploads often keep dates as Excel serial numbers (days since
+// 1899-12-30, e.g. 45658.33 = 2025-01-01 08:00 UTC), which Date cannot parse.
+function parseSourceTimestamp(raw: unknown): Date | null {
+  if (raw === null || raw === undefined || raw === '') return null;
+  const text = String(raw).trim();
+  const serial = typeof raw === 'number' ? raw : /^\d+(\.\d+)?$/.test(text) ? Number(text) : NaN;
+  if (!Number.isNaN(serial) && serial > 20000 && serial < 80000) {
+    return new Date(Math.round((serial - 25569) * 86400000));
+  }
+  const parsed = new Date(text);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
 function chunkArray<T>(items: T[], size: number): T[][] {
   const chunks: T[][] = [];
   for (let i = 0; i < items.length; i += size) {
@@ -367,8 +380,8 @@ function applyBackfillWindow(
   }
 
   const filtered = records.filter((record) => {
-    const parsedTimestamp = new Date(String(record[timestampField] ?? ''));
-    if (Number.isNaN(parsedTimestamp.getTime())) {
+    const parsedTimestamp = parseSourceTimestamp(record[timestampField]);
+    if (!parsedTimestamp) {
       return false;
     }
 
@@ -783,7 +796,18 @@ serve(async (req) => {
         },
       });
 
+    // No target metric and no metric-name column: the mapping screen promises
+    // "auto-create", so store the values under a metric named after the value
+    // column (e.g. "No-Show Rate (%)"), creating it on first run.
+    const fallbackMetricName = !valueMapping.targetMetricId && !metricNameMapping
+      ? String(valueMapping.sourceField ?? '').trim()
+      : '';
+
     const missingMetricNames = new Map<string, string>();
+    if (fallbackMetricName && !metricsByName.has(fallbackMetricName)) {
+      const firstUnit = unitMapping && records.length > 0 ? String(records[0][unitMapping.sourceField] ?? '') : '';
+      missingMetricNames.set(fallbackMetricName, firstUnit);
+    }
     for (const record of records) {
       if (!metricNameMapping) break;
       if (valueMapping.targetMetricId) break;
@@ -800,6 +824,7 @@ serve(async (req) => {
         unit,
         target_value: 0,
         current_value: 0,
+        ...(fallbackMetricName && name === fallbackMetricName && sourceId ? { data_source_id: sourceId } : {}),
       }));
 
       const { data: insertedMetrics, error: insertedMetricsError } = await adminClient
@@ -853,6 +878,10 @@ serve(async (req) => {
           metricId = metricsByName.get(metricName);
         }
 
+        if (!metricId && fallbackMetricName) {
+          metricId = metricsByName.get(fallbackMetricName);
+        }
+
         if (!metricId) {
           recordsFailed++;
           if (failureSamples.length < 5) {
@@ -868,9 +897,8 @@ serve(async (req) => {
 
         let timestamp = new Date().toISOString();
         if (timestampMapping) {
-          const rawTimestamp = record[timestampMapping.sourceField];
-          const parsedTimestamp = new Date(String(rawTimestamp ?? ''));
-          if (!Number.isNaN(parsedTimestamp.getTime())) {
+          const parsedTimestamp = parseSourceTimestamp(record[timestampMapping.sourceField]);
+          if (parsedTimestamp) {
             timestamp = parsedTimestamp.toISOString();
           }
         }
@@ -1036,9 +1064,11 @@ serve(async (req) => {
       pipeline_id: pipelineId,
       run_id: runId,
       source_id: sourceId,
-      level: runStatus === 'partial' ? 'warning' : 'info',
+      level: runStatus === 'failed' ? 'error' : runStatus === 'partial' ? 'warning' : 'info',
       stage: 'complete',
-      message: runStatus === 'partial' ? 'Pipeline completed with partial success' : 'Pipeline completed successfully',
+      message: runStatus === 'failed'
+        ? 'Pipeline finished but no records were ingested'
+        : runStatus === 'partial' ? 'Pipeline completed with partial success' : 'Pipeline completed successfully',
       details: {
         status: runStatus,
         records_processed: cumulativeProcessed,
@@ -1067,7 +1097,9 @@ serve(async (req) => {
       operations_applied: operationResult.operationsApplied,
       duration_seconds: durationSeconds,
       has_more: false,
-      message: runStatus === 'partial'
+      message: runStatus === 'failed'
+        ? `Pipeline failed: 0 of ${cumulativeProcessed} records ingested. Check the field mappings.`
+        : runStatus === 'partial'
         ? `Pipeline completed with warnings: ${cumulativeSuccess} records ingested, ${cumulativeFailed} failed`
         : `Pipeline completed: ${cumulativeSuccess} records ingested`,
     }), {

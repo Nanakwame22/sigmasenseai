@@ -29,6 +29,9 @@ export interface CPIDomainSnapshot {
   freshness_state?: IntelligenceFreshnessState;
   evidence_summary?: string;
   source_label?: Extract<IntelligenceSourceLabel, 'Source-backed' | 'Derived' | 'Inferred'>;
+  /** false when none of the domain's input metrics has a value: risk_score is
+   *  a placeholder, not a reading, and must not be shown or stored as one. */
+  has_data?: boolean;
 }
 
 export interface CPIFeedItem {
@@ -112,12 +115,13 @@ function computeDelta(current: number | null, previous: number | null, unit: str
 }
 
 function computeHealth(current: number | null, target: number | null, lowerIsBetter: boolean) {
-  if (current === null || current === undefined || Number.isNaN(current)) return { risk: 0, status: 'stable' as const };
+  if (current === null || current === undefined || Number.isNaN(current)) return { risk: 0, status: 'stable' as const, hasData: false };
   if (!target || target <= 0) {
     const risk = Math.max(0, Math.min(100, current));
     return {
       risk,
       status: risk >= 75 ? 'critical' as const : risk >= 45 ? 'elevated' as const : 'stable' as const,
+      hasData: true,
     };
   }
 
@@ -131,6 +135,7 @@ function computeHealth(current: number | null, target: number | null, lowerIsBet
   return {
     risk: Math.round(Math.max(0, Math.min(100, risk))),
     status: risk >= 75 ? 'critical' as const : risk >= 45 ? 'elevated' as const : 'stable' as const,
+    hasData: true,
   };
 }
 
@@ -388,6 +393,7 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
       domain_id: 'ed',
       risk_score: edHealth.risk,
       status: edHealth.status,
+      has_data: edHealth.hasData,
       metrics: {
         current_patients: occupied.current !== null ? String(Math.round(Math.max(0, (occupied.current || 0) * 0.45))) : '—',
         current_patients_delta: computeDelta(occupied.current, occupied.previous, 'count') ?? '0',
@@ -415,6 +421,7 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
       domain_id: 'inpatient',
       risk_score: inpatientHealth.risk,
       status: inpatientHealth.status,
+      has_data: inpatientHealth.hasData,
       metrics: {
         adt_velocity: discharges.current !== null ? `${Math.max(1, 24 - Math.round(discharges.current))}/day` : '—',
         adt_velocity_delta: computeDelta(discharges.previous, discharges.current, 'count') ?? '0',
@@ -442,6 +449,7 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
       domain_id: 'beds',
       risk_score: bedsHealth.risk,
       status: bedsHealth.status,
+      has_data: bedsHealth.hasData,
       metrics: {
         available_beds: formatMetricValue(available.current, available.metric?.unit),
         available_beds_delta: computeDelta(available.current, available.previous, available.metric?.unit) ?? '0',
@@ -469,6 +477,7 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
       domain_id: 'lab',
       risk_score: labHealth.risk,
       status: labHealth.status,
+      has_data: labHealth.hasData,
       metrics: {
         avg_tat: criticalLabs.current !== null ? `${Math.max(20, 35 + (criticalLabs.current || 0) * 6)}m` : '—',
         avg_tat_delta: '0',
@@ -496,6 +505,7 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
       domain_id: 'care',
       risk_score: careHealth.risk,
       status: careHealth.status,
+      has_data: careHealth.hasData,
       metrics: {
         handoff_compliance: dischargeBeforeNoon !== null ? `${Math.round(Math.max(55, 100 - (discharges.current || 0) * 5))}%` : '—',
         handoff_compliance_delta: '0',
@@ -523,6 +533,7 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
       domain_id: 'staffing',
       risk_score: staffingHealth.risk,
       status: staffingHealth.status,
+      has_data: staffingHealth.hasData,
       metrics: {
         rn_coverage: rnCoverage !== null ? `${Math.round(rnCoverage)}%` : '—',
         rn_coverage_delta: '0',
@@ -550,6 +561,7 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
       domain_id: 'readmission',
       risk_score: readmissionHealth.risk,
       status: readmissionHealth.status,
+      has_data: readmissionHealth.hasData,
       metrics: {
         risk_score_30d: formatMetricValue(readmission.current, readmission.metric?.unit),
         risk_score_30d_delta: computeDelta(readmission.current, readmission.previous, readmission.metric?.unit) ?? '0',
@@ -577,6 +589,7 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
       domain_id: 'discharge',
       risk_score: dischargeHealth.risk,
       status: dischargeHealth.status,
+      has_data: dischargeHealth.hasData,
       metrics: {
         discharge_before_noon: dischargeBeforeNoon !== null ? `${Math.round(dischargeBeforeNoon)}%` : '—',
         discharge_before_noon_delta: '0',

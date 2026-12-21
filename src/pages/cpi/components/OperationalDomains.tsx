@@ -136,7 +136,8 @@ function DomainCard({ domain, config, onTakeAction }: { domain: CPIDomainSnapsho
   const [expanded, setExpanded] = useState(false);
   const riskLevel = getRiskLevel(domain.risk_score);
   const colors = riskColors[riskLevel];
-  const statusLabel = config.statusLabels[domain.status] ?? domain.status;
+  const noData = domain.has_data === false;
+  const statusLabel = noData ? 'No data' : (config.statusLabels[domain.status] ?? domain.status);
   const updatedAt = new Date(domain.updated_at);
   const minutesAgo = Math.max(0, Math.floor((Date.now() - updatedAt.getTime()) / 60000));
   const timeLabel = minutesAgo === 0 ? 'Just now' : `${minutesAgo}m ago`;
@@ -161,7 +162,7 @@ function DomainCard({ domain, config, onTakeAction }: { domain: CPIDomainSnapsho
             </div>
             <div>
               <h3 className="text-sm font-bold text-brand-900 leading-tight">{config.name}</h3>
-              <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-full ${colors.badge}`}>{statusLabel}</span>
+              <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-full ${noData ? 'bg-slate-100 text-slate-500' : colors.badge}`}>{statusLabel}</span>
             </div>
           </div>
           <div className="flex items-center space-x-2">
@@ -177,16 +178,22 @@ function DomainCard({ domain, config, onTakeAction }: { domain: CPIDomainSnapsho
         <div className="mb-3">
           <div className="flex items-center justify-between mb-1">
             <span className="text-xs text-brand-400 font-medium">Risk Index</span>
-            <span className={`text-sm font-bold ${colors.icon}`}>{domain.risk_score}</span>
+            <span className={`text-sm font-bold ${noData ? 'text-slate-400' : colors.icon}`}>{noData ? '—' : domain.risk_score}</span>
           </div>
           <div className="h-1.5 bg-brand-100 rounded-full overflow-hidden">
-            <div className={`h-full rounded-full transition-all duration-700 ${colors.bar}`} style={{ width: `${domain.risk_score}%` }}></div>
+            {!noData && (
+              <div className={`h-full rounded-full transition-all duration-700 ${colors.bar}`} style={{ width: `${domain.risk_score}%` }}></div>
+            )}
           </div>
         </div>
 
         <div className="flex items-start space-x-2 p-2.5 bg-background rounded-premium border border-border">
           <i className="ri-sparkling-2-line text-ai-500 text-sm mt-0.5 flex-shrink-0"></i>
-          <p className="text-xs text-brand-600 leading-relaxed">{domain.predictive_insight}</p>
+          <p className="text-xs text-brand-600 leading-relaxed">
+            {noData
+              ? 'No source data for this area yet. Connect or map the metrics it needs in Data Integration.'
+              : domain.predictive_insight}
+          </p>
         </div>
 
         <div className="mt-3 flex flex-wrap gap-1.5">
@@ -254,7 +261,7 @@ export default function OperationalDomains() {
 
   const criticalCount = domains.filter(d => d.status === 'critical').length;
   const elevatedCount = domains.filter(d => d.status === 'elevated').length;
-  const stableCount = domains.filter(d => d.status === 'stable').length;
+  const stableCount = domains.filter(d => d.status === 'stable' && d.has_data !== false).length;
 
   // Order domains by a fixed display order
   const order = ['ed', 'inpatient', 'beds', 'lab', 'care', 'staffing', 'readmission', 'discharge'];

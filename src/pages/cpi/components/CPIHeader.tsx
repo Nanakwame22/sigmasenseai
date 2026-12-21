@@ -18,7 +18,8 @@ export default function CPIHeader() {
 
   // Derive live metrics from real domain snapshot data
   const liveMetrics = useMemo(() => {
-    const getDomain = (id: string) => domains.find(d => d.domain_id === id);
+    // Domains without source data carry a placeholder risk of 0; treat them as absent.
+    const getDomain = (id: string) => domains.find(d => d.domain_id === id && d.has_data !== false);
     const ed = getDomain('ed');
     const beds = getDomain('beds');
     const discharge = getDomain('discharge');

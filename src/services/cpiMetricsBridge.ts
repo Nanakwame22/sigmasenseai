@@ -419,9 +419,28 @@ export class CPIMetricsBridge {
       }
     }
 
-    // Write data points
+    // Every CPI page load runs this sync. Skip a point when the metric's most
+    // recent point already has the same value from the last hour, so repeat
+    // visits do not stack identical readings.
+    let pointsToWrite = dataPoints;
     if (dataPoints.length > 0) {
-      await supabase.from('metric_data').insert(dataPoints);
+      const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      const { data: recent } = await supabase
+        .from('metric_data')
+        .select('metric_id, value, created_at')
+        .in('metric_id', Array.from(new Set(dataPoints.map(p => p.metric_id))))
+        .gte('created_at', since)
+        .order('created_at', { ascending: false });
+      const latestRecent = new Map<string, number>();
+      for (const row of recent ?? []) {
+        if (!latestRecent.has(row.metric_id as string)) latestRecent.set(row.metric_id as string, Number(row.value));
+      }
+      pointsToWrite = dataPoints.filter(p => latestRecent.get(p.metric_id) !== p.value);
+    }
+
+    // Write data points
+    if (pointsToWrite.length > 0) {
+      await supabase.from('metric_data').insert(pointsToWrite);
     }
 
     // Update current_value on each metric row
@@ -496,9 +515,11 @@ export class CPIMetricsBridge {
         .eq('id', metricId)
         .maybeSingle();
 
-      if (!metric?.current_value) continue;
+      // current_value can legitimately be 0, so test for missing, not falsy.
+      if (metric?.current_value === null || metric?.current_value === undefined) continue;
 
-      const val = metric.current_value as number;
+      const val = Number(metric.current_value);
+      if (Number.isNaN(val)) continue;
       let status = 'on_track';
       if (val >= def.kpi_critical) status = 'critical';
       else if (val >= def.kpi_at_risk) status = 'at_risk';
@@ -570,7 +591,10 @@ export class CPIMetricsBridge {
   }
 
   // ── Public: run the full sync pipeline ───────────────────────────────────
-  async runFullSync(domains: CPIDomainSnapshot[], userId: string): Promise<void> {
+  async runFullSync(allDomains: CPIDomainSnapshot[], userId: string): Promise<void> {
+    // A domain with no input data carries a placeholder risk of 0. Storing it
+    // would record "0 risk" as a real reading, so only domains with data sync.
+    const domains = allDomains.filter(d => d.has_data !== false);
     try {
       await this.ensureMetricsRegistered();
       await Promise.all([
