@@ -30,7 +30,7 @@ function StatCard({ title, value, subtitle, icon, iconBg, trend, accent }: StatC
       {/* Gradient top border */}
       <div className={`absolute top-0 left-0 right-0 h-0.5 ${accent} opacity-80`}></div>
       {/* Subtle inner glow on hover */}
-      <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-gradient-to-br from-white to-brand-50/30 pointer-events-none rounded-xl"></div>
+      <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-slate-50/60 pointer-events-none rounded-xl"></div>
       <div className="p-5 relative">
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
@@ -38,7 +38,7 @@ function StatCard({ title, value, subtitle, icon, iconBg, trend, accent }: StatC
             <p className="text-kpi-medium text-brand-900 mt-1.5 tabular-nums leading-none font-bold">{value}</p>
             <p className="text-xs text-brand-400 mt-1.5 leading-snug">{subtitle}</p>
           </div>
-          <div className={`w-11 h-11 ${iconBg} rounded-xl flex items-center justify-center shadow-elevation-2 group-hover:scale-110 group-hover:shadow-glow-sm transition-all duration-200 flex-shrink-0`}>
+          <div className={`w-11 h-11 ${iconBg} rounded-xl flex items-center justify-center transition-all duration-200 flex-shrink-0`}>
             <i className={`${icon} text-white text-lg`}></i>
           </div>
         </div>
@@ -81,7 +81,7 @@ export default function DashboardHome() {
         {/* Trust panel */}
         <div className="h-14 bg-brand-50 border border-border rounded-premium-lg"></div>
         {/* Stat cards */}
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {[...Array(4)].map((_, i) => (
             <div key={i} className="bg-white rounded-premium border border-border shadow-elevation-1 p-5 h-28">
               <div className="flex items-start justify-between">
@@ -96,8 +96,8 @@ export default function DashboardHome() {
           ))}
         </div>
         {/* Trend + AI panel */}
-        <div className="grid grid-cols-3 gap-5">
-          <div className="col-span-2 bg-white rounded-premium-lg border border-border shadow-elevation-1 p-6 h-[340px]">
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+          <div className="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 h-[340px]">
             <div className="h-4 w-40 bg-brand-100 rounded mb-6"></div>
             <div className="h-[260px] bg-brand-50 rounded-xl"></div>
           </div>
@@ -155,24 +155,21 @@ export default function DashboardHome() {
     <div className="space-y-6 animate-fade-in">
 
       {/* ── Hero Header Strip ── */}
-      <div className="relative bg-gradient-to-r from-brand-900 via-brand-800 to-[#0B2545] rounded-2xl overflow-hidden shadow-elevation-4 p-6">
+      <div className="relative bg-[#0B1F29] rounded-2xl overflow-hidden ring-1 ring-black/5 p-5 sm:p-6">
         {/* Decorative blobs */}
-        <div className="absolute -top-10 -right-10 w-52 h-52 bg-ai-500/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute -bottom-8 left-20 w-40 h-40 bg-sapphire-500/10 rounded-full blur-2xl pointer-events-none"></div>
-        <div className="absolute top-0 right-0 w-full h-full bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzlIj48cGF0aCBkPSJNIDYwIDAgTCAwIDAgMCA2MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLW9wYWNpdHk9IjAuMDMiIHN0cm9rZS13aWR0aD0iMSIvPjwvcGF0dGVybj48L2RlZnM+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsbD0idXJsKCNncmlkKSIvPjwvc3ZnPg==')] opacity-40 pointer-events-none"></div>
 
-        <div className="relative z-10 flex items-center justify-between">
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div>
             <div className="flex items-center gap-3 mb-1.5">
-              <h1 className="text-xl font-bold text-white tracking-tight">Operations Intelligence</h1>
+              <h1 className="text-2xl font-semibold text-white tracking-[-0.02em]">Operations Intelligence</h1>
               {isRealtimeConnected && (
                 <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/15 border border-emerald-400/30 rounded-full">
-                  <div className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse"></div>
-                  <span className="text-xs font-bold text-emerald-300 uppercase tracking-wide">Live</span>
+                  <div aria-hidden="true" className="w-1.5 h-1.5 bg-emerald-400 rounded-full"></div>
+                  <span className="text-xs font-semibold text-emerald-300">Live</span>
                 </div>
               )}
             </div>
-            <div className="flex items-center gap-3 text-white/40 text-xs">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-white/65 text-sm">
               <span>{new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
               <span className="text-white/20">·</span>
               <span className="flex items-center gap-1">
@@ -181,25 +178,25 @@ export default function DashboardHome() {
               </span>
             </div>
             {/* Quick stats row */}
-            <div className="flex items-center gap-4 mt-4">
+            <div className="flex flex-wrap items-center gap-2.5 mt-4">
               {[
-                { label: 'Metrics', value: stats.totalMetrics, icon: 'ri-line-chart-line', color: 'text-ai-300' },
+                { label: 'Metrics', value: stats.totalMetrics, icon: 'ri-line-chart-line', color: 'text-cyan-300' },
                 { label: 'Alerts', value: stats.activeAlerts, icon: 'ri-alarm-warning-line', color: stats.activeAlerts > 0 ? 'text-amber-300' : 'text-emerald-300' },
-                { label: 'Avg Health', value: `${stats.avgMetricValue.toFixed(0)}%`, icon: 'ri-heart-pulse-line', color: 'text-sapphire-300' },
+                { label: 'Avg Health', value: `${stats.avgMetricValue.toFixed(0)}%`, icon: 'ri-heart-pulse-line', color: 'text-cyan-200' },
               ].map((stat) => (
-                <div key={stat.label} className="flex items-center gap-2 bg-white/8 border border-white/10 rounded-xl px-3 py-2">
-                  <i className={`${stat.icon} ${stat.color} text-sm`}></i>
+                <div key={stat.label} className="flex items-center gap-2 bg-white/[0.06] border border-white/10 rounded-full px-3.5 py-1.5">
+                  <i aria-hidden="true" className={`${stat.icon} ${stat.color} text-sm`}></i>
                   <span className={`text-base font-bold tabular-nums ${stat.color}`}>{stat.value}</span>
-                  <span className="text-white/40 text-xs">{stat.label}</span>
+                  <span className="text-white/65 text-sm">{stat.label}</span>
                 </div>
               ))}
             </div>
           </div>
           <Link
             to="/dashboard/aim"
-            className="flex items-center gap-2.5 px-5 py-3 bg-gradient-to-r from-ai-400 to-ai-500 text-white font-bold rounded-xl hover:from-ai-500 hover:to-ai-600 transition-all shadow-glow-md hover:shadow-glow-lg hover:-translate-y-0.5 whitespace-nowrap text-sm"
+            className="self-start md:self-auto flex items-center gap-2 h-11 px-5 bg-white text-[#0B1F29] font-semibold rounded-full hover:bg-cyan-50 transition-colors whitespace-nowrap text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
           >
-            <i className="ri-brain-line text-base"></i>
+            <i aria-hidden="true" className="ri-sparkling-line text-base text-cyan-700"></i>
             Launch AIM
           </Link>
         </div>
@@ -217,26 +214,26 @@ export default function DashboardHome() {
       />
 
       {/* ── Stat Cards ── */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {[
           {
             title: 'Total Metrics', value: stats.totalMetrics,
             subtitle: 'Tracked across all processes', icon: 'ri-line-chart-line',
-            iconBg: 'bg-gradient-to-br from-sapphire-500 to-sapphire-600', accent: 'bg-sapphire-500',
+            iconBg: 'bg-cyan-700', accent: 'bg-cyan-600',
             trend: stats.totalMetrics > 0 ? { value: `${stats.totalMetrics} active`, up: true } : null,
           },
           {
             title: 'Active Alerts', value: stats.activeAlerts,
             subtitle: stats.activeAlerts === 0 ? 'All systems normal' : 'Require attention',
             icon: 'ri-alert-line',
-            iconBg: stats.activeAlerts > 0 ? 'bg-gradient-to-br from-red-500 to-red-600' : 'bg-gradient-to-br from-emerald-500 to-emerald-600',
+            iconBg: stats.activeAlerts > 0 ? 'bg-red-600' : 'bg-emerald-600',
             accent: stats.activeAlerts > 0 ? 'bg-red-500' : 'bg-emerald-500',
             trend: null,
           },
           {
             title: 'Avg KPI Health', value: `${stats.avgMetricValue.toFixed(1)}%`,
             subtitle: 'Average attainment vs targets', icon: 'ri-speed-up-line',
-            iconBg: 'bg-gradient-to-br from-ai-500 to-ai-600', accent: 'bg-ai-500',
+            iconBg: 'bg-teal-700', accent: 'bg-teal-600',
             trend: stats.avgMetricValue > 0 ? {
               value: `${avgPctVsTarget >= 0 ? '+' : ''}${avgPctVsTarget.toFixed(1)}% vs target`,
               up: avgPctVsTarget >= 0,
@@ -246,7 +243,7 @@ export default function DashboardHome() {
             title: 'Completed Actions', value: stats.completedActions,
             subtitle: `${stats.completedForecasts} forecasts · ${stats.pendingRecommendations} pending recs`,
             icon: 'ri-checkbox-circle-line',
-            iconBg: 'bg-gradient-to-br from-violet-500 to-violet-600', accent: 'bg-violet-500',
+            iconBg: 'bg-indigo-600', accent: 'bg-indigo-500',
             trend: stats.completedActions > 0 ? { value: `${stats.completedActions} resolved`, up: true } : null,
           },
         ].map((card, i) => (
@@ -257,26 +254,24 @@ export default function DashboardHome() {
       </div>
 
       {/* ── Trend Chart + AI Alert Panel ── */}
-      <div className="grid grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
 
         {/* Trend Chart — 2/3 */}
-        <div className="col-span-2 bg-white rounded-2xl border border-border/60 shadow-elevation-2 p-6" style={{ minHeight: '340px' }}>
+        <div className="xl:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-[0_1px_2px_rgba(15,42,54,0.04)] p-5 sm:p-6" style={{ minHeight: '340px' }}>
           <MetricTrendChart series={stats.metricTrendSeries} />
         </div>
 
         {/* AI Alert Panel — 1/3 */}
-        <div className="bg-gradient-to-br from-brand-900 via-brand-800 to-brand-900 rounded-premium-lg shadow-elevation-4 p-5 flex flex-col relative overflow-hidden">
-          <div className="absolute -top-8 -right-8 w-32 h-32 bg-ai-400/10 rounded-full blur-3xl pointer-events-none"></div>
-          <div className="absolute -bottom-6 -left-6 w-24 h-24 bg-sapphire-400/10 rounded-full blur-2xl pointer-events-none"></div>
+        <div className="bg-[#0B1F29] rounded-2xl ring-1 ring-black/5 p-5 flex flex-col relative overflow-hidden">
 
           <div className="relative z-10 flex flex-col h-full">
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-9 h-9 bg-gradient-to-br from-ai-400 to-ai-500 rounded-premium flex items-center justify-center shadow-glow-sm flex-shrink-0">
-                <i className="ri-brain-line text-white text-base"></i>
+              <div aria-hidden="true" className="w-9 h-9 bg-cyan-700 rounded-xl flex items-center justify-center flex-shrink-0">
+                <i className="ri-sparkling-line text-white text-base"></i>
               </div>
               <div>
-                <h2 className="text-sm font-bold text-white leading-tight">AI Alerts</h2>
-                <p className="text-brand-400 text-xs">Live intelligence feed</p>
+                <h2 className="text-base font-semibold text-white leading-tight">AI Alerts</h2>
+                <p className="text-brand-300 text-xs">Live intelligence feed</p>
               </div>
             </div>
 
@@ -301,7 +296,7 @@ export default function DashboardHome() {
                   const sev = {
                     critical: { bg: 'bg-red-400/20', text: 'text-red-300', icon: 'ri-alert-line' },
                     high:     { bg: 'bg-amber-400/20', text: 'text-amber-300', icon: 'ri-error-warning-line' },
-                    medium:   { bg: 'bg-ai-400/20', text: 'text-ai-300', icon: 'ri-information-line' },
+                    medium:   { bg: 'bg-cyan-400/20', text: 'text-cyan-200', icon: 'ri-information-line' },
                     low:      { bg: 'bg-emerald-400/20', text: 'text-emerald-300', icon: 'ri-checkbox-circle-line' },
                   }[alert.severity as string] ?? { bg: 'bg-white/10', text: 'text-white', icon: 'ri-notification-line' };
 
@@ -322,7 +317,7 @@ export default function DashboardHome() {
                                 {alert.repeatCount}×
                               </span>
                             )}
-                            <span className="text-brand-500 text-xs">
+                            <span className="text-brand-300 text-xs">
                               {new Date(alert.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}
                             </span>
                           </div>
@@ -337,7 +332,7 @@ export default function DashboardHome() {
                     <i className="ri-checkbox-circle-line text-emerald-300 text-lg"></i>
                   </div>
                   <p className="text-white text-xs font-bold">All Systems Normal</p>
-                  <p className="text-brand-400 text-xs mt-0.5">No active alerts</p>
+                  <p className="text-slate-500 text-sm mt-0.5">No active alerts</p>
                 </div>
               )}
             </div>
@@ -349,7 +344,7 @@ export default function DashboardHome() {
                   navigate('/dashboard/ai-insights');
                   window.location.assign('/dashboard/ai-insights');
                 }}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-ai-500 to-ai-600 text-white font-bold rounded-premium hover:from-ai-600 hover:to-ai-700 transition-all text-xs shadow-glow-sm whitespace-nowrap cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 h-11 px-4 bg-white text-[#0B1F29] font-semibold rounded-full hover:bg-cyan-50 transition-colors text-sm whitespace-nowrap cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
               >
                 <i className="ri-arrow-right-line"></i>
                 View All Insights
@@ -360,11 +355,11 @@ export default function DashboardHome() {
       </div>
 
       {/* ── KPI Health Grid ── */}
-      <div className="bg-white rounded-2xl border border-border/60 shadow-elevation-2 p-6">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-[0_1px_2px_rgba(15,42,54,0.04)] p-6">
         <div className="flex items-center justify-between mb-5">
           <div>
-            <h2 className="text-base font-bold text-brand-900 tracking-tight">KPI Health Grid</h2>
-            <p className="text-brand-400 text-xs mt-0.5">Real-time status of all tracked metrics vs targets</p>
+            <h2 className="text-lg font-semibold text-[#0B1F29] tracking-[-0.01em]">KPI Health Grid</h2>
+            <p className="text-slate-500 text-sm mt-0.5">Real-time status of all tracked metrics vs targets</p>
           </div>
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-4 text-xs">
@@ -392,10 +387,10 @@ export default function DashboardHome() {
       </div>
 
       {/* ── Recent Metrics + Quick Actions ── */}
-      <div className="grid grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
 
         {/* Recent Metrics */}
-        <div className="bg-white rounded-2xl border border-border/60 shadow-elevation-2 p-5">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-[0_1px_2px_rgba(15,42,54,0.04)] p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-bold text-brand-900">Recent Data Points</h2>
             <Link to="/dashboard/metrics" className="text-xs font-bold text-ai-600 hover:text-ai-700 cursor-pointer whitespace-nowrap">
@@ -433,7 +428,7 @@ export default function DashboardHome() {
         </div>
 
         {/* Quick Actions */}
-        <div className="bg-white rounded-2xl border border-border/60 shadow-elevation-2 p-5">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-[0_1px_2px_rgba(15,42,54,0.04)] p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-bold text-brand-900">Quick Actions</h2>
             <span className="text-xs text-brand-400">6 tools</span>

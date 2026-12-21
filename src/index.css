@@ -8,7 +8,7 @@
     border-color: #E4E9F0;
   }
   body {
-    @apply bg-[#FAFBFC] text-[#102A43] antialiased;
+    @apply bg-[#F8FAFC] text-[#0B1F29] antialiased;
     font-family: "DM Sans", system-ui, sans-serif;
     font-optical-sizing: auto;
   }

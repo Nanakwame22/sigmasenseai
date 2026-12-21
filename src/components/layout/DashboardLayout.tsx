@@ -144,41 +144,34 @@ export default function DashboardLayout() {
   const isAIM = location.pathname === '/dashboard/aim' || location.pathname.startsWith('/aim');
 
   return (
-    <div className="flex h-screen bg-[#F0F4F8]">
+    <div className="flex h-screen bg-[#F8FAFC]">
       {/* ── Dark Premium Sidebar ── */}
       <aside
-        className={`bg-gradient-to-b from-brand-900 via-brand-900 to-[#0B1D2E] shadow-elevation-5 transition-all duration-300 flex flex-col relative overflow-hidden ${
+        aria-label="Workspace navigation"
+        className={`bg-white border-r border-slate-200 transition-[width] duration-300 flex flex-col relative overflow-hidden ${
           sidebarOpen ? 'w-64' : 'w-[72px]'
         }`}
       >
-        {/* Decorative glows */}
-        <div className="absolute top-0 right-0 w-40 h-40 bg-ai-500/5 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-20 left-0 w-32 h-32 bg-sapphire-500/5 rounded-full blur-2xl pointer-events-none"></div>
-
         {/* Logo Header */}
-        <div className={`flex items-center border-b border-white/8 shrink-0 ${sidebarOpen ? 'px-5 py-4 justify-between' : 'px-0 py-4 justify-center'}`}>
+        <div className={`flex items-center h-14 border-b border-slate-200 shrink-0 ${sidebarOpen ? 'px-4 justify-between' : 'px-0 justify-center'}`}>
           {sidebarOpen && (
             <Link to="/" className="flex items-center gap-3 min-w-0">
-              <div className="w-8 h-8 bg-gradient-to-br from-ai-400 to-sapphire-500 rounded-lg flex items-center justify-center shadow-glow-sm shrink-0">
-                <i className="ri-line-chart-line text-white text-base"></i>
-              </div>
-              <div className="min-w-0">
-                <span className="text-base font-bold text-white tracking-tight leading-none">SigmaSense</span>
-                <span className="block text-xs text-ai-400 font-semibold tracking-widest uppercase leading-none mt-0.5">AI Platform</span>
-              </div>
+              <img src="/favicon.svg" alt="" className="w-8 h-8 shrink-0" />
+              <span className="text-[17px] font-semibold text-[#0B1F29] tracking-tight leading-none truncate">sigmaSense<span className="text-cyan-700">AI</span></span>
             </Link>
           )}
           {!sidebarOpen && (
-            <Link to="/" className="w-8 h-8 bg-gradient-to-br from-ai-400 to-sapphire-500 rounded-lg flex items-center justify-center shadow-glow-sm">
-              <i className="ri-line-chart-line text-white text-base"></i>
+            <Link to="/" className="w-8 h-8 block" aria-label="SigmaSense home">
+              <img src="/favicon.svg" alt="" className="w-8 h-8" />
             </Link>
           )}
           {sidebarOpen && (
             <button
               onClick={() => setSidebarOpen(false)}
-              className="text-white/40 hover:text-white/80 transition-colors p-1 rounded-lg hover:bg-white/8 cursor-pointer shrink-0"
+              aria-label="Collapse sidebar"
+              className="text-slate-500 hover:text-slate-900 transition-colors w-9 h-9 grid place-items-center rounded-lg hover:bg-slate-100 cursor-pointer shrink-0"
             >
-              <i className="ri-menu-fold-line text-lg"></i>
+              <i aria-hidden="true" className="ri-menu-fold-line text-lg"></i>
             </button>
           )}
         </div>
@@ -187,33 +180,36 @@ export default function DashboardLayout() {
         {!sidebarOpen && (
           <button
             onClick={() => setSidebarOpen(true)}
-            className="mx-auto mt-3 text-white/40 hover:text-white/80 transition-colors p-2 rounded-lg hover:bg-white/8 cursor-pointer"
+            aria-label="Expand sidebar"
+            className="mx-auto mt-3 text-slate-500 hover:text-slate-900 transition-colors w-10 h-10 grid place-items-center rounded-lg hover:bg-slate-100 cursor-pointer"
           >
-            <i className="ri-menu-unfold-line text-lg"></i>
+            <i aria-hidden="true" className="ri-menu-unfold-line text-lg"></i>
           </button>
         )}
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5 scrollbar-hide">
+        <nav className="flex-1 overflow-y-auto py-3 px-2.5 space-y-0.5 scrollbar-hide">
           {menuItems.map((section) => (
             <div key={section.label} className="mb-1">
               {/* Section Header */}
               <button
                 onClick={() => toggleSubmenu(section.label)}
-                className={`w-full flex items-center px-2.5 py-2 rounded-lg transition-all cursor-pointer group ${
-                  sidebarOpen ? 'justify-between' : 'justify-center'
-                } hover:bg-white/6`}
+                aria-expanded={!!openSubmenu[section.label]}
+                aria-label={sidebarOpen ? undefined : section.label}
+                title={sidebarOpen ? undefined : section.label}
+                className={`w-full flex items-center px-2.5 pt-3 pb-1.5 rounded-lg transition-colors cursor-pointer group ${
+                  sidebarOpen ? 'justify-between' : 'justify-center py-2.5'
+                } hover:bg-slate-50`}
               >
                 {sidebarOpen ? (
                   <>
                     <div className="flex items-center gap-2 min-w-0">
-                      <i className={`${section.icon} text-white/35 text-sm shrink-0`}></i>
-                      <span className="text-[10px] font-bold text-white/35 uppercase tracking-widest truncate">{section.label}</span>
+                      <span className="text-[12.5px] font-semibold text-slate-500 truncate">{section.label.charAt(0) + section.label.slice(1).toLowerCase()}</span>
                     </div>
-                    <i className={`ri-arrow-${openSubmenu[section.label] ? 'down' : 'right'}-s-line text-xs text-white/25 transition-transform shrink-0`}></i>
+                    <i aria-hidden="true" className={`ri-arrow-${openSubmenu[section.label] ? 'down' : 'right'}-s-line text-sm text-slate-400 shrink-0`}></i>
                   </>
                 ) : (
-                  <i className={`${section.icon} text-white/35 text-base`}></i>
+                  <i aria-hidden="true" className={`${section.icon} text-slate-500 text-lg`}></i>
                 )}
               </button>
 
@@ -226,22 +222,18 @@ export default function DashboardLayout() {
                       <Link
                         key={item.label}
                         to={item.path}
-                        className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all cursor-pointer group ${
+                        aria-current={isActive ? 'page' : undefined}
+                        className={`relative flex items-center gap-3 pl-3 pr-2.5 min-h-[38px] rounded-lg text-[14px] transition-colors cursor-pointer group focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 ${
                           isActive
-                            ? 'bg-white/12 text-white font-semibold shadow-inner'
-                            : 'text-white/55 hover:text-white hover:bg-white/7'
+                            ? 'bg-cyan-50 text-cyan-900 font-medium'
+                            : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
                         }`}
                       >
                         {isActive && (
-                          <span className="absolute left-0 w-0.5 h-5 bg-ai-400 rounded-r-full" style={{ marginLeft: '0px' }}></span>
+                          <span aria-hidden="true" className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-cyan-600"></span>
                         )}
-                        <div className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${
-                          isActive ? 'bg-ai-500/30' : 'bg-white/5 group-hover:bg-white/10'
-                        }`}>
-                          <i className={`${item.icon} text-xs ${isActive ? 'text-ai-300' : 'text-white/50 group-hover:text-white/80'}`}></i>
-                        </div>
+                        <i aria-hidden="true" className={`${item.icon} text-[16px] w-4 text-center shrink-0 ${isActive ? 'text-cyan-700' : 'text-slate-400 group-hover:text-slate-600'}`}></i>
                         <span className="truncate">{item.label}</span>
-                        {isActive && <div className="ml-auto w-1.5 h-1.5 bg-ai-400 rounded-full shrink-0"></div>}
                       </Link>
                     );
                   })}
@@ -252,26 +244,27 @@ export default function DashboardLayout() {
         </nav>
 
         {/* User Profile */}
-        <div className="p-3 border-t border-white/8 shrink-0">
-          <div className={`flex items-center gap-3 p-2.5 rounded-xl bg-white/6 hover:bg-white/10 transition-colors ${!sidebarOpen && 'justify-center'}`}>
-            <div className="w-8 h-8 bg-gradient-to-br from-sapphire-400 to-ai-500 rounded-lg flex items-center justify-center text-white font-bold text-sm shadow-glow-sm shrink-0">
+        <div className="p-3 border-t border-slate-200 shrink-0">
+          <div className={`flex items-center gap-3 p-2 rounded-xl ${!sidebarOpen && 'justify-center'}`}>
+            <div aria-hidden="true" className="w-8 h-8 bg-cyan-700 rounded-lg flex items-center justify-center text-white font-semibold text-sm shrink-0">
               {user?.email?.[0].toUpperCase() || 'U'}
             </div>
             {sidebarOpen && (
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-white/90 truncate leading-snug">
+                <p className="text-[13px] font-medium text-slate-900 truncate leading-snug">
                   {user?.email?.split('@')[0] || 'Account'}
                 </p>
-                <p className="text-[10px] text-white/40 truncate leading-snug">{user?.email || 'Signed in'}</p>
+                <p className="text-xs text-slate-500 truncate leading-snug">{user?.email || 'Signed in'}</p>
               </div>
             )}
             {sidebarOpen && (
               <button
                 onClick={handleLogout}
-                className="text-white/30 hover:text-red-400 transition-colors p-1 rounded-lg hover:bg-red-500/10 cursor-pointer shrink-0"
-                title="Sign Out"
+                className="text-slate-400 hover:text-red-600 transition-colors w-9 h-9 grid place-items-center rounded-lg hover:bg-red-50 cursor-pointer shrink-0"
+                title="Sign out"
+                aria-label="Sign out"
               >
-                <i className="ri-logout-box-line text-base"></i>
+                <i aria-hidden="true" className="ri-logout-box-line text-base"></i>
               </button>
             )}
           </div>
@@ -281,28 +274,21 @@ export default function DashboardLayout() {
       {/* ── Main Content ── */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Topbar — frosted glass */}
-        <header className="bg-white/80 backdrop-blur-md border-b border-white/60 px-6 flex items-center justify-between h-14 shrink-0 shadow-sm relative z-10">
-          {/* Gradient bottom border accent */}
-          <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-ai-400/30 to-transparent"></div>
-
+        <header className="bg-white/90 backdrop-blur border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between h-14 shrink-0 relative z-10">
           <div className="flex items-center gap-3">
             {currentItem && (
-              <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                isAIM
-                  ? 'bg-gradient-to-br from-ai-500 to-ai-600 shadow-glow-sm'
-                  : 'bg-gradient-to-br from-sapphire-500 to-sapphire-600'
-              }`}>
-                <i className={`${currentItem.icon} text-white text-xs`}></i>
+              <div aria-hidden="true" className="w-8 h-8 rounded-lg bg-cyan-50 ring-1 ring-cyan-100 grid place-items-center shrink-0">
+                <i className={`${currentItem.icon} text-cyan-700 text-base`}></i>
               </div>
             )}
             <div>
-              <h1 className="text-sm font-bold text-brand-900 leading-tight tracking-tight">
+              <h1 className="text-[17px] font-semibold text-[#0B1F29] leading-tight tracking-[-0.01em]">
                 {currentItem?.label || 'Dashboard'}
               </h1>
               {isAIM && (
                 <div className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 bg-ai-400 rounded-full animate-pulse"></span>
-                  <span className="text-[10px] text-ai-600 font-semibold uppercase tracking-wide">Live Intelligence</span>
+                  <span aria-hidden="true" className="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span>
+                  <span className="text-xs text-slate-500">Live data</span>
                 </div>
               )}
             </div>
@@ -312,9 +298,9 @@ export default function DashboardLayout() {
             {/* Ask Sigma */}
             <button
               onClick={() => setShowAskSigma(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-ai-500 to-ai-600 text-white text-sm font-bold rounded-xl hover:from-ai-600 hover:to-ai-700 transition-all shadow-glow-sm hover:shadow-glow-md hover:-translate-y-0.5 cursor-pointer whitespace-nowrap"
+              className="flex items-center gap-2 h-9 px-3.5 bg-cyan-700 hover:bg-cyan-800 text-white text-sm font-semibold rounded-full transition-colors cursor-pointer whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600"
             >
-              <i className="ri-brain-line text-base"></i>
+              <i aria-hidden="true" className="ri-sparkling-line text-base"></i>
               <span>Ask Sigma</span>
             </button>
 
@@ -325,13 +311,13 @@ export default function DashboardLayout() {
             <div className="relative">
               <button
                 onClick={() => setShowUserMenu(!showUserMenu)}
-                className="w-8 h-8 bg-gradient-to-br from-sapphire-500 to-sapphire-600 rounded-lg flex items-center justify-center text-white font-bold shadow-elevation-2 hover:shadow-elevation-3 transition-smooth cursor-pointer text-sm"
+                aria-label="Account menu" aria-haspopup="menu" aria-expanded={showUserMenu} className="w-9 h-9 bg-cyan-700 hover:bg-cyan-800 rounded-full flex items-center justify-center text-white font-semibold transition-colors cursor-pointer text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600"
               >
                 {user?.email?.[0].toUpperCase() || 'U'}
               </button>
 
               {showUserMenu && (
-                <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-elevation-4 border border-border py-2 z-50">
+                <div role="menu" className="absolute right-0 mt-2 w-60 bg-white rounded-xl shadow-[0_16px_40px_-12px_rgba(11,31,41,0.25)] border border-slate-200 py-2 z-50">
                   <div className="px-4 py-3 border-b border-border">
                     <p className="text-sm font-semibold text-brand-900 truncate">
                       {user?.email?.split('@')[0] || 'User'}
@@ -369,7 +355,7 @@ export default function DashboardLayout() {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 overflow-y-auto p-6 bg-[#F0F4F8]">
+        <main id="workspace-main" className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-[#F8FAFC]">
           <Suspense fallback={<PageLoader />}>
             <Outlet />
           </Suspense>

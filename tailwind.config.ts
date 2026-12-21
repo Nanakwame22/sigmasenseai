@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss';
+import twColors from 'tailwindcss/colors';
 
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
@@ -6,42 +7,30 @@ export default {
     extend: {
       colors: {
         // Premium Color System
+        // ── Workspace token retune (UI/UX Pro Max, Swiss minimal + brand cyan) ──
+        // One neutral family: every `gray-*` class now renders the `slate` scale.
+        gray: twColors.slate,
+        // Calm corporate indigo instead of AI purple/pink; still a distinct category hue.
+        purple: twColors.indigo,
+        violet: twColors.indigo,
+        fuchsia: twColors.indigo,
+        pink: twColors.rose,
+        // Legacy brand neutrals retuned to the ink-slate used on the website.
         brand: {
-          50: '#F0F4F8',
-          100: '#D9E2EC',
-          200: '#BCCCDC',
-          300: '#9FB3C8',
-          400: '#829AB1',
-          500: '#627D98',
-          600: '#486581',
-          700: '#334E68',
-          800: '#243B53',
-          900: '#102A43',
+          50: '#F4F7F9',
+          100: '#E5ECF0',
+          200: '#CBD8DF',
+          300: '#A9BCC6',
+          400: '#7F97A3',
+          500: '#5C7480',
+          600: '#435A66',
+          700: '#30444F',
+          800: '#1D2F38',
+          900: '#0B1F29',
         },
-        sapphire: {
-          50: '#E6F6FF',
-          100: '#BAE3FF',
-          200: '#7CC4FA',
-          300: '#47A3F3',
-          400: '#2186EB',
-          500: '#0967D2',
-          600: '#0552B5',
-          700: '#03449E',
-          800: '#01337D',
-          900: '#002159',
-        },
-        ai: {
-          50: '#E0FCFF',
-          100: '#BEF8FD',
-          200: '#87EAF2',
-          300: '#54D1DB',
-          400: '#38BEC9',
-          500: '#2CB1BC',
-          600: '#14919B',
-          700: '#0E7C86',
-          800: '#0A6C74',
-          900: '#044E54',
-        },
+        // Legacy accent palettes mapped onto the brand cyan.
+        sapphire: twColors.cyan,
+        ai: twColors.cyan,
         background: '#FAFBFC',
         ink: { 950: '#05070B', 900: '#0A0E14', 800: '#111722', 700: '#1A2230' },
         // UI/UX Pro Max healthcare palette: calm cyan + health green
