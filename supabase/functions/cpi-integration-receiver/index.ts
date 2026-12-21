@@ -147,6 +147,7 @@ async function bridgeToMetrics(
       const { data: snap } = await supabase
         .from('cpi_domain_snapshots')
         .select('risk_score')
+        .eq('organization_id', orgId)
         .eq('domain_id', domainId)
         .order('updated_at', { ascending: false })
         .limit(1)
@@ -251,16 +252,18 @@ Deno.serve(async (req: Request) => {
     };
 
     if (!isTest) {
-      // Update CPI domain snapshots
-      if (domains.length > 0) {
+      const orgId = config.organization_id as string | null;
+
+      // Touch this organization's CPI domain snapshots (never another org's)
+      if (orgId && domains.length > 0) {
         await supabase
           .from('cpi_domain_snapshots')
           .update({ updated_at: new Date().toISOString() })
+          .eq('organization_id', orgId)
           .in('domain_id', domains);
       }
 
       // ── Bridge to main analytics engine ──────────────────────────────────
-      const orgId = config.organization_id as string | null;
       if (orgId && domains.length > 0) {
         await bridgeToMetrics(orgId, domains, parsedFields, protocol);
       }

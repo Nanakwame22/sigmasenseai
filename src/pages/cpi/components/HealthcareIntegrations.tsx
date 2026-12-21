@@ -8,6 +8,7 @@ import {
   readSmartConnectionResult,
 } from '../../../services/oracleHealthSmart';
 import { syncOraclePlatformArtifacts } from '../../../services/oracleIngestionBridge';
+import { scopeToActiveOrg } from '../../../lib/activeOrganization';
 
 interface DomainSnapshot {
   domain_id: string;
@@ -282,9 +283,9 @@ export default function HealthcareIntegrations() {
 
   useEffect(() => {
     const load = async () => {
-      const { data } = await supabase
+      const { data } = await scopeToActiveOrg(supabase
         .from('cpi_domain_snapshots')
-        .select('domain_id, risk_score, status, metrics, alerts_count, updated_at');
+        .select('domain_id, risk_score, status, metrics, alerts_count, updated_at'));
       if (data) {
         const map: Record<string, DomainSnapshot> = {};
         data.forEach((s: DomainSnapshot) => { map[s.domain_id] = s; });

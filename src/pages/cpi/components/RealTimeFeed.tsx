@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useCPIData } from '../../../hooks/useCPIData';
 import type { CPIFeedItem } from '../../../hooks/useCPIData';
 import { supabase } from '../../../lib/supabase';
+import { activeOrgFields, activeOrgHeaders } from '../../../lib/activeOrganization';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -389,7 +390,7 @@ function FeedCard({ item, onAcknowledge, isNew }: {
     e.stopPropagation();
     setLoggingCase(true);
     try {
-      const { error } = await supabase.from('cpi_decision_cases').insert(buildDecisionCaseFromFeedItem(item));
+      const { error } = await supabase.from('cpi_decision_cases').insert({ ...buildDecisionCaseFromFeedItem(item), ...activeOrgFields() });
       if (error) throw error;
       await onAcknowledge(item.id);
       setActionDone(true);
@@ -625,7 +626,7 @@ export default function RealTimeFeed() {
     setFiringEd(true);
     setEdResult(null);
     try {
-      const { data, error } = await supabase.functions.invoke('cpi-ed-surge-check', { body: {} });
+      const { data, error } = await supabase.functions.invoke('cpi-ed-surge-check', { body: {}, headers: activeOrgHeaders() });
       if (error) throw error;
       setEdResult(data as FireResult);
       setLastEdFired(new Date());
@@ -642,6 +643,7 @@ export default function RealTimeFeed() {
     try {
       const { data, error } = await supabase.functions.invoke('cpi-readmission-check', {
         body: { action: 'model_check' },
+        headers: activeOrgHeaders(),
       });
       if (error) throw error;
       setReadmissionResult(data as FireResult);
@@ -659,6 +661,7 @@ export default function RealTimeFeed() {
     try {
       const { data, error } = await supabase.functions.invoke('cpi-lab-escalation-check', {
         body: { action: 'check' },
+        headers: activeOrgHeaders(),
       });
       if (error) throw error;
       setLabResult(data as FireResult);

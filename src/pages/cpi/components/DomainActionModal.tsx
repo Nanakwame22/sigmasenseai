@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 import type { CPIDomainSnapshot } from '../../../hooks/useCPIData';
+import { activeOrgFields } from '../../../lib/activeOrganization';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -139,6 +140,7 @@ export default function DomainActionModal({ domain, domainName, domainIcon, onCl
     setSaving(true);
     setErr('');
     const { error } = await supabase.from('cpi_feed').insert({
+      ...activeOrgFields(),
       category: domain.domain_id,
       severity: escUrgency,
       title: `Escalation — ${domainName} → ${escTarget}`,
@@ -158,6 +160,7 @@ export default function DomainActionModal({ domain, domainName, domainIcon, onCl
     setSaving(true);
     setErr('');
     const { error } = await supabase.from('cpi_decision_cases').insert({
+      ...activeOrgFields(),
       role: `${domainName} Monitor`,
       role_icon: domainIcon,
       role_color: 'text-amber-600 bg-amber-50 border-amber-100',
@@ -186,6 +189,7 @@ export default function DomainActionModal({ domain, domainName, domainIcon, onCl
     setSaving(true);
     setErr('');
     const { error } = await supabase.from('cpi_decision_cases').insert({
+      ...activeOrgFields(),
       role: assignTarget,
       role_icon: ROLE_ICON_MAP[assignTarget] ?? 'ri-user-line',
       role_color: ROLE_COLOR_MAP[assignTarget] ?? 'text-slate-600 bg-slate-50 border-slate-100',

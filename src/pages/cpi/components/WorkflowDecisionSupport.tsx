@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../contexts/AuthContext';
+import { scopeToActiveOrg, activeOrgFields } from '../../../lib/activeOrganization';
 
 interface DecisionStep {
   stage: string;
@@ -502,6 +503,7 @@ function LogCaseModal({ onClose, onSaved, onTrackedCaseSaved }: LogCaseModalProp
     setError('');
     const preset = ROLE_PRESETS[roleType] || ROLE_PRESETS.other;
     const { data, error: err } = await supabase.from('cpi_decision_cases').insert({
+      ...activeOrgFields(),
       role: role.trim(),
       role_icon: preset.icon,
       role_color: preset.color,
@@ -997,9 +999,9 @@ export default function WorkflowDecisionSupport() {
   }, [organizationId, user?.id]);
 
   const fetchCases = useCallback(async () => {
-    const { data } = await supabase
+    const { data } = await scopeToActiveOrg(supabase
       .from('cpi_decision_cases')
-      .select('*')
+      .select('*'))
       .order('created_at', { ascending: false });
 
     let mergedCases = (data as DecisionCase[]) || [];
@@ -1095,7 +1097,7 @@ export default function WorkflowDecisionSupport() {
     try {
       const { data, error } = await supabase
         .from('cpi_decision_cases')
-        .insert(buildTrackedCaseFromLiveCase(caseItem))
+        .insert({ ...buildTrackedCaseFromLiveCase(caseItem), ...activeOrgFields() })
         .select('*')
         .maybeSingle();
       if (error) throw error;

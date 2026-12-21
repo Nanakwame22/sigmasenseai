@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-organization-id",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -24,13 +24,45 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
+  // ── Caller and organization ────────────────────────────────────────────
+  // Every read and write below is limited to the caller's organization.
+  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const { data: userData } = jwt ? await supabase.auth.getUser(jwt) : { data: { user: null } };
+  const userId = userData?.user?.id;
+  if (!userId) {
+    return new Response(JSON.stringify({ success: false, error: "Sign in required." }), {
+      status: 401,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+  const requestedOrg = req.headers.get("x-organization-id");
+  const { data: memberships } = await supabase
+    .from("user_organizations")
+    .select("organization_id, status, created_at")
+    .eq("user_id", userId)
+    .order("created_at");
+  const activeOrgs = (memberships ?? []).filter((m) => (m.status ?? "active") === "active").map((m) => m.organization_id as string);
+  const orgId = requestedOrg && activeOrgs.includes(requestedOrg) ? requestedOrg : activeOrgs[0];
+  if (!orgId) {
+    return new Response(JSON.stringify({ success: false, error: "No organization found for this user." }), {
+      status: 403,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+  // deno-lint-ignore no-explicit-any
+  const db = (table: string): any => ({
+    select: (columns: string, options?: Record<string, unknown>) =>
+      supabase.from(table).select(columns, options).eq("organization_id", orgId),
+    update: (values: Record<string, unknown>) => supabase.from(table).update(values).eq("organization_id", orgId),
+    insert: (values: Record<string, unknown>) => supabase.from(table).insert({ ...values, organization_id: orgId }),
+  });
+
     const body = await req.json();
     const action: "enable" | "disable" | "check" | "model_check" = body.action ?? "check";
 
     // ── 1. Update workflow enabled state if action is enable/disable ────────
     if (action === "enable" || action === "disable") {
-      const { error: settingsErr } = await supabase
-        .from("cpi_workflow_settings")
+      const { error: settingsErr } = await db("cpi_workflow_settings")
         .update({
           enabled: action === "enable",
           updated_at: new Date().toISOString(),
@@ -48,8 +80,7 @@ Deno.serve(async (req) => {
     }
 
     // ── 2. Read current readmission domain snapshot ─────────────────────────
-    const { data: domain, error: domainErr } = await supabase
-      .from("cpi_domain_snapshots")
+    const { data: domain, error: domainErr } = await db("cpi_domain_snapshots")
       .select("risk_score, status, predictive_insight, metrics, alerts_count")
       .eq("domain_id", "readmission")
       .maybeSingle();
@@ -58,7 +89,7 @@ Deno.serve(async (req) => {
 
     if (!domain) {
       return new Response(
-        JSON.stringify({ success: true, enabled: true, alert_fired: false, message: "No readmission domain snapshot found." }),
+        JSON.stringify({ success: true, enabled: true, alert_fired: false, message: "No readmission data for your organization yet. Map readmission metrics and open the CPI page to refresh it." }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -77,8 +108,7 @@ Deno.serve(async (req) => {
 
     // ── 4. model_check: update cpi_models and return result, bypass enabled ─
     if (action === "model_check") {
-      const { data: modelRow } = await supabase
-        .from("cpi_models")
+      const { data: modelRow } = await db("cpi_models")
         .select("id, run_count_today, accuracy, learn_count")
         .eq("model_key", "readmission")
         .maybeSingle();
@@ -96,8 +126,7 @@ Deno.serve(async (req) => {
         const predictionConfidence = parseFloat(
           clamp(65 + pressureScore * 0.15 + Math.min(8, (modelRow.run_count_today ?? 0) * 0.15) + learnBoost, 60, 98).toFixed(2)
         );
-        await supabase
-          .from("cpi_models")
+        await db("cpi_models")
           .update({
             last_run_at: new Date().toISOString(),
             run_count_today: (modelRow.run_count_today ?? 0) + 1,
@@ -117,8 +146,7 @@ Deno.serve(async (req) => {
       if (shouldAlert) {
         // Dedup — skip if similar alert exists < 60 min
         const sixtyMinutesAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-        const { data: recent } = await supabase
-          .from("cpi_feed")
+        const { data: recent } = await db("cpi_feed")
           .select("id")
           .eq("category", "readmission")
           .eq("acknowledged", false)
@@ -127,7 +155,7 @@ Deno.serve(async (req) => {
 
         if (!recent || recent.length === 0) {
           alertSeverity = riskScore >= 75 ? "critical" : "warning";
-          await supabase.from("cpi_feed").insert({
+          await db("cpi_feed").insert({
             category: "readmission",
             severity: alertSeverity,
             title: `Readmission Prevention: ${highRiskPatients} High-Risk Patients Identified`,
@@ -136,8 +164,7 @@ Deno.serve(async (req) => {
             icon: "ri-refresh-alert-line",
             acknowledged: false,
           });
-          await supabase
-            .from("cpi_domain_snapshots")
+          await db("cpi_domain_snapshots")
             .update({ alerts_count: (domain.alerts_count ?? 0) + 1, updated_at: new Date().toISOString() })
             .eq("domain_id", "readmission");
           alertFired = true;
@@ -167,8 +194,7 @@ Deno.serve(async (req) => {
     }
 
     // ── 5. Standard check — respects workflow enabled state ────────────────
-    const { data: settings, error: settingsReadErr } = await supabase
-      .from("cpi_workflow_settings")
+    const { data: settings, error: settingsReadErr } = await db("cpi_workflow_settings")
       .select("enabled, runs_today")
       .eq("workflow_id", "readmission-nav")
       .maybeSingle();
@@ -194,8 +220,7 @@ Deno.serve(async (req) => {
     }
 
     const sixtyMinutesAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    const { data: recentAlerts, error: dedupeErr } = await supabase
-      .from("cpi_feed")
+    const { data: recentAlerts, error: dedupeErr } = await db("cpi_feed")
       .select("id")
       .eq("category", "readmission")
       .eq("acknowledged", false)
@@ -222,8 +247,7 @@ Deno.serve(async (req) => {
       `Risk index: ${domain.risk_score}/100. Care transition navigators should be assigned immediately ` +
       `to intercept 30-day readmissions for CHF, COPD, and Pneumonia cohorts.`;
 
-    const { data: newAlert, error: insertErr } = await supabase
-      .from("cpi_feed")
+    const { data: newAlert, error: insertErr } = await db("cpi_feed")
       .insert({
         category: "readmission",
         severity,
@@ -238,8 +262,7 @@ Deno.serve(async (req) => {
 
     if (insertErr) throw insertErr;
 
-    await supabase
-      .from("cpi_workflow_settings")
+    await db("cpi_workflow_settings")
       .update({
         runs_today: (settings.runs_today ?? 0) + 1,
         last_run_at: new Date().toISOString(),
@@ -247,8 +270,7 @@ Deno.serve(async (req) => {
       })
       .eq("workflow_id", "readmission-nav");
 
-    await supabase
-      .from("cpi_domain_snapshots")
+    await db("cpi_domain_snapshots")
       .update({ alerts_count: (domain.alerts_count ?? 0) + 1, updated_at: new Date().toISOString() })
       .eq("domain_id", "readmission");
 

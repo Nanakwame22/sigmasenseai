@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../contexts/AuthContext';
+import { scopeToActiveOrg, activeOrgFields, activeOrgHeaders } from '../../../lib/activeOrganization';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -390,9 +391,9 @@ export default function CPIAutomationWorkflows() {
 
     if (!liveCategories.length) return;
 
-    const { data } = await supabase
+    const { data } = await scopeToActiveOrg(supabase
       .from('cpi_feed')
-      .select('category, acknowledged, created_at')
+      .select('category, acknowledged, created_at'))
       .in('category', liveCategories)
       .order('created_at', { ascending: false });
 
@@ -445,9 +446,9 @@ export default function CPIAutomationWorkflows() {
   // ── Load ALL workflow states from Supabase on mount ────────────────────
   const loadAllSettings = useCallback(async () => {
     const allIds = workflows.map(w => w.id);
-    const { data } = await supabase
+    const { data } = await scopeToActiveOrg(supabase
       .from('cpi_workflow_settings')
-      .select('workflow_id, enabled, runs_today, last_run_at')
+      .select('workflow_id, enabled, runs_today, last_run_at'))
       .in('workflow_id', allIds);
 
     if (data) {
@@ -560,8 +561,8 @@ export default function CPIAutomationWorkflows() {
     await supabase
       .from('cpi_workflow_settings')
       .upsert(
-        { workflow_id: id, enabled: newEnabled, updated_at: new Date().toISOString() },
-        { onConflict: 'workflow_id' }
+        { ...activeOrgFields(), workflow_id: id, enabled: newEnabled, updated_at: new Date().toISOString() },
+        { onConflict: 'organization_id,workflow_id' }
       );
 
     updateState(id, { acting: false });
@@ -576,12 +577,15 @@ export default function CPIAutomationWorkflows() {
       updateState(wf.id, { acting: true, result: null });
 
       try {
-        const res = await fetch(wf.edgeFunctionUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action }),
+        // invoke() sends the signed-in user's token; the function acts only on
+        // that user's (active) organization.
+        const slug = wf.edgeFunctionUrl.split('/').pop() as string;
+        const { data: invoked, error: invokeError } = await supabase.functions.invoke(slug, {
+          body: { action },
+          headers: activeOrgHeaders(),
         });
-        const data: Record<string, unknown> = await res.json();
+        if (invokeError) throw new Error(invokeError.message);
+        const data: Record<string, unknown> = (invoked as Record<string, unknown>) ?? {};
 
         if (!data.success) throw new Error(String(data.error ?? 'Edge function returned an error.'));
 

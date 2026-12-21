@@ -590,6 +590,27 @@ export class CPIMetricsBridge {
     }
   }
 
+  // ── Save this org's live domain snapshots (read by the CPI check functions) ─
+  async saveOrgSnapshots(domains: CPIDomainSnapshot[]): Promise<void> {
+    // Only snapshots computed from this org's metrics; shared/demo rows carry
+    // no has_data flag and must not be copied into the org.
+    const live = domains.filter(d => d.has_data === true);
+    if (live.length === 0) return;
+    await supabase.from('cpi_domain_snapshots').upsert(
+      live.map(d => ({
+        organization_id: this.orgId,
+        domain_id: d.domain_id,
+        risk_score: Math.round(d.risk_score),
+        status: d.status,
+        metrics: d.metrics,
+        predictive_insight: d.predictive_insight,
+        alerts_count: d.alerts_count,
+        updated_at: new Date().toISOString(),
+      })),
+      { onConflict: 'organization_id,domain_id' },
+    );
+  }
+
   // ── Public: run the full sync pipeline ───────────────────────────────────
   async runFullSync(allDomains: CPIDomainSnapshot[], userId: string): Promise<void> {
     // A domain with no input data carries a placeholder risk of 0. Storing it
@@ -600,6 +621,7 @@ export class CPIMetricsBridge {
       await Promise.all([
         this.syncDomainSnapshots(domains),
         this.ensureKPIsRegistered(userId),
+        this.saveOrgSnapshots(domains),
       ]);
       await Promise.all([
         this.refreshKPIStatuses(),

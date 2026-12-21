@@ -22,6 +22,26 @@ export function getActiveOrganizationId(): string | null {
 }
 
 /**
+ * Limit a Supabase query to the active organization when one is known.
+ * Row-level security already restricts rows to the user's organizations; this
+ * keeps users who belong to several from seeing them mixed together.
+ */
+export function scopeToActiveOrg<Q>(query: Q): Q {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return activeOrganizationId ? (query as any).eq('organization_id', activeOrganizationId) : query;
+}
+
+/** Fields to merge into an insert so the row belongs to the active organization. */
+export function activeOrgFields(): { organization_id?: string } {
+  return activeOrganizationId ? { organization_id: activeOrganizationId } : {};
+}
+
+/** Header telling an edge function which of the caller's organizations to act on. */
+export function activeOrgHeaders(): Record<string, string> {
+  return activeOrganizationId ? { 'x-organization-id': activeOrganizationId } : {};
+}
+
+/**
  * The active organization for this user, or, before AuthContext has resolved
  * it (e.g. a background service starting early), the user's oldest membership.
  * Same rule as AuthContext and the ss_get_org_membership() SQL helper.

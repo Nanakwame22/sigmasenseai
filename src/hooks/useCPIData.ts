@@ -15,6 +15,7 @@ import {
   buildCPIIntelligenceHealth,
   type IntelligenceHealthSummary,
 } from '../services/intelligenceObservability';
+import { scopeToActiveOrg } from '../lib/activeOrganization';
 
 export interface CPIDomainSnapshot {
   id: string;
@@ -658,9 +659,9 @@ export function useCPIData(): UseCPIDataReturn {
 
   const fetchDomains = useCallback(async () => {
     setLoadingDomains(true);
-    const { data, error: err } = await supabase
+    const { data, error: err } = await scopeToActiveOrg(supabase
       .from('cpi_domain_snapshots')
-      .select('*')
+      .select('*'))
       .order('updated_at', { ascending: false });
 
     let snapshots = (data as CPIDomainSnapshot[]) ?? [];
@@ -701,9 +702,9 @@ export function useCPIData(): UseCPIDataReturn {
 
   const fetchFeed = useCallback(async () => {
     setLoadingFeed(true);
-    const { data, error: err } = await supabase
+    const { data, error: err } = await scopeToActiveOrg(supabase
       .from('cpi_feed')
-      .select('*')
+      .select('*'))
       .order('created_at', { ascending: false })
       .limit(50);
 
@@ -776,9 +777,9 @@ export function useCPIData(): UseCPIDataReturn {
       )
     );
 
-    const { error: err } = await supabase
+    const { error: err } = await scopeToActiveOrg(supabase
       .from('cpi_feed')
-      .update({ acknowledged: true, acknowledged_at: now })
+      .update({ acknowledged: true, acknowledged_at: now }))
       .eq('category', category)
       .eq('acknowledged', false);
 

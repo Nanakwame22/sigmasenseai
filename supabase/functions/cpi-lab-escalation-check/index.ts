@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-organization-id",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -24,13 +24,45 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
+  // ── Caller and organization ────────────────────────────────────────────
+  // Every read and write below is limited to the caller's organization.
+  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const { data: userData } = jwt ? await supabase.auth.getUser(jwt) : { data: { user: null } };
+  const userId = userData?.user?.id;
+  if (!userId) {
+    return new Response(JSON.stringify({ success: false, error: "Sign in required." }), {
+      status: 401,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+  const requestedOrg = req.headers.get("x-organization-id");
+  const { data: memberships } = await supabase
+    .from("user_organizations")
+    .select("organization_id, status, created_at")
+    .eq("user_id", userId)
+    .order("created_at");
+  const activeOrgs = (memberships ?? []).filter((m) => (m.status ?? "active") === "active").map((m) => m.organization_id as string);
+  const orgId = requestedOrg && activeOrgs.includes(requestedOrg) ? requestedOrg : activeOrgs[0];
+  if (!orgId) {
+    return new Response(JSON.stringify({ success: false, error: "No organization found for this user." }), {
+      status: 403,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+  // deno-lint-ignore no-explicit-any
+  const db = (table: string): any => ({
+    select: (columns: string, options?: Record<string, unknown>) =>
+      supabase.from(table).select(columns, options).eq("organization_id", orgId),
+    update: (values: Record<string, unknown>) => supabase.from(table).update(values).eq("organization_id", orgId),
+    insert: (values: Record<string, unknown>) => supabase.from(table).insert({ ...values, organization_id: orgId }),
+  });
+
     const body = await req.json();
     const action: "enable" | "disable" | "check" | "model_check" = body.action ?? "check";
 
     // ── 1. Update workflow enabled state if action is enable/disable ───────
     if (action === "enable" || action === "disable") {
-      const { error: settingsErr } = await supabase
-        .from("cpi_workflow_settings")
+      const { error: settingsErr } = await db("cpi_workflow_settings")
         .update({
           enabled: action === "enable",
           updated_at: new Date().toISOString(),
@@ -54,8 +86,7 @@ Deno.serve(async (req) => {
     }
 
     // ── 2. Confirm the workflow is enabled ─────────────────────────────────
-    const { data: settings, error: settingsReadErr } = await supabase
-      .from("cpi_workflow_settings")
+    const { data: settings, error: settingsReadErr } = await db("cpi_workflow_settings")
       .select("enabled, runs_today")
       .eq("workflow_id", "lab-escalation")
       .maybeSingle();
@@ -75,8 +106,7 @@ Deno.serve(async (req) => {
     }
 
     // ── 3. Read the lab domain snapshot ────────────────────────────────────
-    const { data: domain, error: domainErr } = await supabase
-      .from("cpi_domain_snapshots")
+    const { data: domain, error: domainErr } = await db("cpi_domain_snapshots")
       .select("risk_score, status, predictive_insight, metrics, alerts_count")
       .eq("domain_id", "lab")
       .maybeSingle();
@@ -85,8 +115,7 @@ Deno.serve(async (req) => {
 
     // ── 4. Check cpi_feed for unacknowledged critical lab alerts > 30 min ─
     const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-    const { data: staleCriticalAlerts, error: staleErr } = await supabase
-      .from("cpi_feed")
+    const { data: staleCriticalAlerts, error: staleErr } = await db("cpi_feed")
       .select("id, title, created_at")
       .eq("category", "lab")
       .eq("severity", "critical")
@@ -109,8 +138,7 @@ Deno.serve(async (req) => {
         : `No critical-result backlog detected; average TAT ${avgTat}.`;
 
     if (action === "model_check") {
-      const { data: modelRows } = await supabase
-        .from("cpi_models")
+      const { data: modelRows } = await db("cpi_models")
         .select("id, model_key, run_count_today, accuracy, learn_count")
         .in("model_key", ["lab-escalation", "lab"]);
 
@@ -128,8 +156,7 @@ Deno.serve(async (req) => {
           const predictionConfidence = parseFloat(
             clamp(66 + pressureScore * 0.14 + Math.min(8, (modelRow.run_count_today ?? 0) * 0.15) + learnBoost, 60, 98).toFixed(2)
           );
-          await supabase
-            .from("cpi_models")
+          await db("cpi_models")
             .update({
               last_run_at: new Date().toISOString(),
               run_count_today: (modelRow.run_count_today ?? 0) + 1,
@@ -163,8 +190,7 @@ Deno.serve(async (req) => {
 
     // ── 5. Dedup — skip if automation escalation alert already exists < 60 min
     const sixtyMinutesAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    const { data: recentAutomation, error: dedupeErr } = await supabase
-      .from("cpi_feed")
+    const { data: recentAutomation, error: dedupeErr } = await db("cpi_feed")
       .select("id")
       .eq("category", "lab")
       .eq("acknowledged", false)
@@ -203,8 +229,7 @@ Deno.serve(async (req) => {
     const severity = domainRisk >= 75 || staleCount >= 3 ? "critical" : "warning";
 
     // ── 7. Insert escalation alert into cpi_feed ──────────────────────────
-    const { data: newAlert, error: insertErr } = await supabase
-      .from("cpi_feed")
+    const { data: newAlert, error: insertErr } = await db("cpi_feed")
       .insert({
         category: "lab",
         severity,
@@ -220,8 +245,7 @@ Deno.serve(async (req) => {
     if (insertErr) throw insertErr;
 
     // ── 8. Increment runs_today + last_run_at ─────────────────────────────
-    await supabase
-      .from("cpi_workflow_settings")
+    await db("cpi_workflow_settings")
       .update({
         runs_today: (settings.runs_today ?? 0) + 1,
         last_run_at: new Date().toISOString(),
@@ -231,8 +255,7 @@ Deno.serve(async (req) => {
 
     // ── 9. Bump alerts_count on lab domain snapshot ───────────────────────
     if (domain) {
-      await supabase
-        .from("cpi_domain_snapshots")
+      await db("cpi_domain_snapshots")
         .update({
           alerts_count: (domain.alerts_count ?? 0) + 1,
           updated_at: new Date().toISOString(),

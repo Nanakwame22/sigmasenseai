@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-organization-id",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -16,6 +16,39 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
   );
 
+  // ── Caller and organization ────────────────────────────────────────────
+  // Every read and write below is limited to the caller's organization.
+  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const { data: userData } = jwt ? await supabase.auth.getUser(jwt) : { data: { user: null } };
+  const userId = userData?.user?.id;
+  if (!userId) {
+    return new Response(JSON.stringify({ success: false, error: "Sign in required." }), {
+      status: 401,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+  const requestedOrg = req.headers.get("x-organization-id");
+  const { data: memberships } = await supabase
+    .from("user_organizations")
+    .select("organization_id, status, created_at")
+    .eq("user_id", userId)
+    .order("created_at");
+  const activeOrgs = (memberships ?? []).filter((m) => (m.status ?? "active") === "active").map((m) => m.organization_id as string);
+  const orgId = requestedOrg && activeOrgs.includes(requestedOrg) ? requestedOrg : activeOrgs[0];
+  if (!orgId) {
+    return new Response(JSON.stringify({ success: false, error: "No organization found for this user." }), {
+      status: 403,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+  // deno-lint-ignore no-explicit-any
+  const db = (table: string): any => ({
+    select: (columns: string, options?: Record<string, unknown>) =>
+      supabase.from(table).select(columns, options).eq("organization_id", orgId),
+    update: (values: Record<string, unknown>) => supabase.from(table).update(values).eq("organization_id", orgId),
+    insert: (values: Record<string, unknown>) => supabase.from(table).insert({ ...values, organization_id: orgId }),
+  });
+
   try {
     const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
     const parseMetricNumber = (value: string | undefined) => {
@@ -25,8 +58,7 @@ Deno.serve(async (req) => {
     };
 
     // ── 1. Read live ED domain snapshot ────────────────────────────────────
-    const { data: domain, error: domainErr } = await supabase
-      .from("cpi_domain_snapshots")
+    const { data: domain, error: domainErr } = await db("cpi_domain_snapshots")
       .select("risk_score, status, predictive_insight, metrics, alerts_count")
       .eq("domain_id", "ed")
       .maybeSingle();
@@ -35,8 +67,12 @@ Deno.serve(async (req) => {
 
     if (!domain) {
       return new Response(
-        JSON.stringify({ success: false, error: "ED domain snapshot not found." }),
-        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        JSON.stringify({
+          success: true,
+          alert_fired: false,
+          message: "No ED data for your organization yet. Map ED metrics (e.g. ED Wait Time) and open the CPI page to refresh it.",
+        }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
@@ -58,8 +94,7 @@ Deno.serve(async (req) => {
       : `ED flow stable — ${currentPatients} patients, avg wait ${avgWait}. No surge predicted.`;
 
     // ── 3. Update cpi_models for ed-surge model ────────────────────────────
-    const { data: modelRow } = await supabase
-      .from("cpi_models")
+    const { data: modelRow } = await db("cpi_models")
       .select("id, run_count_today, accuracy, learn_count")
       .eq("model_key", "ed-surge")
       .maybeSingle();
@@ -75,8 +110,7 @@ Deno.serve(async (req) => {
       const predictionConfidence = parseFloat(
         clamp(66 + pressureScore * 0.16 + Math.min(8, (modelRow.run_count_today ?? 0) * 0.15) + learnBoost, 60, 98).toFixed(2)
       );
-      await supabase
-        .from("cpi_models")
+      await db("cpi_models")
         .update({
           last_run_at: new Date().toISOString(),
           run_count_today: (modelRow.run_count_today ?? 0) + 1,
@@ -89,14 +123,12 @@ Deno.serve(async (req) => {
     }
 
     // ── 4. Update workflow settings ────────────────────────────────────────
-    const { data: wfRow } = await supabase
-      .from("cpi_workflow_settings")
+    const { data: wfRow } = await db("cpi_workflow_settings")
       .select("runs_today")
       .eq("workflow_id", "ed-surge-check")
       .maybeSingle();
 
-    await supabase
-      .from("cpi_workflow_settings")
+    await db("cpi_workflow_settings")
       .update({
         runs_today: (wfRow?.runs_today ?? 0) + 1,
         last_run_at: new Date().toISOString(),
@@ -126,8 +158,7 @@ Deno.serve(async (req) => {
 
     // ── 6. Dedup — skip if unacknowledged ED surge alert exists < 60 min ──
     const sixtyMinutesAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    const { data: recentAlerts, error: dedupeErr } = await supabase
-      .from("cpi_feed")
+    const { data: recentAlerts, error: dedupeErr } = await db("cpi_feed")
       .select("id")
       .eq("category", "ed")
       .eq("acknowledged", false)
@@ -163,8 +194,7 @@ Deno.serve(async (req) => {
       `LWBS rate: ${lwbs}. Average wait: ${avgWait}. ` +
       `Recommend activating surge protocol and notifying charge nurse.`;
 
-    const { data: newAlert, error: insertErr } = await supabase
-      .from("cpi_feed")
+    const { data: newAlert, error: insertErr } = await db("cpi_feed")
       .insert({
         category: "ed",
         severity,
@@ -180,8 +210,7 @@ Deno.serve(async (req) => {
     if (insertErr) throw insertErr;
 
     // Bump alerts_count on ED domain snapshot
-    await supabase
-      .from("cpi_domain_snapshots")
+    await db("cpi_domain_snapshots")
       .update({
         alerts_count: (domain.alerts_count ?? 0) + 1,
         updated_at: new Date().toISOString(),

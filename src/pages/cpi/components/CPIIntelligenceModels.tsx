@@ -12,6 +12,7 @@ import {
   buildCPIModelEvaluationEvent,
   persistAIEvaluationEvent,
 } from '../../../services/aiEvaluationRegistry';
+import { scopeToActiveOrg, activeOrgHeaders } from '../../../lib/activeOrganization';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -893,9 +894,9 @@ export default function CPIIntelligenceModels() {
 
   // ── Fetch unacked counts per feed category ───────────────────────────────
   const fetchUnackedCounts = useCallback(async () => {
-    const { data } = await supabase
+    const { data } = await scopeToActiveOrg(supabase
       .from('cpi_feed')
-      .select('category')
+      .select('category'))
       .eq('acknowledged', false);
 
     if (data) {
@@ -1003,18 +1004,21 @@ export default function CPIIntelligenceModels() {
       if (model.model_key === 'ed-surge') {
         const { data, error } = await supabase.functions.invoke('cpi-ed-surge-check', {
           body: { action: 'check' },
+          headers: activeOrgHeaders(),
         });
         if (error) throw new Error(error.message);
         result = data ?? {};
       } else if (model.model_key === 'readmission') {
         const { data, error } = await supabase.functions.invoke('cpi-readmission-check', {
           body: { action: 'model_check' },
+          headers: activeOrgHeaders(),
         });
         if (error) throw new Error(error.message);
         result = data ?? {};
       } else if (model.model_key === 'lab-escalation' || model.model_key === 'lab') {
         const { data, error } = await supabase.functions.invoke('cpi-lab-escalation-check', {
           body: { action: 'model_check' },
+          headers: activeOrgHeaders(),
         });
         if (error) throw new Error(error.message);
         result = data ?? {};
