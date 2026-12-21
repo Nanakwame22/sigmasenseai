@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
+import { fetchOrgMembership } from '../../lib/activeOrganization';
 
 interface AuditLog {
   id: string;
@@ -41,11 +42,7 @@ export default function AuditLogPage() {
     if (!user) return;
 
     try {
-      const { data: orgData } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .single();
+      const { data: orgData } = await fetchOrgMembership(user.id);
 
       if (!orgData) return;
 

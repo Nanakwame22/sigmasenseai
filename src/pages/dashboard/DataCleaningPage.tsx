@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import { fetchOrgMembership } from '../../lib/activeOrganization';
 
 interface CleaningRule {
   id: string;
@@ -102,11 +103,7 @@ export default function DataCleaningPage() {
     if (!user) return;
 
     try {
-      const { data: userOrgs } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .single();
+      const { data: userOrgs } = await fetchOrgMembership(user.id);
 
       if (!userOrgs) return;
 
@@ -142,11 +139,7 @@ export default function DataCleaningPage() {
     if (!user) return;
 
     try {
-      const { data: userOrgs } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .single();
+      const { data: userOrgs } = await fetchOrgMembership(user.id);
 
       if (!userOrgs) return;
 
@@ -195,11 +188,7 @@ export default function DataCleaningPage() {
     if (!user) return;
 
     try {
-      const { data: userOrgs } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .single();
+      const { data: userOrgs } = await fetchOrgMembership(user.id);
 
       if (!userOrgs) return;
 

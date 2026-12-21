@@ -7,6 +7,7 @@ import { addToast } from '../../../hooks/useToast';
 import { AIMEmptyState, AIMMetricTiles, AIMPanel, AIMSectionIntro } from './AIMSectionSystem';
 import { summarizeAIMTrackedWorkItems } from '../../../services/aimTrackedWorkSummary';
 import type { CanonicalTrackedWorkItem } from '../../../services/intelligenceObjects';
+import { fetchOrgMembership } from '../../../lib/activeOrganization';
 
 interface Action extends CanonicalTrackedWorkItem {
   id: string;
@@ -107,13 +108,7 @@ async function getOrganizationId(userId: string): Promise<string | null> {
     return profile.organization_id;
   }
 
-  const { data: membership } = await supabase
-    .from('user_organizations')
-    .select('organization_id')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: true })
-    .limit(1)
-    .maybeSingle();
+  const { data: membership } = await fetchOrgMembership(userId);
 
   return membership?.organization_id ?? null;
 }

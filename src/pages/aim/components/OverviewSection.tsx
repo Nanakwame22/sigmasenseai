@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../contexts/AuthContext';
 import CPIClinicalPanel from './CPIClinicalPanel';
+import { fetchOrgMembership } from '../../../lib/activeOrganization';
 
 interface OverviewStats {
   overallPerformance: number;
@@ -60,11 +61,7 @@ export default function OverviewSection() {
     if (!user) return;
     try {
       setQueriesLoading(true);
-      const { data: userOrg } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .maybeSingle();
+      const { data: userOrg } = await fetchOrgMembership(user.id);
       const orgId = userOrg?.organization_id ?? user.id;
 
       const { data } = await supabase

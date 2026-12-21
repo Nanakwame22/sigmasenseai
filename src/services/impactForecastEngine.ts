@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { fetchOrgMembership } from '../lib/activeOrganization';
 
 export interface ImpactScenario {
   id: string;
@@ -72,11 +73,7 @@ interface OrganizationForecastContext {
 }
 
 async function resolveOrganizationId(userId: string): Promise<string | null> {
-  const { data: membership } = await supabase
-    .from('user_organizations')
-    .select('organization_id')
-    .eq('user_id', userId)
-    .maybeSingle();
+  const { data: membership } = await fetchOrgMembership(userId);
 
   if (membership?.organization_id) return membership.organization_id;
 

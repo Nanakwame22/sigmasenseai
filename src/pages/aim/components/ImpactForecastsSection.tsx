@@ -14,6 +14,7 @@ import { exportToCSV, exportToJSON } from '../../../utils/exportUtils';
 import { addToast } from '../../../hooks/useToast';
 import { AIMEmptyState, AIMMetricTiles, AIMPanel, AIMSectionIntro } from './AIMSectionSystem';
 import { toForecastScenario } from '../../../services/intelligenceObjects';
+import { fetchOrgMembership } from '../../../lib/activeOrganization';
 
 interface Metric {
   id: string;
@@ -165,11 +166,7 @@ const ImpactForecastsSection: React.FC = () => {
 
     try {
       // First get the user's organization
-      const { data: orgData, error: orgError } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .maybeSingle();
+      const { data: orgData, error: orgError } = await fetchOrgMembership(user.id);
 
       if (orgError) throw orgError;
       if (!orgData) return;

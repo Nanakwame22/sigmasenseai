@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../contexts/AuthContext';
 import { nlQueryService } from '../../../services/nlQueryService';
 import type { QueryResult, QueryHistory } from '../../../services/nlQueryService';
@@ -9,6 +8,7 @@ import {
   LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from 'recharts';
+import { fetchOrgMembership } from '../../../lib/activeOrganization';
 
 // ─── Chart constants ──────────────────────────────────────────────────────────
 const COLORS = ['#2CB1BC', '#8B5CF6', '#F59E0B', '#EF4444', '#0967D2', '#10B981'];
@@ -92,11 +92,7 @@ export default function EnhancedQueryEngine({ compact = false }: Props) {
 
   const resolveOrgId = async (): Promise<string> => {
     if (!user) return '';
-    const { data } = await supabase
-      .from('user_organizations')
-      .select('organization_id')
-      .eq('user_id', user.id)
-      .maybeSingle();
+    const { data } = await fetchOrgMembership(user.id);
     return data?.organization_id ?? user.id;
   };
 

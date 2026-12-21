@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { addToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import { fetchOrgMembership } from '../../lib/activeOrganization';
 
 interface APIKey {
   id: string;
@@ -79,11 +80,7 @@ export default function APIWebhooksPage() {
     if (!user) return;
 
     try {
-      const { data: orgData } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .single();
+      const { data: orgData } = await fetchOrgMembership(user.id);
 
       if (!orgData) return;
 
@@ -146,11 +143,7 @@ export default function APIWebhooksPage() {
     if (!user) return;
 
     try {
-      const { data: orgData } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .single();
+      const { data: orgData } = await fetchOrgMembership(user.id);
 
       if (!orgData) return;
 
@@ -181,11 +174,7 @@ export default function APIWebhooksPage() {
     if (!user) return;
 
     try {
-      const { data: orgData } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .single();
+      const { data: orgData } = await fetchOrgMembership(user.id);
 
       if (!orgData) return;
 

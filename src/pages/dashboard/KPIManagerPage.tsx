@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import { addToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import { fetchOrgMembership } from '../../lib/activeOrganization';
 
 interface KPI {
   id: string;
@@ -55,11 +56,7 @@ export default function KPIManagerPage() {
     try {
       setLoading(true);
 
-      const { data: orgData } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .single();
+      const { data: orgData } = await fetchOrgMembership(user.id);
 
       if (!orgData) return;
       setOrganizationId(orgData.organization_id);

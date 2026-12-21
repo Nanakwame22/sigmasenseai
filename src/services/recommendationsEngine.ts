@@ -11,6 +11,7 @@ import {
   type AIEvaluationOutcome,
   type AIEvaluationPhase,
 } from './aiEvaluationRegistry';
+import { fetchOrgMembership } from '../lib/activeOrganization';
 
 export interface Recommendation {
   id: string;
@@ -801,12 +802,7 @@ export class RecommendationsEngine {
       return this.organizationId;
     }
 
-    const { data: membership } = await supabase
-      .from('user_organizations')
-      .select('organization_id')
-      .eq('user_id', this.userId)
-      .limit(1)
-      .maybeSingle();
+    const { data: membership } = await fetchOrgMembership(this.userId);
 
     this.organizationId = membership?.organization_id || null;
     return this.organizationId;

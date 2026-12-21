@@ -6,6 +6,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { useToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { buildMappingSuggestion } from '../../lib/mappingAssistant';
+import { fetchOrgMembership } from '../../lib/activeOrganization';
 
 interface Pipeline {
   id: string;
@@ -301,11 +302,7 @@ export default function ETLPipelinesPage() {
     if (!user) return;
 
     const getUserOrg = async () => {
-      const { data: userOrgs } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .single();
+      const { data: userOrgs } = await fetchOrgMembership(user.id);
 
       if (!userOrgs) return;
 
@@ -346,11 +343,7 @@ export default function ETLPipelinesPage() {
     if (!user) return;
 
     try {
-      const { data: userOrgs } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .single();
+      const { data: userOrgs } = await fetchOrgMembership(user.id);
 
       if (!userOrgs) return;
 
@@ -784,11 +777,7 @@ export default function ETLPipelinesPage() {
     }
 
     try {
-      const { data: userOrgs } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .single();
+      const { data: userOrgs } = await fetchOrgMembership(user.id);
 
       if (!userOrgs) return;
 

@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import { fetchOrgMembership } from '../../lib/activeOrganization';
 
 interface SOPDocument {
   id: string;
@@ -60,11 +61,7 @@ export default function SOPBuilderPage() {
   const fetchSOPs = async () => {
     try {
       setLoading(true);
-      const { data: orgData } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user?.id)
-        .single();
+      const { data: orgData } = await fetchOrgMembership(user?.id);
 
       if (!orgData) return;
 
@@ -101,11 +98,7 @@ export default function SOPBuilderPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const { data: orgData } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user?.id)
-        .single();
+      const { data: orgData } = await fetchOrgMembership(user?.id);
 
       if (!orgData) return;
 

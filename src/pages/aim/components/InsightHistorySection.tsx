@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../contexts/AuthContext';
 import { AIMMetricTiles, AIMSectionIntro } from './AIMSectionSystem';
+import { fetchOrgMembership } from '../../../lib/activeOrganization';
 
 interface HistoricalInsight {
   id: string;
@@ -66,11 +67,7 @@ const InsightHistorySection: React.FC = () => {
   const loadQueryInsights = useCallback(async () => {
     if (!user) return;
     try {
-      const { data: userOrg } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .maybeSingle();
+      const { data: userOrg } = await fetchOrgMembership(user.id);
       const orgId = userOrg?.organization_id ?? user.id;
 
       const { data } = await supabase
@@ -91,11 +88,7 @@ const InsightHistorySection: React.FC = () => {
     try {
       setLoading(true);
 
-      const { data: userOrg } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .maybeSingle();
+      const { data: userOrg } = await fetchOrgMembership(user.id);
       const orgId = userOrg?.organization_id ?? user.id;
 
       const [completedRecsRes, resolvedAlertsRes] = await Promise.all([

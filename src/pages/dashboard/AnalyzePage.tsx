@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import InsightSummary from '../../components/common/InsightSummary';
+import { fetchOrgMembership } from '../../lib/activeOrganization';
 
 interface MetricCardProps {
   label: string;
@@ -367,11 +368,7 @@ const AnalyzePage = () => {
       let orgId: string | null = organization?.id || null;
 
       if (!orgId && user?.id) {
-        const { data: orgData } = await supabase
-          .from('user_organizations')
-          .select('organization_id')
-          .eq('user_id', user.id)
-          .maybeSingle();
+        const { data: orgData } = await fetchOrgMembership(user.id);
         orgId = orgData?.organization_id || null;
       }
 

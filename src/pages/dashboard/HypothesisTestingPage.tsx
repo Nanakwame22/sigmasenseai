@@ -16,6 +16,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { useToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { Link } from 'react-router-dom';
+import { fetchOrgMembership } from '../../lib/activeOrganization';
 
 interface HypothesisTest {
   id: string;
@@ -129,11 +130,7 @@ export default function HypothesisTestingPage() {
     try {
       setLoading(true);
 
-      const { data: orgData } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .single();
+      const { data: orgData } = await fetchOrgMembership(user.id);
 
       if (!orgData) return;
       setOrganizationId(orgData.organization_id);

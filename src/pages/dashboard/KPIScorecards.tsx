@@ -6,6 +6,7 @@ import { RadialBarChart, RadialBar, Legend, ResponsiveContainer, PieChart, Pie, 
 import { exportToPDF, exportToCSV, exportToExcel, exportChartAsImage, downloadTemplate } from '../../utils/exportUtils';
 import { useToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import { fetchOrgMembership } from '../../lib/activeOrganization';
 
 interface Metric {
   id: string;
@@ -98,11 +99,7 @@ export default function KPIScorecards() {
     try {
       setLoading(true);
 
-      const { data: orgData } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .single();
+      const { data: orgData } = await fetchOrgMembership(user.id);
 
       console.log('🔍 Step 1 - User ID:', user.id);
       console.log('🔍 Step 2 - Organization Data:', orgData);

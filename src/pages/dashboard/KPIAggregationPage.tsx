@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../hooks/useToast';
+import { fetchOrgMembership } from '../../lib/activeOrganization';
 
 interface Metric {
   id: string;
@@ -75,11 +76,7 @@ export default function KPIAggregationPage() {
     const fetchOrganizationId = async () => {
       if (!user?.id) return;
       
-      const { data, error } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .single();
+      const { data, error } = await fetchOrgMembership(user.id);
       
       if (data && !error) {
         setOrganizationId(data.organization_id);

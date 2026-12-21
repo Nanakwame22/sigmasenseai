@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type { CPIDomainSnapshot } from '../hooks/useCPIData';
+import { fetchOrgMembership } from '../lib/activeOrganization';
 
 // ─── CPI metric definitions — one primary risk score per domain,
 //     plus key sub-metrics extracted from the JSON blob ─────────────────────
@@ -582,11 +583,7 @@ export async function syncCPIToMetrics(domains: CPIDomainSnapshot[]): Promise<vo
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
 
-    const { data: orgRow } = await supabase
-      .from('user_organizations')
-      .select('organization_id')
-      .eq('user_id', user.id)
-      .maybeSingle();
+    const { data: orgRow } = await fetchOrgMembership(user.id);
 
     if (!orgRow?.organization_id) return;
 

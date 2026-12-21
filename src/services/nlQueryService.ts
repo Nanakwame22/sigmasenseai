@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { fetchOrgMembership } from '../lib/activeOrganization';
 
 export interface QueryResult {
   success: boolean;
@@ -311,11 +312,7 @@ class NaturalLanguageQueryService {
       if (!user) throw new Error('Not authenticated. Please sign in.');
 
       // Resolve organization_id
-      const { data: userOrg } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .maybeSingle();
+      const { data: userOrg } = await fetchOrgMembership(user.id);
 
       const orgId = userOrg?.organization_id ?? user.id;
 

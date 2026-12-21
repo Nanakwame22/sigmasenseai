@@ -9,6 +9,7 @@ import {
   inferFieldInsights,
   type FieldInsight,
 } from '../../lib/mappingAssistant';
+import { fetchOrgMembership } from '../../lib/activeOrganization';
 
 type ActiveTab = 'sources' | 'mapping' | 'preview';
 
@@ -208,11 +209,7 @@ export default function DataMappingPage() {
     if (organizationId) return organizationId;
     if (!user) return null;
 
-    const { data, error } = await supabase
-      .from('user_organizations')
-      .select('organization_id')
-      .eq('user_id', user.id)
-      .single();
+    const { data, error } = await fetchOrgMembership(user.id);
 
     if (error) throw error;
     return data?.organization_id || null;

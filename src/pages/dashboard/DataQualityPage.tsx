@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../hooks/useToast';
+import { fetchOrgMembership } from '../../lib/activeOrganization';
 
 interface UploadedFile {
   id: string;
@@ -62,11 +63,7 @@ const DataQualityPage = () => {
   }, [organizationId]);
 
   const fetchOrganization = async () => {
-    const { data } = await supabase
-      .from('user_organizations')
-      .select('organization_id')
-      .eq('user_id', user?.id)
-      .single();
+    const { data } = await fetchOrgMembership(user?.id);
     
     if (data) {
       setOrganizationId(data.organization_id);

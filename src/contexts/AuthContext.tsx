@@ -3,6 +3,7 @@ import type { User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import type { Organization } from '../lib/supabase';
 import type { PermissionMatrix } from '../services/accessControl';
+import { setActiveOrganization } from '../lib/activeOrganization';
 
 interface AuthContextType {
   user: User | null;
@@ -60,6 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       } else {
         orgLoadUserIdRef.current = null;
+        setActiveOrganization(null, null);
         setOrganization(null);
         setUserRole(null);
         setUserPermissions(null);
@@ -262,10 +264,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (userOrgs) {
+        setActiveOrganization(user.id, (userOrgs.organizations as Organization | null)?.id ?? userOrgs.organization_id ?? null);
         setOrganization(userOrgs.organizations as Organization);
         setUserRole(userOrgs.role);
         setUserPermissions((userOrgs.permissions as PermissionMatrix | null) ?? null);
       } else {
+        setActiveOrganization(user.id, null);
         setOrganization(null);
         setUserRole(null);
         setUserPermissions(null);
@@ -348,6 +352,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
+    setActiveOrganization(null, null);
     setOrganization(null);
     setUserRole(null);
     setUserPermissions(null);
@@ -366,6 +371,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const setCurrentOrganization = (org: Organization, role: string) => {
+    setActiveOrganization(user?.id ?? null, org.id);
     setOrganization(org);
     setUserRole(role);
   };

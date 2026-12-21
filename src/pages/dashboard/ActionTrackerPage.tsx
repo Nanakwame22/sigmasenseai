@@ -6,6 +6,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, 
 import { downloadTemplate } from '../../utils/exportUtils';
 import { addToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import { fetchOrgMembership } from '../../lib/activeOrganization';
 
 interface ActionItem {
   id: string;
@@ -68,11 +69,7 @@ export default function ActionTrackerPage() {
       setLoading(true);
 
       // Get organization
-      const { data: orgData } = await supabase
-        .from('user_organizations')
-        .select('organization_id')
-        .eq('user_id', user.id)
-        .single();
+      const { data: orgData } = await fetchOrgMembership(user.id);
 
       if (!orgData) return;
       setOrganizationId(orgData.organization_id);

@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { fetchOrgMembership } from '../lib/activeOrganization';
 
 export interface DecisionScenario {
   id: string;
@@ -76,13 +77,7 @@ async function getOrganizationId(userId: string): Promise<string | null> {
     return data.organization_id;
   }
 
-  const { data: membership } = await supabase
-    .from('user_organizations')
-    .select('organization_id')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: true })
-    .limit(1)
-    .maybeSingle();
+  const { data: membership } = await fetchOrgMembership(userId);
 
   return membership?.organization_id ?? null;
 }
