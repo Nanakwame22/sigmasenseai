@@ -123,9 +123,9 @@ async function loadOrgContext(userId: string): Promise<OrgContext> {
       .limit(100),
     supabase
       .from('metrics')
-      .select('id, name, current_value, target_value, unit, updated_at')
+      .select('id, name, current_value, target_value, unit, created_at')
       .eq('organization_id', orgId)
-      .order('updated_at', { ascending: false }),
+      .order('created_at', { ascending: false }), // metrics have no updated_at column
     supabase
       .from('forecasts')
       .select('*')

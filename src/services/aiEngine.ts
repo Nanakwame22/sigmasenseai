@@ -618,11 +618,13 @@ export async function generateRecommendations(organizationId: string): Promise<R
       .from('dmaic_projects')
       .select('*')
       .eq('organization_id', organizationId)
-      .eq('status', 'in_progress')
-      .not('target_completion_date', 'is', null);
+      .eq('status', 'in_progress');
 
     if (projects) {
       for (const project of projects) {
+        // dmaic_projects has no deadline column yet; skip projects without one
+        // (filtering on the missing column made this whole request fail).
+        if (!project.target_completion_date) continue;
         const dueDate = new Date(project.target_completion_date);
         const today = new Date();
         const daysUntil = Math.ceil((dueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));

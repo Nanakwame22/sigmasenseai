@@ -111,7 +111,8 @@ export async function monitorMetricsForAlerts(organizationId: string): Promise<A
             .eq('metric_id', metric.id)
             .eq('status', 'new')
             .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
-            .single();
+            .limit(1)
+            .maybeSingle(); // no existing alert is the normal case, not an error
 
           if (!existingAlert) {
             const alert: Alert = {
@@ -221,11 +222,13 @@ export async function monitorMetricsForAlerts(organizationId: string): Promise<A
       .from('dmaic_projects')
       .select('*')
       .eq('organization_id', organizationId)
-      .eq('status', 'in_progress')
-      .not('target_completion_date', 'is', null);
+      .eq('status', 'in_progress');
 
     if (projects) {
       for (const project of projects) {
+        // dmaic_projects has no deadline column yet; skip projects without one
+        // (filtering on the missing column made this whole request fail).
+        if (!project.target_completion_date) continue;
         const dueDate = new Date(project.target_completion_date);
         const today = new Date();
         const daysUntil = Math.ceil((dueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
@@ -424,7 +427,7 @@ export async function getAlertPreferences(organizationId: string): Promise<Alert
       .from('alert_preferences')
       .select('*')
       .eq('organization_id', organizationId)
-      .single();
+      .maybeSingle(); // organizations without saved preferences get null, not a 406
 
     if (error && error.code !== 'PGRST116') throw error;
 
