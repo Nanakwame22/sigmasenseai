@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, Navigate } from 'react-router-dom';
+import PageLoader from '../../components/common/PageLoader';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
@@ -30,7 +31,7 @@ const featureHighlights = [
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
-  const { user, setCurrentOrganization } = useAuth();
+  const { user, organization, loading: authLoading, setCurrentOrganization } = useAuth();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -115,6 +116,11 @@ export default function OnboardingPage() {
       setLoading(false);
     }
   };
+
+  // Onboarding is only for signed-in users who don't belong to an org yet.
+  if (authLoading) return <PageLoader />;
+  if (!user) return <Navigate to="/auth/login" replace state={{ from: '/onboarding' }} />;
+  if (organization) return <Navigate to="/dashboard" replace />;
 
   return (
     <div className="min-h-screen flex">

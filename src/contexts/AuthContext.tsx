@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import type { Organization } from '../lib/supabase';
@@ -41,6 +41,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [userRole, setUserRole] = useState<string | null>(null);
   const [userPermissions, setUserPermissions] = useState<PermissionMatrix | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  // Id of the user whose organization is loaded or being loaded. Lets us keep
+  // `loading` true from the moment a new user signs in until their org is
+  // resolved, so route guards never see "signed in, no org yet" and bounce an
+  // existing member to /onboarding. Token refreshes for the same user skip it.
+  const orgLoadUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     initializeAuth();
@@ -48,8 +53,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
       if (session?.user) {
-        loadUserOrganization(session.user);
+        if (orgLoadUserIdRef.current !== session.user.id) {
+          // Set in the same batch as setUser so guards wait for the org.
+          setLoading(true);
+          loadUserOrganization(session.user);
+        }
       } else {
+        orgLoadUserIdRef.current = null;
         setOrganization(null);
         setUserRole(null);
         setUserPermissions(null);
@@ -220,6 +230,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const loadUserOrganization = async (user: User) => {
+    orgLoadUserIdRef.current = user.id;
     try {
       await ensureUserProfile(user);
 
@@ -227,6 +238,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .from('user_organizations')
         .select('*, organizations(*)')
         .eq('user_id', user.id)
+        .order('created_at', { ascending: true })
         .limit(1)
         .maybeSingle();
 
@@ -237,6 +249,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           .from('user_organizations')
           .select('*, organizations(*)')
           .eq('user_id', user.id)
+          .order('created_at', { ascending: true })
           .limit(1)
           .maybeSingle();
 
