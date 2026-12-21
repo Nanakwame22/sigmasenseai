@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
 const KPIS = [
@@ -21,6 +21,67 @@ const INDUSTRIES = [
   'Process manufacturing', 'Supply chain & logistics', 'Pharma quality', 'Shared services',
   'Lean & CI offices', 'Revenue cycle',
 ];
+
+const HERO_VIDEO_SRC =
+  'https://storage.readdy-site.link/project_files/4a603193-9173-4b25-a6df-3423147d42af/603ee439-02ba-4ed3-a91e-1d6a6a0b5e3d_VID_20260327091058022.mp4?v=2ca3e3120e24d2315d5906647f075fe1';
+
+/**
+ * Background video behind the hero. Only on screens 768px and wider, never for
+ * visitors who ask for reduced motion or data saving: they keep the aurora
+ * background, which also shows while the video loads, so the hero is never blank.
+ */
+function HeroVideo() {
+  const [enabled, setEnabled] = useState(false);
+  const [ready, setReady] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  // Show the footage once it has a frame. Check the element directly as well as
+  // listening, because a cached video can be ready before React attaches handlers.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!enabled || !v) return;
+    const markReady = () => setReady(true);
+    if (v.readyState >= 2) markReady();
+    v.addEventListener('loadeddata', markReady);
+    v.addEventListener('playing', markReady);
+    return () => {
+      v.removeEventListener('loadeddata', markReady);
+      v.removeEventListener('playing', markReady);
+    };
+  }, [enabled]);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px) and (prefers-reduced-motion: no-preference)');
+    const saveData = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
+    const update = () => setEnabled(mq.matches && !saveData);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  if (!enabled) return null;
+
+  return (
+    <>
+      <video
+        className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${ready ? 'opacity-100' : 'opacity-0'}`}
+        src={HERO_VIDEO_SRC}
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="auto"
+        aria-hidden="true"
+        tabIndex={-1}
+        ref={videoRef}
+        data-hero-video
+      />
+      {/* Keep white text readable over the footage */}
+      <div className={`absolute inset-0 bg-ink-950/70 transition-opacity duration-1000 ${ready ? 'opacity-100' : 'opacity-0'}`} />
+      <div className="absolute inset-0 bg-gradient-to-r from-ink-950/80 via-ink-950/30 to-transparent" />
+    </>
+  );
+}
 
 export default function Hero() {
   const [ready, setReady] = useState(false);
@@ -46,6 +107,7 @@ export default function Hero() {
       <section className="relative isolate overflow-hidden bg-ink-950 pt-28 pb-24 lg:pt-36 lg:pb-32">
         {/* Atmosphere */}
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+          <HeroVideo />
           <div className="absolute -top-40 left-[8%] h-[560px] w-[560px] rounded-full bg-teal-500/25 blur-[140px] animate-aurora" />
           <div className="absolute top-10 right-[-6%] h-[620px] w-[620px] rounded-full bg-sky-500/20 blur-[160px] animate-aurora-slow" />
           <div className="absolute bottom-[-30%] left-[35%] h-[520px] w-[720px] rounded-full bg-emerald-500/10 blur-[160px]" />
