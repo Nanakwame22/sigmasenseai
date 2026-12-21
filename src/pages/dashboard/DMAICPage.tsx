@@ -93,6 +93,7 @@ export default function DMAICPage() {
   const [showNewProjectModal, setShowNewProjectModal] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
   const [loadingProjects, setLoadingProjects] = useState(true);
+  const [projectLoadError, setProjectLoadError] = useState<string | null>(null);
   
   // Add unreadCount state for notifications
   const [unreadCount, setUnreadCount] = useState(0);
@@ -651,8 +652,14 @@ export default function DMAICPage() {
   }, [searchParams]);
 
   const loadProjects = async () => {
-    if (!organization?.id) return;
+    if (!organization?.id) {
+      setLoadingProjects(false);
+      setProjectLoadError('Your organization could not be loaded. Please refresh or complete onboarding.');
+      return;
+    }
 
+    setLoadingProjects(true);
+    setProjectLoadError(null);
     try {
       const { data, error } = await supabase
         .from('dmaic_projects')
@@ -676,6 +683,7 @@ export default function DMAICPage() {
       }
     } catch (error) {
       console.error('Error loading projects:', error);
+      setProjectLoadError('We could not load your DMAIC projects. Check the connection and try again.');
     } finally {
       setLoadingProjects(false);
     }
@@ -1149,6 +1157,28 @@ export default function DMAICPage() {
         <div className="flex flex-col items-center gap-3">
           <i className="ri-loader-4-line text-4xl text-indigo-600 animate-spin"></i>
           <p className="text-gray-600">Loading projects...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (projectLoadError) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center px-4">
+        <div className="w-full max-w-lg rounded-2xl border border-red-100 bg-white p-8 text-center shadow-sm">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-50">
+            <i className="ri-cloud-off-line text-2xl text-red-600"></i>
+          </div>
+          <h2 className="text-lg font-bold text-gray-900">Projects are temporarily unavailable</h2>
+          <p className="mt-2 text-sm leading-6 text-gray-600">{projectLoadError}</p>
+          <button
+            type="button"
+            onClick={loadProjects}
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+          >
+            <i className="ri-refresh-line"></i>
+            Try again
+          </button>
         </div>
       </div>
     );
