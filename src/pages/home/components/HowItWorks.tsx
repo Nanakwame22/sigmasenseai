@@ -19,7 +19,7 @@ export default function HowItWorks() {
       title: 'AI Analyzes Patterns',
       description: 'Machine learning algorithms automatically detect anomalies, correlations, and root causes across your process data.',
       icon: 'ri-brain-line',
-      gradient: 'from-purple-500 to-pink-600',
+      gradient: 'from-cyan-500 to-teal-600',
       features: ['Pattern detection', 'Anomaly alerts', 'Predictive insights']
     },
     {
@@ -27,7 +27,7 @@ export default function HowItWorks() {
       title: 'Get Recommendations',
       description: 'Receive prioritized improvement suggestions with impact forecasts, implementation guides, and ROI projections.',
       icon: 'ri-lightbulb-line',
-      gradient: 'from-orange-500 to-red-600',
+      gradient: 'from-teal-500 to-emerald-600',
       features: ['Impact scoring', 'Action plans', 'ROI calculator']
     },
     {
@@ -35,7 +35,7 @@ export default function HowItWorks() {
       title: 'Track & Optimize',
       description: 'Monitor implementation progress, measure results, and continuously refine processes with automated control charts.',
       icon: 'ri-line-chart-line',
-      gradient: 'from-blue-500 to-indigo-600',
+      gradient: 'from-emerald-500 to-teal-700',
       features: ['Live dashboards', 'Control charts', 'Performance tracking']
     }
   ];
@@ -57,38 +57,38 @@ export default function HowItWorks() {
     return () => observer.disconnect();
   }, []);
 
+  const [paused, setPaused] = useState(false);
   useEffect(() => {
-    if (isVisible) {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (isVisible && !paused && !reduce) {
       const interval = setInterval(() => {
         setActiveStep((prev) => (prev + 1) % steps.length);
       }, 4000);
       return () => clearInterval(interval);
     }
-  }, [isVisible, steps.length]);
+  }, [isVisible, paused, steps.length]);
 
   return (
-    <section id="how-it-works" ref={sectionRef} className="relative py-24 bg-gradient-to-br from-gray-50 to-white overflow-hidden">
-      {/* Background decorative elements */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-20 right-20 w-96 h-96 bg-blue-100/20 rounded-full blur-3xl"></div>
-        <div className="absolute bottom-20 left-20 w-[500px] h-[500px] bg-teal-100/20 rounded-full blur-3xl"></div>
+    <section id="how-it-works" ref={sectionRef} className="relative pm-section bg-white overflow-hidden">
+      <div aria-hidden className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-24 right-[-10%] w-[520px] h-[520px] bg-cyan-100/40 rounded-full blur-3xl"></div>
+        <div className="absolute bottom-0 left-[-10%] w-[520px] h-[520px] bg-emerald-100/30 rounded-full blur-3xl"></div>
       </div>
 
       <div className="relative max-w-7xl mx-auto px-6 lg:px-12">
         <div className="text-center mb-16 max-w-3xl mx-auto">
           {/* Section Header */}
-          <div className="inline-flex items-center space-x-2 bg-blue-50 text-blue-700 px-4 py-2 rounded-full mb-6 border border-blue-100">
-            <i className="ri-route-line text-sm"></i>
-            <span className="text-sm font-medium whitespace-nowrap">Simple Process</span>
+          <div className="pm-eyebrow mb-6">
+            <span>How it works</span>
           </div>
           
-          <h2 className="font-display text-5xl lg:text-6xl tracking-tight text-gray-900 mb-6">
+          <h2 className="pm-h2 mb-6">
             From data to insights
-            <span className="block mt-2 bg-gradient-to-r from-teal-600 via-cyan-600 to-blue-600 bg-clip-text text-transparent">
+            <span className="block mt-1 pm-accent text-cyan-700">
               in four steps
             </span>
           </h2>
-          <p className="text-xl text-gray-600 max-w-3xl mx-auto leading-relaxed">
+          <p className="pm-lead max-w-2xl mx-auto">
             Our AI-powered platform guides you through the entire improvement journey
           </p>
         </div>
@@ -98,11 +98,17 @@ export default function HowItWorks() {
           {steps.map((step, index) => (
             <div
               key={index}
-              className={`relative transition-all duration-700 cursor-pointer ${
-                isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-12'
-              }`}
-              style={{ transitionDelay: `${index * 150}ms` }}
-              onClick={() => setActiveStep(index)}
+              className="relative cursor-pointer rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-500"
+              data-reveal
+              style={{ ['--i' as string]: index }}
+              role="button"
+              tabIndex={0}
+              aria-pressed={activeStep === index}
+              aria-label={`Step ${index + 1}: ${step.title}`}
+              onClick={() => { setActiveStep(index); setPaused(true); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveStep(index); setPaused(true); } }}
+              onMouseEnter={() => setPaused(true)}
+              onFocus={() => setPaused(true)}
             >
               {/* Connection Line */}
               {index < steps.length - 1 && (
@@ -121,10 +127,10 @@ export default function HowItWorks() {
               )}
 
               <div 
-                className={`relative bg-white rounded-2xl p-8 border-2 transition-all duration-500 ${
+                className={`relative bg-white rounded-2xl p-8 border transition-[box-shadow,border-color,transform] duration-300 ${
                   activeStep === index 
-                    ? `border-transparent shadow-2xl scale-105` 
-                    : 'border-gray-100 shadow-lg hover:shadow-xl hover:scale-102'
+                    ? 'border-cyan-300 shadow-[0_24px_48px_-20px_rgba(8,145,178,0.35)] -translate-y-1'
+                    : 'border-slate-200 shadow-[0_12px_32px_-16px_rgba(15,42,54,0.14)] hover:border-slate-300'
                 }`}
               >
                 {/* Active Gradient Border */}
@@ -141,15 +147,15 @@ export default function HowItWorks() {
                   STEP {step.number}
                 </div>
 
-                <h3 className="text-2xl font-bold text-gray-900 mb-4">{step.title}</h3>
-                <p className="text-sm text-gray-600 leading-relaxed mb-6">{step.description}</p>
+                <h3 className="text-2xl font-semibold tracking-[-0.01em] text-[#0B1F29] mb-3">{step.title}</h3>
+                <p className="text-[15px] text-slate-600 leading-relaxed mb-6">{step.description}</p>
 
                 {/* Features List */}
                 <div className="space-y-2">
                   {step.features.map((feature, idx) => (
                     <div key={idx} className="flex items-center space-x-2">
                       <div className={`w-1.5 h-1.5 rounded-full bg-gradient-to-r ${step.gradient}`}></div>
-                      <span className="text-xs text-gray-700 font-medium">{feature}</span>
+                      <span className="text-sm text-slate-700">{feature}</span>
                     </div>
                   ))}
                 </div>
@@ -157,7 +163,7 @@ export default function HowItWorks() {
                 {/* Active Indicator */}
                 {activeStep === index && (
                   <div className="absolute -bottom-3 left-1/2 transform -translate-x-1/2">
-                    <div className={`w-6 h-6 rounded-full bg-gradient-to-br ${step.gradient} shadow-lg animate-pulse`}></div>
+                    <div className={`w-3 h-3 rounded-full bg-gradient-to-br ${step.gradient} ring-4 ring-white`}></div>
                   </div>
                 )}
               </div>
@@ -170,32 +176,35 @@ export default function HowItWorks() {
           {steps.map((step, index) => (
             <button
               key={index}
-              onClick={() => setActiveStep(index)}
-              className={`h-2 rounded-full transition-all cursor-pointer ${
-                activeStep === index ? `bg-gradient-to-r ${step.gradient} w-12` : 'bg-gray-300 w-2'
-              }`}
-            />
+              type="button"
+              onClick={() => { setActiveStep(index); setPaused(true); }}
+              aria-label={`Show step ${index + 1}: ${step.title}`}
+              aria-current={activeStep === index ? 'step' : undefined}
+              className="group h-11 px-1 flex items-center cursor-pointer"
+            >
+              <span className={`block h-2 rounded-full transition-all duration-300 ${
+                activeStep === index ? `bg-gradient-to-r ${step.gradient} w-12` : 'bg-slate-300 w-2 group-hover:bg-slate-400'
+              }`} />
+            </button>
           ))}
         </div>
 
         {/* CTA Section */}
         <div 
-          className={`mt-20 text-center transition-all duration-1000 ${
-            isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
-          }`}
-          style={{ transitionDelay: '800ms' }}
+          className="mt-16 text-center"
+          data-reveal
         >
-          <div className="inline-flex flex-col items-center space-y-6 bg-gradient-to-br from-gray-900 to-gray-800 rounded-3xl px-12 py-10 shadow-2xl">
+          <div className="inline-flex flex-col items-center space-y-6 bg-[#0A1419] rounded-3xl px-8 sm:px-12 py-10 shadow-[0_30px_60px_-30px_rgba(8,145,178,0.5)] ring-1 ring-white/10">
             <div className="flex items-center space-x-3">
-              <i className="ri-time-line text-teal-400 text-3xl"></i>
+              <i aria-hidden="true" className="ri-time-line text-cyan-300 text-2xl"></i>
               <span className="text-white text-lg font-semibold">Get started in under 5 minutes</span>
             </div>
             <a
               href="/auth/signup"
-              className="group inline-flex items-center justify-center px-8 py-4 text-base font-semibold text-gray-900 bg-white hover:bg-gray-50 rounded-xl transition-all shadow-lg hover:shadow-xl cursor-pointer whitespace-nowrap"
+              className="group pm-btn pm-btn--light"
             >
               <span>Start Your Free Trial</span>
-              <i className="ri-arrow-right-line ml-2 transition-transform group-hover:translate-x-1"></i>
+              <i aria-hidden="true" className="ri-arrow-right-line transition-transform group-hover:translate-x-0.5"></i>
             </a>
           </div>
         </div>

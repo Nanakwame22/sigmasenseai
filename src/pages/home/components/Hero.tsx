@@ -164,7 +164,7 @@ export default function Hero() {
               ].map((s) => (
                 <div key={s.k} className="px-4 first:pl-0">
                   <dt className="font-display text-lg font-semibold text-white">{s.k}</dt>
-                  <dd className="mt-0.5 text-[13px] text-white/45">{s.v}</dd>
+                  <dd className="mt-0.5 text-[13px] text-white/65">{s.v}</dd>
                 </div>
               ))}
             </dl>
@@ -195,14 +195,14 @@ export default function Hero() {
               <div className="grid grid-cols-2 gap-3">
                 {KPIS.map((k) => (
                   <div key={k.label} className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4 transition hover:bg-white/[0.06]">
-                    <div className="flex items-center justify-between text-white/45">
+                    <div className="flex items-center justify-between text-white/65">
                       <span className="text-[12px]">{k.label}</span>
                       <i className={`${k.icon} text-sm`} />
                     </div>
                     <div className="mt-2 flex items-baseline gap-2">
                       <span className="font-display text-[28px] font-semibold tabular-nums tracking-tight text-white">
                         {(k.target * progress).toFixed(1)}
-                        <span className="text-lg text-white/50">{k.unit}</span>
+                        <span className="text-lg text-white/65">{k.unit}</span>
                       </span>
                       <span className="text-[12px] font-medium text-emerald-300">{k.change}</span>
                     </div>
@@ -212,7 +212,7 @@ export default function Hero() {
 
               <div className="mt-3 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4">
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="text-[12px] text-white/45">Sigma level · 30 days</span>
+                  <span className="text-[12px] text-white/65">Sigma level · 30 days</span>
                   <span className="font-display text-[13px] font-semibold text-teal-300">4.6σ ↑ 0.4</span>
                 </div>
                 <div className="flex h-16 items-end gap-[5px]">
@@ -247,7 +247,7 @@ export default function Hero() {
               </div>
               <div>
                 <div className="text-[13px] font-semibold text-white">Ask Sigma</div>
-                <div className="text-[12px] text-white/50">"Why did yield dip on Tuesday?"</div>
+                <div className="text-[12px] text-white/65">"Why did yield dip on Tuesday?"</div>
               </div>
             </div>
           </div>
@@ -256,13 +256,13 @@ export default function Hero() {
 
       {/* Industries marquee */}
       <section className="relative border-y border-white/[0.06] bg-ink-950 py-10">
-        <p className="mb-6 text-center text-[12px] font-medium uppercase tracking-[0.22em] text-white/35">
+        <p className="mb-6 text-center text-[12px] font-medium uppercase tracking-[0.22em] text-white/60">
           Built for operations teams in
         </p>
         <div className="mask-fade-x overflow-hidden">
           <div className="animate-marquee flex w-max items-center gap-12 hover:[animation-play-state:paused]">
             {[...INDUSTRIES, ...INDUSTRIES].map((name, i) => (
-              <span key={i} className="flex items-center gap-12 whitespace-nowrap font-display text-lg font-medium tracking-tight text-white/45">
+              <span key={i} className="flex items-center gap-12 whitespace-nowrap font-display text-lg font-medium tracking-tight text-white/65">
                 {name}
                 <span className="h-1 w-1 rounded-full bg-white/20" />
               </span>

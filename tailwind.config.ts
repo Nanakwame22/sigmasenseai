@@ -44,6 +44,11 @@ export default {
         },
         background: '#FAFBFC',
         ink: { 950: '#05070B', 900: '#0A0E14', 800: '#111722', 700: '#1A2230' },
+        // UI/UX Pro Max healthcare palette: calm cyan + health green
+        pm: {
+          primary: '#0891B2', 'primary-600': '#0E7490', secondary: '#22D3EE', accent: '#059669',
+          fg: '#0F2A36', muted: '#475569', surface: '#F8FAFC', line: '#E2E8F0', 'line-dark': 'rgba(255,255,255,0.09)',
+        },
         surface: '#FFFFFF',
         border: '#E4E9F0',
       },
@@ -67,8 +72,8 @@ export default {
         '88': '22rem',
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        display: ['"Inter Tight"', 'Inter', 'system-ui', 'sans-serif'],
+        sans: ['"DM Sans"', 'system-ui', 'sans-serif'],
+        display: ['"DM Sans"', 'system-ui', 'sans-serif'],
         serif: ['"Instrument Serif"', 'Georgia', 'serif'],
       },
       fontSize: {

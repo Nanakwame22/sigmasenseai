@@ -73,23 +73,23 @@ export default function Footer() {
   };
 
   return (
-    <footer className="bg-gradient-to-br from-teal-950 to-slate-900 text-white">
-      <div className="w-full px-6 lg:px-12 py-16">
+    <footer className="relative isolate overflow-hidden bg-[#061016] text-white">
+      <div className="pm-container pt-10 pb-6">
         {/* Background Pattern */}
-        <div className="absolute inset-0 opacity-5">
-          <div className="absolute top-0 left-0 w-96 h-96 bg-teal-400 rounded-full blur-3xl"></div>
-          <div className="absolute bottom-0 right-0 w-96 h-96 bg-teal-400 rounded-full blur-3xl"></div>
+        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+          <div className="absolute -top-40 left-[10%] w-[520px] h-[520px] bg-cyan-500/10 rounded-full blur-3xl"></div>
+          <div className="absolute -bottom-40 right-[5%] w-[520px] h-[520px] bg-emerald-500/10 rounded-full blur-3xl"></div>
         </div>
 
         {/* Main Footer Content */}
-        <div className="py-16 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-8 lg:gap-12">
+        <div className="py-14 grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-x-8 gap-y-10 lg:gap-12 [&_li]:min-w-0 [&_a]:break-words">
           {/* Platform Links */}
           <div>
-            <h4 className="text-xs font-bold text-white/90 mb-4 uppercase tracking-wider">Platform</h4>
+            <h4 className="text-sm font-semibold text-white mb-4">Platform</h4>
             <ul className="space-y-2.5">
               {footerLinks.platform.map((link, idx) => (
                 <li key={idx}>
-                  <a href={link.href} className="text-sm text-white/70 hover:text-white transition-colors cursor-pointer">
+                  <a href={link.href} className="text-sm text-white/70 hover:text-white focus-visible:text-white transition-colors cursor-pointer">
                     {link.label}
                   </a>
                 </li>
@@ -99,11 +99,11 @@ export default function Footer() {
 
           {/* Use Cases + Teams */}
           <div>
-            <h4 className="text-xs font-bold text-white/90 mb-4 uppercase tracking-wider">Use Cases</h4>
+            <h4 className="text-sm font-semibold text-white mb-4">Use Cases</h4>
             <ul className="space-y-2.5">
               {footerLinks.useCases.map((link, idx) => (
                 <li key={idx}>
-                  <a href={link.href} className="text-sm text-white/70 hover:text-white transition-colors cursor-pointer">
+                  <a href={link.href} className="text-sm text-white/70 hover:text-white focus-visible:text-white transition-colors cursor-pointer">
                     {link.label}
                   </a>
                 </li>
@@ -114,7 +114,7 @@ export default function Footer() {
             <ul className="space-y-2.5">
               {footerLinks.teams.map((link, idx) => (
                 <li key={idx}>
-                  <a href={link.href} className="text-sm text-white/70 hover:text-white transition-colors cursor-pointer">
+                  <a href={link.href} className="text-sm text-white/70 hover:text-white focus-visible:text-white transition-colors cursor-pointer">
                     {link.label}
                   </a>
                 </li>
@@ -124,11 +124,11 @@ export default function Footer() {
 
           {/* Methodologies + Plans */}
           <div>
-            <h4 className="text-xs font-bold text-white/90 mb-4 uppercase tracking-wider">Methodologies</h4>
+            <h4 className="text-sm font-semibold text-white mb-4">Methodologies</h4>
             <ul className="space-y-2.5">
               {footerLinks.methodologies.map((link, idx) => (
                 <li key={idx}>
-                  <a href={link.href} className="text-sm text-white/70 hover:text-white transition-colors cursor-pointer">
+                  <a href={link.href} className="text-sm text-white/70 hover:text-white focus-visible:text-white transition-colors cursor-pointer">
                     {link.label}
                   </a>
                 </li>
@@ -139,7 +139,7 @@ export default function Footer() {
             <ul className="space-y-2.5">
               {footerLinks.deploymentOptions.map((link, idx) => (
                 <li key={idx}>
-                  <a href={link.href} className="text-sm text-white/70 hover:text-white transition-colors cursor-pointer">
+                  <a href={link.href} className="text-sm text-white/70 hover:text-white focus-visible:text-white transition-colors cursor-pointer">
                     {link.label}
                   </a>
                 </li>
@@ -149,11 +149,11 @@ export default function Footer() {
 
           {/* Resources Links */}
           <div>
-            <h4 className="text-xs font-bold text-white/90 mb-4 uppercase tracking-wider">Resources</h4>
+            <h4 className="text-sm font-semibold text-white mb-4">Resources</h4>
             <ul className="space-y-2.5">
               {footerLinks.resources.map((link, idx) => (
                 <li key={idx}>
-                  <a href={link.href} className="text-sm text-white/70 hover:text-white transition-colors cursor-pointer">
+                  <a href={link.href} className="text-sm text-white/70 hover:text-white focus-visible:text-white transition-colors cursor-pointer">
                     {link.label}
                   </a>
                 </li>
@@ -163,19 +163,19 @@ export default function Footer() {
 
           {/* Company Links */}
           <div>
-            <h4 className="text-xs font-bold text-white/90 mb-4 uppercase tracking-wider">Company</h4>
+            <h4 className="text-sm font-semibold text-white mb-4">Company</h4>
             <ul className="space-y-2.5">
               {footerLinks.company.map((link, idx) => (
                 <li key={idx}>
                   {link.href.startsWith('#') ? (
                     <button
                       onClick={() => scrollToSection(link.href)}
-                      className="text-sm text-white/70 hover:text-white transition-colors cursor-pointer text-left"
+                      className="text-sm text-white/70 hover:text-white focus-visible:text-white transition-colors cursor-pointer text-left"
                     >
                       {link.label}
                     </button>
                   ) : (
-                    <a href={link.href} className="text-sm text-white/70 hover:text-white transition-colors cursor-pointer">
+                    <a href={link.href} className="text-sm text-white/70 hover:text-white focus-visible:text-white transition-colors cursor-pointer">
                       {link.label}
                     </a>
                   )}
@@ -186,29 +186,32 @@ export default function Footer() {
 
           {/* Newsletter / CTA Column */}
           <div>
-            <h4 className="text-xs font-bold text-white/90 mb-4 uppercase tracking-wider">Stay Updated</h4>
+            <h4 className="text-sm font-semibold text-white mb-4">Stay Updated</h4>
             <p className="text-sm text-white/60 mb-4 leading-relaxed">
               Get the latest on healthcare process improvement and product updates.
             </p>
             <div className="space-y-2">
+              <label htmlFor="footer-email" className="sr-only">Email address</label>
               <input
+                id="footer-email"
                 type="email"
+                autoComplete="email"
                 placeholder="Enter your email"
-                className="w-full px-3 py-2 text-sm bg-white/10 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:border-teal-400 transition-colors"
+                className="w-full px-4 min-h-[44px] text-base bg-white/[0.06] border border-white/15 rounded-full text-white placeholder-white/45 focus:outline-none focus:ring-2 focus:ring-cyan-400 transition-shadow"
               />
-              <button className="w-full px-3 py-2 text-sm font-semibold bg-teal-500 hover:bg-teal-400 text-white rounded-lg transition-colors cursor-pointer whitespace-nowrap">
+              <button type="button" className="pm-btn pm-btn--light w-full !min-h-[44px]">
                 Subscribe
               </button>
             </div>
             <div className="flex items-center space-x-3 mt-6">
-              <a href="#" className="w-8 h-8 flex items-center justify-center bg-white/10 hover:bg-white/20 rounded-lg transition-colors cursor-pointer">
-                <i className="ri-linkedin-fill text-sm text-white/80"></i>
+              <a href="#" aria-label="SigmaSense on LinkedIn" className="w-11 h-11 flex items-center justify-center bg-white/[0.06] hover:bg-white/[0.12] rounded-full transition-colors cursor-pointer">
+                <i aria-hidden="true" className="ri-linkedin-fill text-sm text-white/80"></i>
               </a>
-              <a href="#" className="w-8 h-8 flex items-center justify-center bg-white/10 hover:bg-white/20 rounded-lg transition-colors cursor-pointer">
-                <i className="ri-twitter-x-line text-sm text-white/80"></i>
+              <a href="#" aria-label="SigmaSense on X (Twitter)" className="w-11 h-11 flex items-center justify-center bg-white/[0.06] hover:bg-white/[0.12] rounded-full transition-colors cursor-pointer">
+                <i aria-hidden="true" className="ri-twitter-x-line text-sm text-white/80"></i>
               </a>
-              <a href="#" className="w-8 h-8 flex items-center justify-center bg-white/10 hover:bg-white/20 rounded-lg transition-colors cursor-pointer">
-                <i className="ri-youtube-line text-sm text-white/80"></i>
+              <a href="#" aria-label="SigmaSense on YouTube" className="w-11 h-11 flex items-center justify-center bg-white/[0.06] hover:bg-white/[0.12] rounded-full transition-colors cursor-pointer">
+                <i aria-hidden="true" className="ri-youtube-line text-sm text-white/80"></i>
               </a>
             </div>
           </div>
@@ -237,12 +240,10 @@ export default function Footer() {
 
         {/* Bottom Bar */}
         <div className="border-t border-white/20 py-8">
-          <div className="flex flex-col md:flex-row items-center justify-between space-y-4 md:space-y-0">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left">
             <div className="flex items-center space-x-2">
               <Link to="/" className="flex items-center space-x-2 group cursor-pointer">
-                <div className="w-8 h-8 bg-white rounded-lg flex items-center justify-center">
-                  <span className="text-orange-500 font-bold text-base">Σ</span>
-                </div>
+                <img src="/favicon.svg" alt="" className="w-8 h-8" />
                 <span className="text-base font-bold text-white">SigmaSense</span>
               </Link>
             </div>
@@ -251,7 +252,7 @@ export default function Footer() {
               ©{currentYear} SigmaSense. All rights reserved
             </div>
 
-            <div className="flex items-center space-x-6">
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
               <a 
                 href="#" 
                 className="text-sm text-white/80 hover:text-white transition-colors cursor-pointer"

@@ -1,9 +1,8 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
 export default function Pricing() {
   const [isAnnual, setIsAnnual] = useState(true);
-  const [isVisible, setIsVisible] = useState(false);
   const [hoveredPlan, setHoveredPlan] = useState<number | null>(null);
   const sectionRef = useRef<HTMLDivElement>(null);
 
@@ -67,32 +66,16 @@ export default function Pricing() {
     }
   ];
 
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) {
-          setIsVisible(true);
-        }
-      },
-      { threshold: 0.2 }
-    );
-
-    if (sectionRef.current) {
-      observer.observe(sectionRef.current);
-    }
-
-    return () => observer.disconnect();
-  }, []);
 
   return (
-    <section id="pricing" ref={sectionRef} className="relative overflow-hidden bg-white py-28">
+    <section id="pricing" ref={sectionRef} className="relative overflow-hidden bg-white pm-section">
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(60%_60%_at_50%_0%,rgba(45,212,191,0.10),transparent)]" />
       <div className="relative mx-auto max-w-7xl px-6 lg:px-12">
         <div className="mx-auto mb-14 max-w-3xl text-center">
-          <p className="mb-4 text-[12px] font-semibold uppercase tracking-[0.22em] text-teal-600">Pricing</p>
+          <p className="pm-eyebrow mb-5">Pricing</p>
           <h2 className="font-display text-4xl font-semibold tracking-[-0.03em] text-ink-950 text-balance lg:text-[56px] lg:leading-[1.05]">
             Priced for outcomes,{' '}
-            <span className="font-serif font-normal italic text-teal-600">not seats.</span>
+            <span className="font-serif font-normal italic text-cyan-700">not seats.</span>
           </h2>
           <p className="mx-auto mt-5 max-w-2xl text-lg text-slate-500">
             Every plan includes a 14-day free trial with full access. No credit card required.
@@ -110,7 +93,7 @@ export default function Pricing() {
                 }`}
               >
                 {o.l}
-                {o.v && <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-700">−17%</span>}
+                {o.v && <span className="rounded-full bg-cyan-50 px-2 py-0.5 text-[11px] font-semibold text-cyan-800">−17%</span>}
               </button>
             ))}
           </div>
@@ -122,8 +105,9 @@ export default function Pricing() {
             return (
               <div
                 key={index}
-                className={`relative transition-all duration-700 ${isVisible ? 'translate-y-0 opacity-100' : 'translate-y-10 opacity-0'}`}
-                style={{ transitionDelay: `${index * 110}ms` }}
+                className="relative"
+                data-reveal
+                style={{ ['--i' as string]: index }}
                 onMouseEnter={() => setHoveredPlan(index)}
                 onMouseLeave={() => setHoveredPlan(null)}
               >
@@ -193,7 +177,7 @@ export default function Pricing() {
                         <i
                           className={`mt-0.5 text-base ${
                             feature.included
-                              ? dark ? 'ri-check-line text-teal-300' : 'ri-check-line text-teal-600'
+                              ? dark ? 'ri-check-line text-teal-300' : 'ri-check-line text-cyan-700'
                               : dark ? 'ri-subtract-line text-white/25' : 'ri-subtract-line text-slate-300'
                           }`}
                         />
@@ -214,10 +198,8 @@ export default function Pricing() {
         </div>
 
         <div
-          className={`mt-16 flex flex-wrap justify-center gap-x-10 gap-y-4 transition-all duration-1000 ${
-            isVisible ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
-          }`}
-          style={{ transitionDelay: '400ms' }}
+          className="mt-16 flex flex-wrap justify-center gap-x-10 gap-y-4"
+          data-reveal
         >
           {[
             { icon: 'ri-shield-check-line', text: 'Enterprise-grade security' },
@@ -226,7 +208,7 @@ export default function Pricing() {
             { icon: 'ri-money-dollar-circle-line', text: '30-day money back' },
           ].map((item) => (
             <div key={item.text} className="flex items-center gap-2 text-sm text-slate-500">
-              <i className={`${item.icon} text-base text-teal-600`} />
+              <i className={`${item.icon} text-base text-cyan-700`} />
               {item.text}
             </div>
           ))}

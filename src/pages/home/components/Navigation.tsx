@@ -394,7 +394,7 @@ export default function Navigation() {
                   />
                 </div>
                 <span className="font-display text-xl font-semibold text-white tracking-tight">
-                  sigmaSense<span className="text-teal-300">AI</span>
+                  sigmaSense<span className="text-cyan-300">AI</span>
                 </span>
               </div>
             </Link>
@@ -465,7 +465,7 @@ export default function Navigation() {
             {/* Mobile Menu Button */}
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="lg:hidden p-2.5 rounded-lg text-white/80 hover:bg-white/10 transition-all duration-300 cursor-pointer"
+              className="lg:hidden p-2.5 rounded-lg text-white/90 hover:bg-white/10 transition-all duration-300 cursor-pointer" aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"} aria-expanded={isMobileMenuOpen}
             >
               <div className="w-5 h-5 flex flex-col justify-center items-center space-y-1">
                 <span className={`w-5 h-0.5 bg-current transition-all duration-300 ${isMobileMenuOpen ? 'rotate-45 translate-y-1.5' : ''}`}></span>
@@ -575,11 +575,13 @@ export default function Navigation() {
 
       {/* Floating AI Assistant Button */}
       <button
+        type="button"
         onClick={() => setIsAskSigmaOpen(true)}
-        className="fixed bottom-6 right-6 z-40 w-14 h-14 bg-gradient-to-br from-teal-500 to-teal-600 rounded-full shadow-2xl shadow-teal-600/40 flex items-center justify-center hover:scale-110 transition-all duration-300 cursor-pointer group"
+        aria-label="Ask Sigma, the AI assistant"
+        className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 h-12 sm:h-14 pl-4 pr-4 sm:pr-5 bg-[#0E7490] hover:bg-[#155E75] text-white rounded-full shadow-[0_14px_30px_-10px_rgba(8,145,178,0.7)] flex items-center gap-2 transition-colors duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-400"
       >
-        <i className="ri-sparkling-line text-white text-xl group-hover:rotate-12 transition-transform duration-300"></i>
-        <div className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full border-2 border-white animate-pulse"></div>
+        <i aria-hidden="true" className="ri-sparkling-line text-xl"></i>
+        <span className="hidden sm:inline text-[15px] font-semibold">Ask Sigma</span>
       </button>
 
       {/* Ask Sigma Modal */}

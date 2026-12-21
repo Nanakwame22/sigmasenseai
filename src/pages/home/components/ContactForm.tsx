@@ -77,53 +77,54 @@ export default function ContactForm() {
   const remainingChars = 500 - formData.message.length;
 
   return (
-    <section id="contact" className="py-24 bg-gray-50">
-      <div className="max-w-7xl mx-auto px-6 lg:px-8">
-        <div className="grid lg:grid-cols-2 gap-16 items-start">
+    <section id="contact" className="pm-section bg-white">
+      <div className="pm-container">
+        <div className="grid lg:grid-cols-[1fr_1.1fr] gap-12 lg:gap-20 items-start">
           {/* Left Side - Info */}
           <div>
-            <h2 className="font-display text-4xl lg:text-5xl font-semibold tracking-[-0.03em] text-gray-900 mb-6">
-              Get Started with SigmaSense AI
+            <p className="pm-eyebrow mb-6">Contact</p>
+            <h2 className="pm-h2 mb-6">
+              Get started with <span className="pm-accent text-cyan-700">SigmaSense AI</span>
             </h2>
-            <p className="text-xl text-gray-600 mb-8">
-              Ready to transform your manufacturing operations? Fill out the form and our team will reach out to schedule a personalized demo and discuss how we can help achieve your process improvement goals.
+            <p className="pm-lead mb-10">
+              Ready to transform your operations? Fill out the form and our team will reach out to schedule a personalized demo and discuss how we can help achieve your process improvement goals.
             </p>
 
             <div className="space-y-6">
               <div className="flex items-start space-x-4">
-                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                  <i className="ri-time-line text-blue-600 text-xl"></i>
+                <div className="w-12 h-12 bg-cyan-50 ring-1 ring-cyan-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                  <i aria-hidden="true" className="ri-time-line text-cyan-700 text-xl"></i>
                 </div>
                 <div>
-                  <h3 className="font-semibold text-gray-900 mb-1">Quick Response</h3>
-                  <p className="text-gray-600">We'll get back to you within 24 hours</p>
+                  <h3 className="font-semibold text-[#0B1F29] mb-1">Quick Response</h3>
+                  <p className="text-slate-600">We'll get back to you within 24 hours</p>
                 </div>
               </div>
 
               <div className="flex items-start space-x-4">
-                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                  <i className="ri-shield-check-line text-blue-600 text-xl"></i>
+                <div className="w-12 h-12 bg-cyan-50 ring-1 ring-cyan-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                  <i aria-hidden="true" className="ri-shield-check-line text-cyan-700 text-xl"></i>
                 </div>
                 <div>
-                  <h3 className="font-semibold text-gray-900 mb-1">Secure & Private</h3>
-                  <p className="text-gray-600">Your information is protected and never shared</p>
+                  <h3 className="font-semibold text-[#0B1F29] mb-1">Secure & Private</h3>
+                  <p className="text-slate-600">Your information is protected and never shared</p>
                 </div>
               </div>
 
               <div className="flex items-start space-x-4">
-                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                  <i className="ri-gift-line text-blue-600 text-xl"></i>
+                <div className="w-12 h-12 bg-cyan-50 ring-1 ring-cyan-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                  <i aria-hidden="true" className="ri-gift-line text-cyan-700 text-xl"></i>
                 </div>
                 <div>
-                  <h3 className="font-semibold text-gray-900 mb-1">Free Trial Included</h3>
-                  <p className="text-gray-600">Start with a 14-day free trial, no credit card required</p>
+                  <h3 className="font-semibold text-[#0B1F29] mb-1">Free Trial Included</h3>
+                  <p className="text-slate-600">Start with a 14-day free trial, no credit card required</p>
                 </div>
               </div>
             </div>
           </div>
 
           {/* Right Side - Form */}
-          <div className="bg-white rounded-2xl shadow-xl p-8">
+          <div className="pm-card p-6 sm:p-8 lg:p-10">
             <form 
               id="contact-form"
               onSubmit={handleSubmit} 
@@ -131,7 +132,7 @@ export default function ContactForm() {
               className="space-y-6"
             >
               <div>
-                <label htmlFor="name" className="block text-sm font-semibold text-gray-900 mb-2">
+                <label htmlFor="name" className="block text-sm font-medium text-slate-800 mb-2">
                   Full Name <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -141,13 +142,13 @@ export default function ContactForm() {
                   value={formData.name}
                   onChange={handleChange}
                   required
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                  className="w-full px-4 py-3 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 text-base min-h-[48px] transition-shadow"
                   placeholder="John Smith"
                 />
               </div>
 
               <div>
-                <label htmlFor="email" className="block text-sm font-semibold text-gray-900 mb-2">
+                <label htmlFor="email" className="block text-sm font-medium text-slate-800 mb-2">
                   Work Email <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -157,13 +158,13 @@ export default function ContactForm() {
                   value={formData.email}
                   onChange={handleChange}
                   required
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                  className="w-full px-4 py-3 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 text-base min-h-[48px] transition-shadow"
                   placeholder="john@company.com"
                 />
               </div>
 
               <div>
-                <label htmlFor="company" className="block text-sm font-semibold text-gray-900 mb-2">
+                <label htmlFor="company" className="block text-sm font-medium text-slate-800 mb-2">
                   Company Name <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -173,13 +174,13 @@ export default function ContactForm() {
                   value={formData.company}
                   onChange={handleChange}
                   required
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                  className="w-full px-4 py-3 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 text-base min-h-[48px] transition-shadow"
                   placeholder="Acme Manufacturing"
                 />
               </div>
 
               <div>
-                <label htmlFor="phone" className="block text-sm font-semibold text-gray-900 mb-2">
+                <label htmlFor="phone" className="block text-sm font-medium text-slate-800 mb-2">
                   Phone Number
                 </label>
                 <input
@@ -188,13 +189,13 @@ export default function ContactForm() {
                   name="phone"
                   value={formData.phone}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                  className="w-full px-4 py-3 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 text-base min-h-[48px] transition-shadow"
                   placeholder="+1 (555) 123-4567"
                 />
               </div>
 
               <div>
-                <label htmlFor="industry" className="block text-sm font-semibold text-gray-900 mb-2">
+                <label htmlFor="industry" className="block text-sm font-medium text-slate-800 mb-2">
                   Industry <span className="text-red-500">*</span>
                 </label>
                 <select
@@ -203,7 +204,7 @@ export default function ContactForm() {
                   value={formData.industry}
                   onChange={handleChange}
                   required
-                  className="w-full px-4 py-3 pr-8 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm cursor-pointer"
+                  className="w-full px-4 py-3 pr-8 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 text-base min-h-[48px] transition-shadow cursor-pointer"
                 >
                   <option value="">Select your industry</option>
                   <option value="Automotive">Automotive</option>
@@ -219,7 +220,7 @@ export default function ContactForm() {
               </div>
 
               <div>
-                <label htmlFor="interest" className="block text-sm font-semibold text-gray-900 mb-2">
+                <label htmlFor="interest" className="block text-sm font-medium text-slate-800 mb-2">
                   I'm interested in <span className="text-red-500">*</span>
                 </label>
                 <select
@@ -228,7 +229,7 @@ export default function ContactForm() {
                   value={formData.interest}
                   onChange={handleChange}
                   required
-                  className="w-full px-4 py-3 pr-8 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm cursor-pointer"
+                  className="w-full px-4 py-3 pr-8 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 text-base min-h-[48px] transition-shadow cursor-pointer"
                 >
                   <option value="">Select an option</option>
                   <option value="Scheduling a Demo">Scheduling a Demo</option>
@@ -241,7 +242,7 @@ export default function ContactForm() {
               </div>
 
               <div>
-                <label htmlFor="message" className="block text-sm font-semibold text-gray-900 mb-2">
+                <label htmlFor="message" className="block text-sm font-medium text-slate-800 mb-2">
                   Message
                 </label>
                 <textarea
@@ -251,7 +252,7 @@ export default function ContactForm() {
                   onChange={handleChange}
                   rows={4}
                   maxLength={500}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm resize-none"
+                  className="w-full px-4 py-3 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 text-base min-h-[48px] transition-shadow resize-none"
                   placeholder="Tell us about your process improvement goals..."
                 />
                 <div className="mt-1 text-right">
@@ -285,7 +286,8 @@ export default function ContactForm() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-semibold hover:shadow-xl transition-all cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                aria-busy={isSubmitting}
+                className="pm-btn pm-btn--primary w-full"
               >
                 {isSubmitting ? (
                   <span className="flex items-center justify-center space-x-2">
