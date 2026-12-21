@@ -19,7 +19,7 @@ interface UseCase {
   gradient: string;
 }
 
-const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined) || 'https://example.com';
+const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined) || 'https://www.sigmasenseai.com';
 
 const useCasesJsonLd = [
   {

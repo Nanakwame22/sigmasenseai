@@ -10,7 +10,7 @@ interface SEOHeadProps {
   jsonLd?: object | object[];
 }
 
-const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined) || 'https://example.com';
+const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined) || 'https://www.sigmasenseai.com';
 
 export default function SEOHead({
   title,

@@ -5,4 +5,5 @@ Disallow: /onboarding
 Allow: /
 Allow: /use-cases
 Allow: /case-studies
-Sitemap: https://example.com/sitemap.xml
+Allow: /product-tour
+Sitemap: https://www.sigmasenseai.com/sitemap.xml

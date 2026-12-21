@@ -3,7 +3,7 @@ import Navigation from '../home/components/Navigation';
 import Footer from '../home/components/Footer';
 import SEOHead from '../../components/common/SEOHead';
 
-const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined) || 'https://example.com';
+const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined) || 'https://www.sigmasenseai.com';
 
 const caseStudiesJsonLd = [
   {

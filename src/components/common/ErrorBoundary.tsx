@@ -1,5 +1,6 @@
 import React from 'react';
 import * as Sentry from '@sentry/react';
+import { isStaleChunkError, reloadForStaleChunk } from '../../lib/staleChunkReload';
 
 interface Props {
   children: React.ReactNode;
@@ -23,6 +24,9 @@ class ErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
+    // A lazy page from an older deploy failed to load: reload into the new build.
+    if (isStaleChunkError(error) && reloadForStaleChunk()) return;
+
     const errorId = Sentry.captureException(error, {
       contexts: { react: { componentStack: info.componentStack ?? '' } },
     });
