@@ -290,22 +290,27 @@ export class CPIMetricsBridge {
   // ── Step 1: Upsert all CPI metric definitions into `metrics` ──────────────
   async ensureMetricsRegistered(): Promise<void> {
     // Fetch existing CPI metrics for this org (tagged 'cpi-bridge')
-    const { data: existing } = await supabase
+    // Oldest first: if a key has duplicate rows (from earlier concurrent runs),
+    // always map it to the oldest one, which holds the data history, so every
+    // run targets the same metric id instead of a random duplicate.
+    const { data: existing, error: existingError } = await supabase
       .from('metrics')
-      .select('id, tags')
+      .select('id, tags, created_at')
       .eq('organization_id', this.orgId)
-      .contains('tags', ['cpi-bridge']);
+      .contains('tags', ['cpi-bridge'])
+      .order('created_at', { ascending: true });
+
+    // If we can't read what exists, don't insert: that is how duplicates start.
+    if (existingError) return;
 
     const existingKeys = new Set<string>();
-    if (existing) {
-      for (const row of existing) {
-        const tags: string[] = row.tags ?? [];
-        const keyTag = tags.find((t: string) => t.startsWith('cpi-key:'));
-        if (keyTag) {
-          existingKeys.add(keyTag.replace('cpi-key:', ''));
-          this.metricIdMap.set(keyTag.replace('cpi-key:', ''), row.id);
-        }
-      }
+    for (const row of existing ?? []) {
+      const tags: string[] = row.tags ?? [];
+      const keyTag = tags.find((t: string) => t.startsWith('cpi-key:'));
+      if (!keyTag) continue;
+      const key = keyTag.replace('cpi-key:', '');
+      existingKeys.add(key);
+      if (!this.metricIdMap.has(key)) this.metricIdMap.set(key, row.id);
     }
 
     // Insert any missing metric definitions
@@ -440,15 +445,19 @@ export class CPIMetricsBridge {
       const metricId = this.metricIdMap.get(def.key);
       if (!metricId) continue;
 
-      // Check if KPI already exists for this metric
-      const { data: existing } = await supabase
+      // Does this org already have this CPI KPI? Match by name as well as
+      // metric so copies pointing at duplicate metrics also count, and use
+      // limit(1) (not maybeSingle) so 2+ existing rows still mean "exists".
+      // maybeSingle() errored on duplicates, which was read as "missing" and
+      // inserted yet another copy on every run.
+      const { data: existing, error: existingError } = await supabase
         .from('kpis')
         .select('id')
         .eq('organization_id', this.orgId)
-        .eq('metric_id', metricId)
-        .maybeSingle();
+        .or(`metric_id.eq.${metricId},name.eq."${def.name}"`)
+        .limit(1);
 
-      if (existing) continue;
+      if (existingError || (existing && existing.length > 0)) continue;
 
       await supabase.from('kpis').insert({
         organization_id: this.orgId,
@@ -494,6 +503,8 @@ export class CPIMetricsBridge {
       if (val >= def.kpi_critical) status = 'critical';
       else if (val >= def.kpi_at_risk) status = 'at_risk';
 
+      // Match by name too, so any existing copies stay current until the
+      // duplicate cleanup removes them.
       await supabase
         .from('kpis')
         .update({
@@ -502,7 +513,7 @@ export class CPIMetricsBridge {
           last_updated: new Date().toISOString(),
         })
         .eq('organization_id', this.orgId)
-        .eq('metric_id', metricId);
+        .or(`metric_id.eq.${metricId},name.eq."${def.name}"`);
     }
   }
 
@@ -524,7 +535,7 @@ export class CPIMetricsBridge {
 
       // Check for recent duplicate alert (within last 2 hours)
       const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
-      const { data: recent } = await supabase
+      const { data: recent, error: recentError } = await supabase
         .from('alerts')
         .select('id')
         .eq('organization_id', this.orgId)
@@ -532,9 +543,11 @@ export class CPIMetricsBridge {
         .eq('severity', severity)
         .ilike('title', `%${def.name}%`)
         .gte('created_at', twoHoursAgo)
-        .maybeSingle();
+        .limit(1);
 
-      if (recent) continue; // skip duplicate
+      // Same trap as KPIs: maybeSingle() errored on 2+ recent alerts and
+      // raised another. Skip if any exist, or if we couldn't check.
+      if (recentError || (recent && recent.length > 0)) continue;
 
       await supabase.from('alerts').insert({
         organization_id: this.orgId,
@@ -578,20 +591,33 @@ export class CPIMetricsBridge {
 
 let bridgeInstance: CPIMetricsBridge | null = null;
 
+// Several CPI components load domain data at once, and each load triggered a
+// sync. Overlapping runs each saw "metric missing" and inserted their own
+// copy. Allow one sync per organization at a time; callers arriving while it
+// runs share that run.
+const inFlightSyncs = new Map<string, Promise<void>>();
+
 export async function syncCPIToMetrics(domains: CPIDomainSnapshot[]): Promise<void> {
   try {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
 
     const { data: orgRow } = await fetchOrgMembership(user.id);
+    const orgId = orgRow?.organization_id;
+    if (!orgId) return;
 
-    if (!orgRow?.organization_id) return;
+    const running = inFlightSyncs.get(orgId);
+    if (running) return running;
 
-    if (!bridgeInstance || bridgeInstance['orgId'] !== orgRow.organization_id) {
-      bridgeInstance = new CPIMetricsBridge(orgRow.organization_id);
+    if (!bridgeInstance || bridgeInstance['orgId'] !== orgId) {
+      bridgeInstance = new CPIMetricsBridge(orgId);
     }
 
-    await bridgeInstance.runFullSync(domains, user.id);
+    const run = bridgeInstance.runFullSync(domains, user.id).finally(() => {
+      inFlightSyncs.delete(orgId);
+    });
+    inFlightSyncs.set(orgId, run);
+    await run;
   } catch {
     // Silent — bridge is enhancement, not core dependency
   }
