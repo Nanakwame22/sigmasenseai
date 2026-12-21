@@ -375,7 +375,7 @@ export default function Navigation() {
     <>
       <nav
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-          isScrolled ? 'bg-ink-950/80 backdrop-blur-xl border-b border-white/[0.07] shadow-[0_8px_30px_-12px_rgba(0,0,0,0.6)]' : 'bg-ink-950/40 backdrop-blur-md border-b border-transparent'
+          isScrolled ? 'bg-[#F4F1EA]/95 backdrop-blur border-b border-[#DDD6C8]' : 'bg-[#F4F1EA] border-b border-transparent'
         }`}
       >
         <div className="max-w-[1600px] mx-auto px-8 lg:px-12">
@@ -383,18 +383,18 @@ export default function Navigation() {
             {/* Logo - Left aligned */}
             <Link 
               to="/" 
-              className="flex items-center space-x-2.5 group cursor-pointer relative z-10"
+              className="flex items-center space-x-2.5 group cursor-pointer relative z-10 min-w-0"
             >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg flex items-center justify-center">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0">
                   <img 
                     src="https://static.readdy.ai/image/e0eaba904d3ab93af6bd7d79a7618802/315afdeb7baeedd8ffa62425df2dc4e4.png" 
                     alt="SigmaSense Logo" 
                     className="w-full h-full object-contain"
                   />
                 </div>
-                <span className="font-display text-xl font-semibold text-white tracking-tight">
-                  sigmaSense<span className="text-teal-300">AI</span>
+                <span className="text-xl font-semibold text-[#14181A] tracking-tight truncate min-w-0">
+                  sigmaSense<span className="text-[#0F5C55]">AI</span>
                 </span>
               </div>
             </Link>
@@ -415,8 +415,8 @@ export default function Navigation() {
                   <button
                     className={`group relative px-3.5 py-2 text-sm font-medium rounded-lg transition-all duration-200 cursor-pointer whitespace-nowrap flex items-center space-x-1 ${
                       activeDropdown === item.id
-                        ? 'text-white bg-white/10'
-                        : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+                        ? 'text-[#14181A] bg-[#E8E3D8]'
+                        : 'text-[#3A4346] hover:text-[#14181A] hover:bg-[#E8E3D8]/70'
                     }`}
                   >
                     <span>{item.label}</span>
@@ -431,11 +431,10 @@ export default function Navigation() {
                 to="/product-tour"
                 className={`px-3.5 py-2 text-sm font-medium rounded-lg transition-all duration-200 cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                   location.pathname === '/product-tour'
-                    ? 'text-white bg-white/10'
-                    : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+                    ? 'text-[#14181A] bg-[#E8E3D8]'
+                    : 'text-[#3A4346] hover:text-[#14181A] hover:bg-[#E8E3D8]/70'
                 }`}
               >
-                <i className="ri-play-circle-line text-sm"></i>
                 Product Tour
               </Link>
             </div>
@@ -445,7 +444,7 @@ export default function Navigation() {
               {/* Book Demo - Secondary CTA */}
               <button
                 onClick={() => setIsBookDemoOpen(true)}
-                className="group px-4 py-2 text-sm font-medium text-white/75 hover:text-white rounded-full transition-all duration-200 cursor-pointer whitespace-nowrap"
+                className="group px-3 py-2 text-[15px] font-medium text-[#14181A] underline-offset-4 hover:underline transition-colors duration-200 cursor-pointer whitespace-nowrap"
               >
                 Book Demo
               </button>
@@ -453,19 +452,16 @@ export default function Navigation() {
               {/* Start Free - Primary CTA */}
               <Link
                 to="/auth/signup"
-                className="group relative px-5 py-2 text-sm font-semibold text-ink-950 bg-white rounded-full transition-all duration-200 cursor-pointer whitespace-nowrap shadow-[0_8px_30px_-6px_rgba(94,234,212,0.5)] hover:shadow-[0_10px_36px_-6px_rgba(94,234,212,0.7)]"
+                className="ts-button !text-[15px] !min-h-0 !py-2.5"
               >
-                <span className="relative z-10 flex items-center space-x-1.5">
-                  <span>Start Free</span>
-                  <i className="ri-arrow-right-line text-sm transition-transform duration-200 group-hover:translate-x-0.5"></i>
-                </span>
+                Start free trial
               </Link>
             </div>
 
             {/* Mobile Menu Button */}
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="lg:hidden p-2.5 rounded-lg text-white/80 hover:bg-white/10 transition-all duration-300 cursor-pointer"
+              className="lg:hidden p-2.5 rounded-lg text-[#14181A] hover:bg-[#E8E3D8] transition-all duration-300 cursor-pointer" aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"} aria-expanded={isMobileMenuOpen}
             >
               <div className="w-5 h-5 flex flex-col justify-center items-center space-y-1">
                 <span className={`w-5 h-0.5 bg-current transition-all duration-300 ${isMobileMenuOpen ? 'rotate-45 translate-y-1.5' : ''}`}></span>
@@ -563,9 +559,9 @@ export default function Navigation() {
                 
                 <Link
                   to="/auth/signup"
-                  className="block w-full text-center px-4 py-3 text-sm font-bold text-white bg-gradient-to-r from-teal-600 to-teal-500 rounded-lg shadow-lg transition-all duration-300 cursor-pointer"
+                  className="ts-button block w-full"
                 >
-                  Start Free
+                  Start free trial
                 </Link>
               </div>
             </div>
@@ -575,11 +571,13 @@ export default function Navigation() {
 
       {/* Floating AI Assistant Button */}
       <button
+        type="button"
         onClick={() => setIsAskSigmaOpen(true)}
-        className="fixed bottom-6 right-6 z-40 w-14 h-14 bg-gradient-to-br from-teal-500 to-teal-600 rounded-full shadow-2xl shadow-teal-600/40 flex items-center justify-center hover:scale-110 transition-all duration-300 cursor-pointer group"
+        aria-label="Ask Sigma, the AI assistant"
+        className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex items-center gap-2 h-11 pl-3.5 pr-4 bg-[#14181A] text-[#FBFAF6] text-[15px] font-medium shadow-[0_6px_20px_-8px_rgba(20,24,26,0.5)] hover:bg-[#22292C] transition-colors duration-200 cursor-pointer"
       >
-        <i className="ri-sparkling-line text-white text-xl group-hover:rotate-12 transition-transform duration-300"></i>
-        <div className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full border-2 border-white animate-pulse"></div>
+        <i className="ri-sparkling-line text-base" aria-hidden="true"></i>
+        <span className="hidden sm:inline">Ask Sigma</span>
       </button>
 
       {/* Ask Sigma Modal */}
