@@ -350,9 +350,9 @@ export async function fetchOracleSmartSamples(
     })
   );
 
-  return settled
-    .filter((item): item is PromiseFulfilledResult<OracleSmartResourceSample> => item.status === 'fulfilled')
-    .map((item) => item.value);
+  return settled.flatMap((item) =>
+    item.status === 'fulfilled' ? [item.value] : []
+  );
 }
 
 async function fetchOpenResourceBundle(issuer: string, resourceType: string) {
@@ -405,9 +405,9 @@ export async function fetchOracleOpenSandboxSamples(
     })
   );
 
-  const samples = settled
-    .filter((item): item is PromiseFulfilledResult<OracleSmartResourceSample> => item.status === 'fulfilled')
-    .map((item) => item.value);
+  const samples = settled.flatMap((item) =>
+    item.status === 'fulfilled' ? [item.value] : []
+  );
 
   if (samples.length > 0) {
     return samples;
