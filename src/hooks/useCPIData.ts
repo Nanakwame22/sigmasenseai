@@ -151,7 +151,10 @@ function buildTrustMeta(
     updated_at: contract.lastRecomputedAt ?? new Date().toISOString(),
     freshness_label: contract.freshnessLabel,
     freshness_state: contract.freshnessState,
-    source_label: contract.sourceLabel,
+    source_label: contract.sourceLabel as Extract<
+      IntelligenceSourceLabel,
+      'Source-backed' | 'Derived' | 'Inferred'
+    >,
     evidence_summary: contract.evidenceSummary,
   };
 }
@@ -363,8 +366,6 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
   const los = getLatestValues('LOS Average Hours');
   const criticalLabs = getLatestValues('Critical Labs Unacknowledged');
 
-  const totalBeds = (occupied.current || 0) + (available.current || 0);
-  const occupancyRate = totalBeds > 0 ? ((occupied.current || 0) / totalBeds) * 100 : null;
   const rnCoverage = patientsPerNurse.current ? Math.max(0, Math.min(100, 100 - Math.max(0, patientsPerNurse.current - 4) * 18)) : null;
   const dischargeBeforeNoon = discharges.current !== null ? Math.max(25, Math.min(92, 90 - discharges.current * 4)) : null;
   const latestTimestamp = (...timestamps: Array<string | null | undefined>) =>
@@ -380,8 +381,6 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
   const readmissionHealth = computeHealth(readmission.current, readmission.metric?.target_value ?? 0.12, true);
   const dischargeHealth = computeHealth(discharges.current, discharges.metric?.target_value ?? 5, true);
   const careHealth = computeHealth(discharges.current, 5, true);
-
-  const now = new Date().toISOString();
 
   return [
     {
