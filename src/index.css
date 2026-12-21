@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -235,4 +234,47 @@
 
 .animate-scaleIn {
   animation: scaleIn 0.2s ease-out;
+}
+
+/* ── Premium marketing layer ─────────────────────────────── */
+@layer utilities {
+  .text-balance { text-wrap: balance; }
+  .bg-grid-dark {
+    background-image:
+      linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px);
+    background-size: 64px 64px;
+  }
+  .mask-fade-b { mask-image: linear-gradient(to bottom, black 40%, transparent 100%); }
+  .mask-fade-x { mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent); }
+  .hairline { border-color: rgba(255,255,255,0.08); }
+  .glass-dark {
+    background: linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.02));
+    border: 1px solid rgba(255,255,255,0.09);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 30px 80px -20px rgba(0,0,0,0.6);
+    backdrop-filter: blur(24px);
+  }
+  .shine-border { position: relative; }
+  .shine-border::before {
+    content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px;
+    background: linear-gradient(140deg, rgba(94,234,212,0.7), rgba(255,255,255,0.08) 35%, rgba(255,255,255,0.04) 65%, rgba(56,189,248,0.55));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+  }
+  .text-gradient-premium {
+    background: linear-gradient(100deg, #ffffff 0%, #ccfbf1 45%, #7dd3fc 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+}
+
+@keyframes aurora-drift {
+  0%, 100% { transform: translate3d(0,0,0) scale(1); }
+  50% { transform: translate3d(4%, -3%, 0) scale(1.08); }
+}
+@keyframes marquee-x { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.animate-aurora { animation: aurora-drift 18s ease-in-out infinite; }
+.animate-aurora-slow { animation: aurora-drift 26s ease-in-out infinite reverse; }
+.animate-marquee { animation: marquee-x 45s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-aurora, .animate-aurora-slow, .animate-marquee { animation: none; }
 }

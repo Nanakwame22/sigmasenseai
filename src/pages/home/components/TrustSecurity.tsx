@@ -86,7 +86,7 @@ export default function TrustSecurity() {
             <i className="ri-shield-check-fill text-sm"></i>
             <span>Enterprise Security &amp; Compliance</span>
           </div>
-          <h2 className="text-4xl lg:text-5xl font-bold text-slate-900 leading-tight mb-5">
+          <h2 className="font-display text-4xl lg:text-5xl font-semibold tracking-[-0.03em] text-slate-900 leading-tight mb-5">
             Built for Healthcare.<br />
             <span className="text-teal-600">Secured for Compliance.</span>
           </h2>

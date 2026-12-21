@@ -128,7 +128,7 @@ export default function Features() {
             <span className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse inline-block"></span>
             Powerful Features
           </div>
-          <h2 className="text-5xl lg:text-6xl font-bold tracking-tight text-gray-900 mb-5 leading-tight">
+          <h2 className="font-display text-5xl lg:text-6xl font-semibold tracking-[-0.03em] tracking-tight text-gray-900 mb-5 leading-tight">
             Real-time intelligence for{' '}
             <span className="bg-gradient-to-r from-teal-500 via-cyan-500 to-blue-500 bg-clip-text text-transparent">
               mission-critical KPIs
@@ -165,7 +165,7 @@ export default function Features() {
                       <div className={`w-14 h-14 flex items-center justify-center rounded-2xl bg-gradient-to-br ${feature.gradient} shadow-lg mb-6`}>
                         <i className={`${feature.icon} text-2xl text-white`}></i>
                       </div>
-                      <h3 className="text-3xl xl:text-4xl font-bold text-gray-900 leading-snug mb-4">{feature.title}</h3>
+                      <h3 className="font-display text-3xl xl:text-4xl font-semibold text-gray-900 leading-snug mb-4">{feature.title}</h3>
                       <p className="text-lg text-gray-500 leading-relaxed">{feature.description}</p>
                     </div>
 

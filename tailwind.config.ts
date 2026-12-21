@@ -43,6 +43,7 @@ export default {
           900: '#044E54',
         },
         background: '#FAFBFC',
+        ink: { 950: '#05070B', 900: '#0A0E14', 800: '#111722', 700: '#1A2230' },
         surface: '#FFFFFF',
         border: '#E4E9F0',
       },
@@ -67,6 +68,8 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
+        display: ['"Inter Tight"', 'Inter', 'system-ui', 'sans-serif'],
+        serif: ['"Instrument Serif"', 'Georgia', 'serif'],
       },
       fontSize: {
         'kpi-hero': ['48px', { lineHeight: '1.1', letterSpacing: '-0.02em', fontWeight: '700' }],

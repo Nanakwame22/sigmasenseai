@@ -82,7 +82,7 @@ export default function ContactForm() {
         <div className="grid lg:grid-cols-2 gap-16 items-start">
           {/* Left Side - Info */}
           <div>
-            <h2 className="text-4xl lg:text-5xl font-bold text-gray-900 mb-6">
+            <h2 className="font-display text-4xl lg:text-5xl font-semibold tracking-[-0.03em] text-gray-900 mb-6">
               Get Started with SigmaSense AI
             </h2>
             <p className="text-xl text-gray-600 mb-8">

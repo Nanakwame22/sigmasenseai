@@ -85,145 +85,137 @@ export default function Pricing() {
   }, []);
 
   return (
-    <section id="pricing" ref={sectionRef} className="py-24 bg-white">
-      <div className="max-w-7xl mx-auto px-6 lg:px-12">
-        {/* Section Header */}
-        <div className="text-center mb-16 max-w-3xl mx-auto">
-          <h2 className="font-display text-4xl lg:text-5xl font-bold tracking-tight text-gray-900 mb-4">
-            Simple, transparent pricing
+    <section id="pricing" ref={sectionRef} className="relative overflow-hidden bg-white py-28">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(60%_60%_at_50%_0%,rgba(45,212,191,0.10),transparent)]" />
+      <div className="relative mx-auto max-w-7xl px-6 lg:px-12">
+        <div className="mx-auto mb-14 max-w-3xl text-center">
+          <p className="mb-4 text-[12px] font-semibold uppercase tracking-[0.22em] text-teal-600">Pricing</p>
+          <h2 className="font-display text-4xl font-semibold tracking-[-0.03em] text-ink-950 text-balance lg:text-[56px] lg:leading-[1.05]">
+            Priced for outcomes,{' '}
+            <span className="font-serif font-normal italic text-teal-600">not seats.</span>
           </h2>
-          <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-            Choose the plan that fits your team. All plans include a 14-day free trial.
+          <p className="mx-auto mt-5 max-w-2xl text-lg text-slate-500">
+            Every plan includes a 14-day free trial with full access. No credit card required.
           </p>
         </div>
 
-        {/* Billing Toggle */}
-        <div className="flex justify-center mb-12">
-          <div className="inline-flex items-center bg-white rounded-full p-1 shadow-sm border border-gray-200">
-            <button
-              onClick={() => setIsAnnual(false)}
-              className={`px-6 py-2 rounded-full text-sm font-medium transition-all cursor-pointer whitespace-nowrap ${
-                !isAnnual ? 'bg-gray-900 text-white' : 'text-gray-700 hover:text-gray-900'
-              }`}
-            >
-              Monthly
-            </button>
-            <button
-              onClick={() => setIsAnnual(true)}
-              className={`px-6 py-2 rounded-full text-sm font-medium transition-all cursor-pointer whitespace-nowrap ${
-                isAnnual ? 'bg-gray-900 text-white' : 'text-gray-700 hover:text-gray-900'
-              }`}
-            >
-              Annual
-              <span className="ml-2 px-2 py-0.5 bg-orange-100 text-orange-700 rounded-full text-xs font-semibold">Save 17%</span>
-            </button>
+        <div className="mb-12 flex justify-center">
+          <div className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-1">
+            {[{ v: false, l: 'Monthly' }, { v: true, l: 'Annual' }].map((o) => (
+              <button
+                key={o.l}
+                onClick={() => setIsAnnual(o.v)}
+                className={`flex items-center gap-2 rounded-full px-5 py-2 text-sm font-medium transition-all cursor-pointer whitespace-nowrap ${
+                  isAnnual === o.v ? 'bg-white text-ink-950 shadow-sm ring-1 ring-slate-200' : 'text-slate-500 hover:text-ink-950'
+                }`}
+              >
+                {o.l}
+                {o.v && <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-700">−17%</span>}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Pricing Cards */}
-        <div className="grid lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
-          {plans.map((plan, index) => (
-            <div
-              key={index}
-              className={`relative transition-all duration-500 ${
-                isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-12'
-              }`}
-              style={{ transitionDelay: `${index * 100}ms` }}
-              onMouseEnter={() => setHoveredPlan(index)}
-              onMouseLeave={() => setHoveredPlan(null)}
-            >
-              <div 
-                className={`relative bg-white rounded-2xl p-8 border transition-all duration-300 h-full flex flex-col ${
-                  plan.popular
-                    ? 'border-orange-500 shadow-xl ring-2 ring-orange-500'
-                    : hoveredPlan === index
-                    ? 'border-gray-300 shadow-lg'
-                    : 'border-gray-200 shadow-md'
-                }`}
+        <div className="mx-auto grid max-w-6xl items-stretch gap-5 lg:grid-cols-3">
+          {plans.map((plan, index) => {
+            const dark = plan.popular;
+            return (
+              <div
+                key={index}
+                className={`relative transition-all duration-700 ${isVisible ? 'translate-y-0 opacity-100' : 'translate-y-10 opacity-0'}`}
+                style={{ transitionDelay: `${index * 110}ms` }}
+                onMouseEnter={() => setHoveredPlan(index)}
+                onMouseLeave={() => setHoveredPlan(null)}
               >
-                {/* Popular Badge */}
-                {plan.popular && (
-                  <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
-                    <div className="bg-gradient-to-r from-orange-400 to-orange-500 text-white px-4 py-1 rounded-full text-xs font-bold whitespace-nowrap shadow-lg">
-                      MOST POPULAR
-                    </div>
-                  </div>
-                )}
-
-                {/* Plan Header */}
-                <div className="mb-6">
-                  <h3 className="text-xl font-bold text-gray-900 mb-2">{plan.name}</h3>
-                  <p className="text-sm text-gray-600">{plan.description}</p>
-                </div>
-
-                {/* Pricing */}
-                <div className="mb-8">
-                  {plan.monthlyPrice ? (
-                    <>
-                      <div className="flex items-baseline mb-1">
-                        <span className="text-4xl font-bold text-gray-900">
-                          ${isAnnual ? plan.annualPrice : plan.monthlyPrice}
-                        </span>
-                        <span className="text-gray-600 ml-2 text-base">/month</span>
-                      </div>
-                      {isAnnual && (
-                        <div className="text-sm text-gray-500">
-                          ${(plan.annualPrice! * 12).toLocaleString()} billed annually
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <div className="text-3xl font-bold text-gray-900">Custom</div>
-                  )}
-                </div>
-
-                {/* Features */}
-                <div className="space-y-3 mb-8 flex-1">
-                  {plan.features.map((feature, idx) => (
-                    <div key={idx} className="flex items-start space-x-3">
-                      <div className={`flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center mt-0.5 ${
-                        feature.included 
-                          ? 'bg-orange-100' 
-                          : 'bg-gray-100'
-                      }`}>
-                        <i className={`${feature.included ? 'ri-check-line text-orange-600' : 'ri-close-line text-gray-400'} text-sm`}></i>
-                      </div>
-                      <span className={`text-sm ${feature.included ? 'text-gray-900' : 'text-gray-400'}`}>
-                        {feature.text}
+                {dark && <div aria-hidden className="absolute -inset-3 rounded-[34px] bg-gradient-to-b from-teal-400/30 to-sky-400/10 blur-2xl" />}
+                <div
+                  className={`relative flex h-full flex-col rounded-[28px] p-8 transition-all duration-300 ${
+                    dark
+                      ? 'shine-border bg-ink-950 text-white shadow-[0_30px_80px_-24px_rgba(5,7,11,0.7)]'
+                      : `border bg-white ${hoveredPlan === index ? 'border-slate-300 shadow-xl -translate-y-1' : 'border-slate-200 shadow-sm'}`
+                  }`}
+                >
+                  <div className="mb-6 flex items-center justify-between">
+                    <h3 className={`font-display text-lg font-semibold ${dark ? 'text-white' : 'text-ink-950'}`}>{plan.name}</h3>
+                    {dark && (
+                      <span className="rounded-full bg-gradient-to-r from-teal-300 to-sky-300 px-3 py-1 text-[11px] font-semibold text-ink-950">
+                        Most popular
                       </span>
-                    </div>
-                  ))}
-                </div>
+                    )}
+                  </div>
+                  <p className={`text-sm ${dark ? 'text-white/55' : 'text-slate-500'}`}>{plan.description}</p>
 
-                {/* CTA Button */}
-                {plan.monthlyPrice ? (
-                  <Link
-                    to="/auth/signup"
-                    className={`block w-full text-center px-6 py-3 text-sm font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
-                      plan.popular
-                        ? 'text-white bg-gradient-to-r from-orange-400 to-orange-500 hover:from-orange-500 hover:to-orange-600 shadow-md'
-                        : 'text-gray-900 bg-gray-100 hover:bg-gray-200'
-                    }`}
-                  >
-                    {plan.cta}
-                  </Link>
-                ) : (
-                  <button
-                    onClick={() => window.location.href = 'mailto:sales@sigmasense.ai'}
-                    className="w-full px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-orange-400 to-orange-500 hover:from-orange-500 hover:to-orange-600 rounded-lg transition-all shadow-md cursor-pointer whitespace-nowrap"
-                  >
-                    {plan.cta}
-                  </button>
-                )}
+                  <div className="my-8">
+                    {plan.monthlyPrice ? (
+                      <>
+                        <div className="flex items-baseline gap-1.5">
+                          <span className={`font-display text-5xl font-semibold tracking-tight tabular-nums ${dark ? 'text-white' : 'text-ink-950'}`}>
+                            ${isAnnual ? plan.annualPrice : plan.monthlyPrice}
+                          </span>
+                          <span className={dark ? 'text-white/50' : 'text-slate-500'}>/month</span>
+                        </div>
+                        <div className={`mt-1.5 h-5 text-sm ${dark ? 'text-white/40' : 'text-slate-400'}`}>
+                          {isAnnual ? `$${(plan.annualPrice! * 12).toLocaleString()} billed annually` : 'Billed monthly'}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="font-display text-5xl font-semibold tracking-tight text-ink-950">Custom</div>
+                        <div className="mt-1.5 h-5 text-sm text-slate-400">Volume &amp; multi-site pricing</div>
+                      </>
+                    )}
+                  </div>
+
+                  {plan.monthlyPrice ? (
+                    <Link
+                      to="/auth/signup"
+                      className={`mb-8 block w-full rounded-full px-6 py-3 text-center text-sm font-semibold transition-all whitespace-nowrap ${
+                        dark
+                          ? 'bg-white text-ink-950 shadow-[0_10px_30px_-8px_rgba(94,234,212,0.6)] hover:shadow-[0_14px_40px_-8px_rgba(94,234,212,0.8)]'
+                          : 'bg-ink-950 text-white hover:bg-ink-800'
+                      }`}
+                    >
+                      {plan.cta}
+                    </Link>
+                  ) : (
+                    <a
+                      href="mailto:sales@sigmasense.ai"
+                      className="mb-8 block w-full rounded-full border border-slate-300 px-6 py-3 text-center text-sm font-semibold text-ink-950 transition-all hover:border-ink-950 whitespace-nowrap"
+                    >
+                      {plan.cta}
+                    </a>
+                  )}
+
+                  <div className={`mb-5 h-px ${dark ? 'bg-white/10' : 'bg-slate-100'}`} />
+                  <ul className="flex-1 space-y-3.5">
+                    {plan.features.map((feature, idx) => (
+                      <li key={idx} className="flex items-start gap-3">
+                        <i
+                          className={`mt-0.5 text-base ${
+                            feature.included
+                              ? dark ? 'ri-check-line text-teal-300' : 'ri-check-line text-teal-600'
+                              : dark ? 'ri-subtract-line text-white/25' : 'ri-subtract-line text-slate-300'
+                          }`}
+                        />
+                        <span
+                          className={`text-sm ${
+                            feature.included ? (dark ? 'text-white/85' : 'text-slate-700') : dark ? 'text-white/30' : 'text-slate-400'
+                          }`}
+                        >
+                          {feature.text}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
-        {/* Trust Indicators */}
-        <div 
-          className={`mt-16 flex flex-wrap justify-center gap-8 transition-all duration-1000 ${
-            isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
+        <div
+          className={`mt-16 flex flex-wrap justify-center gap-x-10 gap-y-4 transition-all duration-1000 ${
+            isVisible ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
           }`}
           style={{ transitionDelay: '400ms' }}
         >
@@ -231,11 +223,11 @@ export default function Pricing() {
             { icon: 'ri-shield-check-line', text: 'Enterprise-grade security' },
             { icon: 'ri-refresh-line', text: 'Cancel anytime' },
             { icon: 'ri-customer-service-2-line', text: '24/7 support included' },
-            { icon: 'ri-money-dollar-circle-line', text: '30-day money back' }
-          ].map((item, idx) => (
-            <div key={idx} className="flex items-center space-x-2">
-              <i className={`${item.icon} text-orange-500 text-lg`}></i>
-              <span className="text-sm text-gray-700">{item.text}</span>
+            { icon: 'ri-money-dollar-circle-line', text: '30-day money back' },
+          ].map((item) => (
+            <div key={item.text} className="flex items-center gap-2 text-sm text-slate-500">
+              <i className={`${item.icon} text-base text-teal-600`} />
+              {item.text}
             </div>
           ))}
         </div>

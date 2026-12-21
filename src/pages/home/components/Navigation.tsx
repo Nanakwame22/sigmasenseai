@@ -375,11 +375,11 @@ export default function Navigation() {
     <>
       <nav
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-          isScrolled ? 'bg-white/95 backdrop-blur-md shadow-sm' : 'bg-transparent'
+          isScrolled ? 'bg-ink-950/80 backdrop-blur-xl border-b border-white/[0.07] shadow-[0_8px_30px_-12px_rgba(0,0,0,0.6)]' : 'bg-ink-950/40 backdrop-blur-md border-b border-transparent'
         }`}
       >
         <div className="max-w-[1600px] mx-auto px-8 lg:px-12">
-          <div className="flex items-center justify-between h-20">
+          <div className="flex items-center justify-between h-[72px]">
             {/* Logo - Left aligned */}
             <Link 
               to="/" 
@@ -393,8 +393,8 @@ export default function Navigation() {
                     className="w-full h-full object-contain"
                   />
                 </div>
-                <span className="text-xl font-bold text-brand-900 tracking-tight">
-                  sigmaSense<span className="text-sapphire-600">AI</span>
+                <span className="font-display text-xl font-semibold text-white tracking-tight">
+                  sigmaSense<span className="text-teal-300">AI</span>
                 </span>
               </div>
             </Link>
@@ -415,8 +415,8 @@ export default function Navigation() {
                   <button
                     className={`group relative px-3.5 py-2 text-sm font-medium rounded-lg transition-all duration-200 cursor-pointer whitespace-nowrap flex items-center space-x-1 ${
                       activeDropdown === item.id
-                        ? 'text-teal-600 bg-teal-50/50'
-                        : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50'
+                        ? 'text-white bg-white/10'
+                        : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
                     }`}
                   >
                     <span>{item.label}</span>
@@ -431,8 +431,8 @@ export default function Navigation() {
                 to="/product-tour"
                 className={`px-3.5 py-2 text-sm font-medium rounded-lg transition-all duration-200 cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                   location.pathname === '/product-tour'
-                    ? 'text-teal-600 bg-teal-50/50'
-                    : 'text-gray-700 hover:text-gray-900 hover:bg-gray-50'
+                    ? 'text-white bg-white/10'
+                    : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
                 }`}
               >
                 <i className="ri-play-circle-line text-sm"></i>
@@ -445,7 +445,7 @@ export default function Navigation() {
               {/* Book Demo - Secondary CTA */}
               <button
                 onClick={() => setIsBookDemoOpen(true)}
-                className="group px-5 py-2.5 text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-all duration-200 cursor-pointer whitespace-nowrap"
+                className="group px-4 py-2 text-sm font-medium text-white/75 hover:text-white rounded-full transition-all duration-200 cursor-pointer whitespace-nowrap"
               >
                 Book Demo
               </button>
@@ -453,7 +453,7 @@ export default function Navigation() {
               {/* Start Free - Primary CTA */}
               <Link
                 to="/auth/signup"
-                className="group relative px-6 py-2.5 text-sm font-bold text-white bg-gradient-to-r from-teal-600 to-teal-500 rounded-lg transition-all duration-200 cursor-pointer whitespace-nowrap shadow-lg shadow-teal-600/25 hover:shadow-xl hover:shadow-teal-600/30 hover:-translate-y-0.5"
+                className="group relative px-5 py-2 text-sm font-semibold text-ink-950 bg-white rounded-full transition-all duration-200 cursor-pointer whitespace-nowrap shadow-[0_8px_30px_-6px_rgba(94,234,212,0.5)] hover:shadow-[0_10px_36px_-6px_rgba(94,234,212,0.7)]"
               >
                 <span className="relative z-10 flex items-center space-x-1.5">
                   <span>Start Free</span>
@@ -465,7 +465,7 @@ export default function Navigation() {
             {/* Mobile Menu Button */}
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="lg:hidden p-2.5 rounded-lg text-gray-700 hover:bg-gray-100 transition-all duration-300 cursor-pointer"
+              className="lg:hidden p-2.5 rounded-lg text-white/80 hover:bg-white/10 transition-all duration-300 cursor-pointer"
             >
               <div className="w-5 h-5 flex flex-col justify-center items-center space-y-1">
                 <span className={`w-5 h-0.5 bg-current transition-all duration-300 ${isMobileMenuOpen ? 'rotate-45 translate-y-1.5' : ''}`}></span>
@@ -477,7 +477,7 @@ export default function Navigation() {
 
           {/* Mobile Menu */}
           {isMobileMenuOpen && (
-            <div className="lg:hidden pb-6 border-t border-gray-200 mt-2">
+            <div className="lg:hidden mt-2 mb-4 rounded-2xl bg-white p-2 pb-4 shadow-2xl max-h-[80vh] overflow-y-auto">
               {/* Mobile Menu Items with Expandable Dropdowns */}
               {[
                 { id: 'product', label: 'Product', data: platformItems },
