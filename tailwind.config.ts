@@ -43,10 +43,7 @@ export default {
           900: '#044E54',
         },
         background: '#FAFBFC',
-        ink: { 950: '#05070B', 900: '#14181A', 800: '#22292C', 700: '#3A4346', 500: '#5E686B', 300: '#A3A9A6' },
-        paper: { DEFAULT: '#F4F1EA', 50: '#FBFAF6', 100: '#F4F1EA', 200: '#E8E3D8', 300: '#D8D1C2' },
-        signal: { DEFAULT: '#B4400F', soft: '#F6E3D6' },
-        data: { DEFAULT: '#0F5C55', 600: '#0F5C55', 500: '#1F7A70', 300: '#7FB3AB', 100: '#DCEBE7' },
+        ink: { 950: '#05070B', 900: '#0A0E14', 800: '#111722', 700: '#1A2230' },
         surface: '#FFFFFF',
         border: '#E4E9F0',
       },
@@ -70,8 +67,9 @@ export default {
         '88': '22rem',
       },
       fontFamily: {
-        sans: ['Figtree', 'system-ui', 'sans-serif'],
-        display: ['Figtree', 'system-ui', 'sans-serif'],
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+        display: ['"Inter Tight"', 'Inter', 'system-ui', 'sans-serif'],
+        serif: ['"Instrument Serif"', 'Georgia', 'serif'],
       },
       fontSize: {
         'kpi-hero': ['48px', { lineHeight: '1.1', letterSpacing: '-0.02em', fontWeight: '700' }],
