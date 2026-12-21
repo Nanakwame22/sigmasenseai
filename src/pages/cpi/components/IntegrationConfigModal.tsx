@@ -430,7 +430,7 @@ export default function IntegrationConfigModal({ integration, onClose }: Props) 
                 <div className="space-y-5">
                   <div>
                     <p className="text-sm font-semibold text-slate-800 mb-1">Expected {integration.protocol} Format</p>
-                    <p className="text-xs text-slate-500 mb-4">{payload.hint}</p>
+                    <p className="text-xs text-slate-500 mb-4">{payload.hint}. Values shown are examples, not live data.</p>
                     <CodeBlock code={payload.code} language={payload.language} />
                   </div>
 

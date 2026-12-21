@@ -447,10 +447,13 @@ const ControlPage = () => {
   const processStatusLabel =
     forecastState.outOfControlCount === 0 ? 'Stable' :
     forecastState.outOfControlCount <= 2 ? 'Watch' : 'Escalate';
-  const financialSavings = Math.max(0, (forecastState.baselineValue - forecastState.currentValue) * 365);
-  const roiAchieved = forecastState.targetValue > 0
-    ? Math.max(0, ((forecastState.baselineValue - forecastState.currentValue) / forecastState.targetValue) * 100)
-    : 0;
+  // Improvement in the metric's own units (lower is better on this page).
+  // There is no cost-per-unit anywhere in the data, so no dollar figure is shown.
+  const changeVsBaseline = forecastState.baselineValue - forecastState.currentValue;
+  const baselineTargetGap = forecastState.baselineValue - forecastState.targetValue;
+  const gapClosedPct = baselineTargetGap !== 0 ? (changeVsBaseline / baselineTargetGap) * 100 : null;
+  const unitSuffix = forecastState.unit ? ` ${forecastState.unit}` : '';
+  const fmtUnits = (v: number) => `${v > 0 ? '−' : v < 0 ? '+' : ''}${Math.abs(v).toFixed(1)}${unitSuffix}`;
 
   if (loading) {
     return (
@@ -1035,19 +1038,21 @@ const ControlPage = () => {
               </div>
 
               <div>
-                <h3 className="text-sm font-bold text-slate-700 mb-4 uppercase tracking-wide">Financial Impact</h3>
+                <h3 className="text-sm font-bold text-slate-700 mb-4 uppercase tracking-wide">Improvement Impact</h3>
                 
                 <div className="grid grid-cols-2 gap-4 mb-6">
                   <div className="p-4 bg-gradient-to-br from-emerald-50 to-teal-50 rounded-xl border border-emerald-200">
-                    <div className="text-xs text-slate-600 mb-1">Cost Savings Realized</div>
-                    <div className="text-2xl font-bold text-emerald-600">${Math.round(financialSavings).toLocaleString()}</div>
-                    <div className="text-xs text-emerald-700 mt-1">Modeled annual impact</div>
+                    <div className="text-xs text-slate-600 mb-1">Change vs baseline</div>
+                    <div className="text-2xl font-bold text-emerald-600">{fmtUnits(changeVsBaseline)}</div>
+                    <div className="text-xs text-emerald-700 mt-1">
+                      {forecastState.baselineValue.toFixed(1)} → {forecastState.currentValue.toFixed(1)}{unitSuffix}
+                    </div>
                   </div>
 
                   <div className="p-4 bg-gradient-to-br from-indigo-50 to-blue-50 rounded-xl border border-indigo-200">
-                    <div className="text-xs text-slate-600 mb-1">ROI Achieved</div>
-                    <div className="text-2xl font-bold text-indigo-600">{roiAchieved.toFixed(0)}%</div>
-                    <div className="text-xs text-indigo-700 mt-1">Current modeled return</div>
+                    <div className="text-xs text-slate-600 mb-1">Gap to target closed</div>
+                    <div className="text-2xl font-bold text-indigo-600">{gapClosedPct === null ? '—' : `${Math.max(0, gapClosedPct).toFixed(0)}%`}</div>
+                    <div className="text-xs text-indigo-700 mt-1">Target {forecastState.targetValue.toFixed(1)}{unitSuffix}</div>
                   </div>
                 </div>
 
@@ -1063,8 +1068,8 @@ const ControlPage = () => {
                       <span>{forecastState.outOfControlCount === 0 ? 'Process within statistical control' : 'Control limit exceptions detected'}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <i className="ri-checkbox-circle-fill text-emerald-500"></i>
-                      <span>Improvement sustained against baseline</span>
+                      <i className={changeVsBaseline > 0 ? 'ri-checkbox-circle-fill text-emerald-500' : 'ri-alert-fill text-amber-500'}></i>
+                      <span>{changeVsBaseline > 0 ? 'Improvement sustained against baseline' : 'Not yet improved against baseline'}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <i className="ri-alert-fill text-amber-500"></i>
@@ -1073,17 +1078,9 @@ const ControlPage = () => {
                   </div>
                 </div>
 
-                <div className="mt-4 p-4 bg-gradient-to-r from-teal-500 to-indigo-600 rounded-xl text-white">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="text-xs opacity-90 mb-1">Financial Impact Sustained</div>
-                      <div className="text-2xl font-bold">${Math.round(financialSavings * 0.78).toLocaleString()}</div>
-                    </div>
-                    <div className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center">
-                      <i className="ri-money-dollar-circle-line text-2xl"></i>
-                    </div>
-                  </div>
-                </div>
+                <p className="mt-4 text-xs text-slate-500">
+                  Dollar savings need a cost per unit, which this metric does not have. Record expected savings on the DMAIC project to track money.
+                </p>
               </div>
             </div>
           </div>
@@ -1399,8 +1396,8 @@ const ControlPage = () => {
 
                   <div className="p-4 bg-amber-50 rounded-xl border border-amber-200">
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm font-semibold text-amber-900">Moderate Risk</span>
-                      <span className="text-xs text-amber-700">14 days</span>
+                      <span className="text-sm font-semibold text-amber-900">Process spread</span>
+                      <span className="text-xs text-amber-700">14-day forecast {forecastState.forecast14.toFixed(1)}{forecastState.unit ? ` ${forecastState.unit}` : ''}</span>
                     </div>
                     <p className="text-xs text-amber-800">Process spread is currently {forecastState.sigma.toFixed(2)}σ across the sampled window</p>
                   </div>
@@ -1481,8 +1478,8 @@ const ControlPage = () => {
               <div className="p-5 bg-gradient-to-br from-slate-50 to-blue-50/30 rounded-xl border border-slate-200">
                 <h4 className="text-sm font-bold text-slate-900 mb-3 uppercase tracking-wide">Executive Summary</h4>
                 <p className="text-sm text-slate-700 leading-relaxed mb-4">
-                  {forecastState.metricName} has achieved <span className="font-bold text-emerald-600">{kpiCards[0]?.improvement || '0.0%'}</span> from baseline, with
-                  {' '}<span className="font-bold">${Math.round(financialSavings).toLocaleString()} annual modeled savings</span>. Process stability is currently classified as
+                  {forecastState.metricName} has achieved <span className="font-bold text-emerald-600">{kpiCards[0]?.improvement || '0.0%'}</span> from baseline, a change of
+                  {' '}<span className="font-bold">{fmtUnits(changeVsBaseline)}</span> against baseline. Process stability is currently classified as
                   {' '}<span className="font-bold">{processStatusLabel}</span>, with drift monitoring indicating {daysToThreshold ? `a possible threshold breach in ${daysToThreshold} days` : 'no immediate threshold breach'}.
                 </p>
                 <button className="w-full px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors">

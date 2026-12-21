@@ -60,7 +60,8 @@ interface AIInsight {
   type: 'pattern' | 'recommendation' | 'risk' | 'opportunity';
   title: string;
   description: string;
-  confidence: number;
+  /** What the insight was computed from, shown instead of a made-up confidence. */
+  basis: string;
   impact: 'low' | 'medium' | 'high';
   actionable: boolean;
 }
@@ -353,48 +354,135 @@ export default function RootCausePage() {
     return { causes: defaultCauses };
   };
 
+  // Insights are derived from this analysis and the organization's other
+  // analyses. Nothing here is generated text or a guessed confidence score.
   const generateAIInsights = async (analysis: RootCauseAnalysis) => {
     setGeneratingInsights(true);
-    
-    // Simulate AI analysis with realistic insights
-    const insights: AIInsight[] = [
-      {
-        type: 'pattern',
-        title: 'Recurring Pattern Detected',
-        description: 'Similar issues have occurred 3 times in the past 6 months, suggesting a systematic problem.',
-        confidence: 85,
-        impact: 'high',
-        actionable: true
-      },
-      {
-        type: 'recommendation',
-        title: 'Process Improvement Opportunity',
-        description: 'Implementing automated quality checks could prevent 70% of similar issues.',
-        confidence: 78,
-        impact: 'medium',
-        actionable: true
-      },
-      {
-        type: 'risk',
-        title: 'Escalation Risk',
-        description: 'Without immediate action, this issue could impact customer satisfaction by 15%.',
-        confidence: 92,
-        impact: 'high',
-        actionable: true
-      },
-      {
-        type: 'opportunity',
-        title: 'Cost Savings Potential',
-        description: 'Addressing root causes could save approximately $50,000 annually.',
-        confidence: 73,
-        impact: 'medium',
-        actionable: true
-      }
-    ];
 
-    // Simulate API delay
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
+    const causes: Array<Partial<FishboneCause> & { title?: string; why?: string; validation_status?: string }> =
+      analysis.analysis_type === 'fishbone'
+        ? analysis.categories?.flatMap((category: any) => (category.causes || []).map((c: any) => ({ ...c, category: c.category || category.name }))) || []
+        : analysis.analysis_type === 'pareto'
+          ? analysis.causes?.causes || []
+          : analysis.causes?.whys || [];
+    const actionItems: ActionItem[] = analysis.action_items || [];
+    const insights: AIInsight[] = [];
+    const isValidated = (c: any) => Boolean(c?.validated) || c?.validation_status === 'validated';
+    const causeLabel = (c: any) => String(c?.title || c?.name || c?.why || c?.description || 'Unnamed cause');
+
+    // Pattern: other analyses in the last 6 months that share a tag or a cause.
+    const sixMonthsAgo = Date.now() - 182 * 24 * 60 * 60 * 1000;
+    const myTags = new Set((analysis.tags || []).map((t) => t.toLowerCase()));
+    const myCauses = new Set(causes.map((c) => causeLabel(c).toLowerCase()));
+    const related = analyses.filter((other) => {
+      if (other.id === analysis.id || new Date(other.created_at).getTime() < sixMonthsAgo) return false;
+      const sharesTag = (other.tags || []).some((t) => myTags.has(t.toLowerCase()));
+      const otherCauses =
+        other.categories?.flatMap((category: any) => category.causes || []) || other.causes?.causes || other.causes?.whys || [];
+      const sharesCause = otherCauses.some((c: any) => myCauses.has(causeLabel(c).toLowerCase()));
+      return sharesTag || sharesCause;
+    });
+    if (related.length > 0) {
+      insights.push({
+        type: 'pattern',
+        title: 'Recurring issue',
+        description: `${related.length} other analys${related.length === 1 ? 'is' : 'es'} in the last 6 months share a tag or cause with this one (${related
+          .slice(0, 3)
+          .map((r) => `"${r.title}"`)
+          .join(', ')}${related.length > 3 ? '…' : ''}). A shared underlying cause is likely.`,
+        basis: `Tags and cause titles across ${analyses.length} analyses`,
+        impact: related.length >= 2 ? 'high' : 'medium',
+        actionable: true,
+      });
+    }
+
+    // Risk: the highest-scoring cause, especially if not yet validated.
+    const scored = causes
+      .filter((c) => typeof c.impact === 'number' && typeof c.likelihood === 'number')
+      .map((c) => ({ cause: c, score: (c.impact as number) * (c.likelihood as number) }))
+      .sort((a, b) => b.score - a.score);
+    if (scored.length > 0) {
+      const top = scored[0];
+      insights.push({
+        type: 'risk',
+        title: isValidated(top.cause) ? 'Highest-risk cause (validated)' : 'Highest-risk cause is unvalidated',
+        description: `"${causeLabel(top.cause)}" scores ${top.score}/25 (impact ${top.cause.impact} × likelihood ${top.cause.likelihood}).${
+          isValidated(top.cause) ? ' Prioritise the fix for this cause.' : ' Gather evidence to confirm it before committing resources.'
+        }`,
+        basis: `Impact and likelihood ratings on ${scored.length} cause${scored.length === 1 ? '' : 's'}`,
+        impact: top.score >= 15 ? 'high' : top.score >= 8 ? 'medium' : 'low',
+        actionable: true,
+      });
+    }
+
+    // Recommendation: validation and action coverage.
+    const unvalidated = causes.filter((c) => !isValidated(c));
+    if (causes.length > 0 && unvalidated.length > 0) {
+      insights.push({
+        type: 'recommendation',
+        title: 'Validate suspected causes',
+        description: `${unvalidated.length} of ${causes.length} causes are not yet validated. Check each against data (for example in Hypothesis Testing) before choosing fixes.`,
+        basis: 'Validation status of each cause',
+        impact: unvalidated.length / causes.length > 0.5 ? 'medium' : 'low',
+        actionable: true,
+      });
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+    const overdue = actionItems.filter((a) => a.status !== 'completed' && a.due_date && a.due_date.slice(0, 10) < today);
+    if (actionItems.length === 0 && causes.length > 0) {
+      insights.push({
+        type: 'recommendation',
+        title: 'No action plan yet',
+        description: 'This analysis has causes but no action items. Turn the top-scoring causes into owned actions with due dates.',
+        basis: 'Action items on this analysis',
+        impact: 'medium',
+        actionable: true,
+      });
+    } else if (overdue.length > 0) {
+      insights.push({
+        type: 'risk',
+        title: `${overdue.length} overdue action${overdue.length === 1 ? '' : 's'}`,
+        description: `${overdue.map((a) => `"${a.title}"`).slice(0, 3).join(', ')}${overdue.length > 3 ? '…' : ''} passed ${overdue.length === 1 ? 'its' : 'their'} due date without being completed.`,
+        basis: 'Due dates and status of action items',
+        impact: overdue.length >= 3 ? 'high' : 'medium',
+        actionable: true,
+      });
+    } else if (actionItems.length > 0 && actionItems.every((a) => a.status === 'completed')) {
+      insights.push({
+        type: 'opportunity',
+        title: 'Confirm the improvement',
+        description: `All ${actionItems.length} actions are complete. Check that the problem metric actually moved, then standardise the fix in an SOP.`,
+        basis: 'Action item status',
+        impact: 'medium',
+        actionable: true,
+      });
+    }
+
+    // Opportunity: stated financial impact, if the team recorded one.
+    const cost = parseFloat(analysis.financial_impact || '');
+    if (Number.isFinite(cost) && cost > 0) {
+      insights.push({
+        type: 'opportunity',
+        title: 'Recorded cost of the problem',
+        description: `The team recorded a cost of $${cost.toLocaleString()} for this problem. That is the ceiling on what fixing it can save.`,
+        basis: 'Financial impact entered on this analysis',
+        impact: cost >= 50000 ? 'high' : 'medium',
+        actionable: false,
+      });
+    }
+
+    if (insights.length === 0) {
+      insights.push({
+        type: 'recommendation',
+        title: 'Not enough detail yet',
+        description: 'Add causes with impact and likelihood ratings, and action items, to get insights for this analysis.',
+        basis: 'This analysis has no rated causes or actions',
+        impact: 'low',
+        actionable: true,
+      });
+    }
+
     setAiInsights(insights);
     setGeneratingInsights(false);
   };
@@ -2076,16 +2164,7 @@ export default function RootCausePage() {
                           </div>
                           <p className="text-sm text-gray-600 mb-3">{insight.description}</p>
                           <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs text-gray-500">Confidence:</span>
-                              <div className="w-16 bg-gray-200 rounded-full h-2">
-                                <div 
-                                  className="bg-purple-600 h-2 rounded-full" 
-                                  style={{ width: `${insight.confidence}%` }}
-                                ></div>
-                              </div>
-                              <span className="text-xs text-gray-600">{insight.confidence}%</span>
-                            </div>
+                            <span className="text-xs text-gray-500">Based on: {insight.basis}</span>
                             {insight.actionable && (
                               <span className="text-xs px-2 py-1 rounded-full bg-teal-100 text-teal-600">
                                 Actionable
@@ -2225,6 +2304,7 @@ export default function RootCausePage() {
                   <div className="bg-green-50 rounded-lg p-4 text-center">
                     <div className="text-2xl font-bold text-green-600">{calculateROI(selectedAnalysis).toFixed(0)}%</div>
                     <div className="text-sm text-green-800">Est. ROI</div>
+                    <div className="text-xs text-green-700/80 mt-1">Assumes a 70% cut in the recorded cost and $50 per action hour</div>
                   </div>
                   <div className="bg-yellow-50 rounded-lg p-4 text-center">
                     <div className="text-2xl font-bold text-yellow-600">

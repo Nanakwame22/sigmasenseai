@@ -113,7 +113,8 @@ function buildOracleDataSource(connection: OracleSmartConnectionResult): DataSou
     missing_fields: [],
     new_fields: [],
     schema_field_count: sampleResourceTypes.length,
-    reliability_score: 96,
+    // Browser-side connection check only: no pipeline runs to measure reliability from.
+    reliability_score: undefined,
     auth_health: connection.mode === 'open-sandbox' ? 'not_required' : 'configured',
     avg_duration_seconds: 1,
     failure_trend: 'stable',
@@ -194,7 +195,10 @@ export default function DataIntegrationPage() {
 
       if (source.last_success_at) summary.recentSuccesses += 1;
       if (source.last_failure_at) summary.recentFailures += 1;
-      summary.reliability += source.reliability_score || 0;
+      if (typeof source.reliability_score === 'number') {
+        summary.reliability += source.reliability_score;
+        summary.reliabilityCount += 1;
+      }
       return summary;
     },
     {
@@ -209,6 +213,7 @@ export default function DataIntegrationPage() {
       records: 0,
       events: 0,
       reliability: 0,
+      reliabilityCount: 0,
     }
   );
 
@@ -542,8 +547,8 @@ export default function DataIntegrationPage() {
     return `${days}d ago`;
   };
 
-  const averageReliability = healthSummary.total > 0
-    ? Math.round(healthSummary.reliability / healthSummary.total)
+  const averageReliability = healthSummary.reliabilityCount > 0
+    ? Math.round(healthSummary.reliability / healthSummary.reliabilityCount)
     : 0;
 
   const loadSourceDetail = async (source: DataSource) => {
@@ -1470,7 +1475,7 @@ export default function DataIntegrationPage() {
                     <div className="flex items-center justify-between gap-3 mb-1">
                       <p className="text-sm font-semibold text-slate-900">{source.name}</p>
                       <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${getReliabilityTone(source.reliability_score)}`}>
-                        {source.reliability_score || 0}% reliable
+                        {typeof source.reliability_score === 'number' ? `${source.reliability_score}% reliable` : 'No run history'}
                       </span>
                     </div>
                     <p className="text-sm text-slate-700">{source.ai_health_summary}</p>
@@ -1602,7 +1607,7 @@ export default function DataIntegrationPage() {
               <div className="rounded-xl bg-slate-50 px-3 py-3">
                 <p className="text-xs text-slate-500">Reliability</p>
                 <p className="mt-1 text-sm font-semibold text-slate-900">
-                  {source.reliability_score || 0}%
+                  {typeof source.reliability_score === 'number' ? `${source.reliability_score}%` : '—'}
                 </p>
               </div>
               <div className="rounded-xl bg-slate-50 px-3 py-3">
@@ -1725,7 +1730,7 @@ export default function DataIntegrationPage() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
                   <p className="text-xs text-slate-500">Reliability</p>
-                  <p className="mt-1 text-xl font-bold text-slate-900">{selectedSource.reliability_score || 0}%</p>
+                  <p className="mt-1 text-xl font-bold text-slate-900">{typeof selectedSource.reliability_score === 'number' ? `${selectedSource.reliability_score}%` : '—'}</p>
                 </div>
                 <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
                   <p className="text-xs text-slate-500">Linked pipelines</p>

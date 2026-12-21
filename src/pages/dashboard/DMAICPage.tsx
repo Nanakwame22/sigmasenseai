@@ -210,22 +210,7 @@ export default function DMAICPage() {
   const [evidenceReport, setEvidenceReport] = useState('');
   const [additionalNotes, setAdditionalNotes] = useState('');
 
-  // Mock data for demonstration
-  const mockDataset = {
-    totalRows: 1250,
-    totalColumns: 15,
-    numericColumns: 8,
-    sigmaLevel: 3.2,
-    columns: ['Patient_ID', 'Wait_Time', 'Staff_Count', 'Day_of_Week', 'Time_of_Day', 'Department', 'Severity', 'Season'],
-    metrics: {
-      mean: 45.3,
-      median: 42.0,
-      stdDev: 12.8,
-      min: 15,
-      max: 120,
-      range: 105
-    }
-  };
+
 
   const phases = [
     { id: 'define', name: 'Define', icon: 'ri-file-list-3-line' },
@@ -1438,7 +1423,7 @@ ${confirmedCauses.map((rc) => `- Monitor signals related to ${rc.evidence_type.t
       }
 
       // Generate results based on real data
-      const mockResult = {
+      const testResult = {
         id: Date.now().toString(),
         testType: selectedTestType,
         variables: [...selectedVariables],
@@ -1447,7 +1432,7 @@ ${confirmedCauses.map((rc) => `- Monitor signals related to ${rc.evidence_type.t
         results: generateRealDataResults(selectedTestType, selectedVariables, realData)
       };
 
-      setTestResults(prev => [...prev, mockResult]);
+      setTestResults(prev => [...prev, testResult]);
       setRunningTest(false);
       setShowStatisticalModal(false);
       setSelectedVariables([]);
