@@ -52,6 +52,7 @@ const AIInsightsPage = lazy(() => import('../pages/dashboard/AIInsightsPage'));
 const AIHealthPage = lazy(() => import('../pages/dashboard/AIHealthPage'));
 const ControlPage = lazy(() => import('../pages/dashboard/ControlPage'));
 const AnalyzePage = lazy(() => import('../pages/dashboard/AnalyzePage'));
+const ProtectedDashboardRoute = lazy(() => import('../components/auth/ProtectedDashboardRoute'));
 
 const routes: RouteObject[] = [
   {
@@ -100,7 +101,11 @@ const routes: RouteObject[] = [
   },
   {
     path: '/dashboard',
-    element: <DashboardLayout />,
+    element: (
+      <ProtectedDashboardRoute>
+        <DashboardLayout />
+      </ProtectedDashboardRoute>
+    ),
     children: [
       { path: '', element: <DashboardHome /> },
       { path: 'metrics', element: <MetricsPage /> },
@@ -119,6 +124,7 @@ const routes: RouteObject[] = [
       { path: 'audit-log', element: <AuditLogPage /> },
       { path: 'kaizen', element: <KaizenPage /> },
       { path: 'templates', element: <ProjectTemplatesPage /> },
+      { path: 'project-templates', element: <ProjectTemplatesPage /> },
       { path: 'knowledge-library', element: <KnowledgeLibraryPage /> },
       { path: 'data-integration', element: <DataIntegrationPage /> },
       { path: 'data-cleaning', element: <DataCleaningPage /> },
