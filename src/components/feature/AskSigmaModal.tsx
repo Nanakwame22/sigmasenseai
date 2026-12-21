@@ -41,7 +41,7 @@ const SUGGESTIONS = [
 ];
 
 export default function AskSigmaModal({ isOpen, onClose }: AskSigmaModalProps) {
-  const { user } = useAuth();
+  const { organizationId } = useAuth();
 
   // Chat state
   const [query, setQuery] = useState('');
@@ -80,17 +80,19 @@ export default function AskSigmaModal({ isOpen, onClose }: AskSigmaModalProps) {
 
   // Load AI insights when modal opens
   useEffect(() => {
-    if (isOpen && user?.organizationId) {
+    if (isOpen && organizationId) {
       loadAIInsights();
     }
-  }, [isOpen, user?.organizationId]);
+  }, [isOpen, organizationId]);
 
   const loadAIInsights = async () => {
+    if (!organizationId) return;
+
     setInsightsLoading(true);
     try {
       const [alerts, recs] = await Promise.all([
-        generatePredictiveAlerts(),
-        generateRecommendations(),
+        generatePredictiveAlerts(organizationId),
+        generateRecommendations(organizationId),
       ]);
       setPredictiveAlerts(alerts);
       setRecommendations(recs);
