@@ -483,7 +483,7 @@ const ReportsSection: React.FC = () => {
           .eq('organization_id', orgId),
         supabase
           .from('kpis')
-          .select('name, current_value, target_value')
+          .select('name, current_value:last_value, target_value')
           .eq('organization_id', orgId)
           .limit(10)
       ]);

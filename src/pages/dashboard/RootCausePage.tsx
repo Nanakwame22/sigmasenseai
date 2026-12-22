@@ -866,7 +866,7 @@ export default function RootCausePage() {
           completed_at: status === 'completed' ? new Date().toISOString() : null
         })
         .eq('source_id', selectedAnalysis.id)
-        .eq('metadata->rca_action_id', actionId);
+        .eq('metadata->>rca_action_id', actionId);
 
       if (actionError) {
         console.error('Error updating action item:', actionError);

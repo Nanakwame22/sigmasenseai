@@ -46,21 +46,31 @@ export default function AuditLogPage() {
 
       if (!orgData) return;
 
-      const { data, error } = await supabase
-        .from('audit_logs')
-        .select(`
-          *,
-          user_profiles (
-            full_name,
-            email
-          )
-        `)
-        .eq('organization_id', orgData.organization_id)
-        .order('created_at', { ascending: false })
-        .limit(500);
+      // audit_logs.user_id references auth.users, so user_profiles cannot be
+      // embedded; take names and emails from the organization's member list.
+      const [{ data, error }, { data: members }] = await Promise.all([
+        supabase
+          .from('audit_logs')
+          .select('*')
+          .eq('organization_id', orgData.organization_id)
+          .order('created_at', { ascending: false })
+          .limit(500),
+        supabase
+          .from('user_organizations')
+          .select('user_id, full_name, email')
+          .eq('organization_id', orgData.organization_id),
+      ]);
 
       if (error) throw error;
-      setLogs(data || []);
+      const byUser = new Map((members || []).map((m: any) => [m.user_id, m]));
+      setLogs(
+        (data || []).map((log: any) => {
+          const member: any = log.user_id ? byUser.get(log.user_id) : null;
+          return member
+            ? { ...log, user_profiles: { full_name: member.full_name || member.email || 'Member', email: member.email || '' } }
+            : log;
+        })
+      );
     } catch (error) {
       console.error('Error fetching audit logs:', error);
     } finally {

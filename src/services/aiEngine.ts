@@ -873,7 +873,7 @@ export async function forecastMetric(metricId: string, daysAhead: number): Promi
       .from('metric_data')
       .select('value')
       .eq('metric_id', metricId)
-      .order('date', { ascending: true })
+      .order('timestamp', { ascending: true })
       .limit(90);
 
     if (!metricData || metricData.length < 14) {

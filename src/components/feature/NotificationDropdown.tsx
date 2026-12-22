@@ -47,7 +47,7 @@ export default function NotificationDropdown() {
     try {
       const { data, error } = await supabase
         .from('alerts')
-        .select('id, message, severity, created_at, is_read, title, type')
+        .select('id, message, severity, created_at, is_read, title, type:alert_type')
         .eq('is_read', false)
         .order('created_at', { ascending: false })
         .limit(5);

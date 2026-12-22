@@ -1388,12 +1388,17 @@ ${confirmedCauses.map((rc) => `- Monitor signals related to ${rc.evidence_type.t
 
         realData = metricData || [];
       } else if (selectedAnalyzeKPI.type === 'kpi') {
-        // For KPIs, fetch from the data source specified in the KPI
-        // This is a simplified approach - you may need to adjust based on your data structure
+        // A KPI's readings are the readings of the metric it tracks.
+        const kpiMetricId = selectedAnalyzeKPI.metric_id;
+        if (!kpiMetricId) {
+          showToast('This KPI is not linked to a metric, so it has no readings to analyze. Link it to a metric on the KPI page.', 'warning');
+          setRunningTest(false);
+          return;
+        }
         const { data: kpiData, error } = await supabase
           .from('metric_data')
           .select('*')
-          .eq('kpi_id', selectedAnalyzeKPI.id)
+          .eq('metric_id', kpiMetricId)
           .order('timestamp', { ascending: true })
           .limit(1000);
 

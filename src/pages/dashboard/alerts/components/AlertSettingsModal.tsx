@@ -90,13 +90,8 @@ export default function AlertSettingsModal({ onClose }: AlertSettingsModalProps)
           if (data.quiet_hours_start && data.quiet_hours_end) setQuietHoursEnabled(true);
         } else {
           // Pre-fill email from user account
-          const { data: profile } = await supabase
-            .from('user_profiles')
-            .select('email')
-            .eq('id', user.id)
-            .maybeSingle();
-          if (profile?.email) {
-            setPrefs(prev => ({ ...prev, notification_email: profile.email }));
+          if (user.email) {
+            setPrefs(prev => ({ ...prev, notification_email: user.email as string }));
           }
         }
       } catch (err) {
