@@ -464,7 +464,22 @@ serve(async (req) => {
   let shouldIncrementPipelineTotals = false;
 
   try {
-    await authClient.auth.getUser();
+    // Callers: the background scheduler (service role key) or a signed-in
+    // member of the pipeline's organization (checked once the pipeline is loaded).
+    const bearer = (authHeader ?? '').replace(/^Bearer\s+/i, '');
+    const isScheduler = bearer !== '' && bearer === (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
+    let callerId: string | null = null;
+    if (!isScheduler) {
+      // Pass the token explicitly: a server-side client has no stored session.
+      const { data: authData } = bearer ? await adminClient.auth.getUser(bearer) : { data: { user: null } };
+      callerId = authData?.user?.id ?? null;
+      if (!callerId) {
+        return new Response(JSON.stringify({ error: 'Sign in required.' }), {
+          status: 401,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+    }
 
     const {
       pipelineId,
@@ -498,6 +513,22 @@ serve(async (req) => {
     pipeline = pipelineData as Pipeline;
     organizationId = pipeline.organization_id;
     sourceId = pipeline.source_id;
+
+    if (!isScheduler) {
+      const { data: membership } = await adminClient
+        .from('user_organizations')
+        .select('id')
+        .eq('user_id', callerId!)
+        .eq('organization_id', organizationId)
+        .eq('status', 'active')
+        .maybeSingle();
+      if (!membership) {
+        return new Response(JSON.stringify({ error: 'Pipeline not found' }), {
+          status: 404,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+    }
 
     if (!pipeline.source_id) {
       return new Response(JSON.stringify({ error: 'Pipeline has no data source configured' }), {
