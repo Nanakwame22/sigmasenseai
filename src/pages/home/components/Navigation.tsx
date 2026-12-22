@@ -158,9 +158,9 @@ export default function Navigation() {
     items: [
       {
         title: 'Case Studies',
-        description: 'Real-world success stories from our customers',
+        description: 'Published once customer results are verified',
         icon: 'ri-file-text-line',
-        link: '#case-studies'
+        link: '/case-studies'
       },
       {
         title: 'Whitepapers & Research Reports',
