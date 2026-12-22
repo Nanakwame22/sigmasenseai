@@ -95,7 +95,9 @@ Deno.serve(async (req) => {
     }
 
     const metrics = domain.metrics as Record<string, string>;
-    const highRiskPatients = metrics["high_risk_patients"] ?? "?";
+    const rawHighRisk = metrics["high_risk_patients"];
+    const hasHighRiskCount = Boolean(rawHighRisk) && rawHighRisk !== "—";
+    const highRiskPatients = hasHighRiskCount ? rawHighRisk : "—";
     const riskScore30d = metrics["risk_score_30d"] ?? "—";
     const interventionsActive = metrics["interventions_active"] ?? "—";
     const riskScore: number = domain.risk_score ?? 0;
@@ -104,7 +106,12 @@ Deno.serve(async (req) => {
     const interventionsActiveNum = parseMetricNumber(interventionsActive);
 
     // ── 3. Build prediction text from live data ────────────────────────────
-    const predictionText = `${highRiskPatients} high-risk patients (30-day score > 75th percentile) — CHF/COPD/Pneumonia cohort`;
+    const predictionText = hasHighRiskCount
+      ? `${highRiskPatients} high-risk patients; 30-day readmission risk ${riskScore30d}.`
+      : `30-day readmission risk ${riskScore30d} (no high-risk patient count is mapped).`;
+    const alertTitleText = hasHighRiskCount
+      ? `Readmission Prevention: ${highRiskPatients} High-Risk Patients Identified`
+      : `Readmission Prevention: Risk Index ${riskScore}/100`;
 
     // ── 4. model_check: update cpi_models and return result, bypass enabled ─
     if (action === "model_check") {
@@ -122,16 +129,10 @@ Deno.serve(async (req) => {
           Math.min(highRiskPatientsNum, 25) * 1.2 +
           Math.min(riskScore30dNum, 100) * 0.08 +
           coverageRatio * 14;
-        const newAccuracy = parseFloat(clamp(71 + pressureScore * 0.11 + learnBoost, 60, 98.5).toFixed(2));
-        const predictionConfidence = parseFloat(
-          clamp(65 + pressureScore * 0.15 + Math.min(8, (modelRow.run_count_today ?? 0) * 0.15) + learnBoost, 60, 98).toFixed(2)
-        );
         await db("cpi_models")
           .update({
             last_run_at: new Date().toISOString(),
             run_count_today: (modelRow.run_count_today ?? 0) + 1,
-            accuracy: newAccuracy,
-            prediction_confidence: predictionConfidence,
             predictions: predictionText,
             updated_at: new Date().toISOString(),
           })
@@ -158,7 +159,7 @@ Deno.serve(async (req) => {
           await db("cpi_feed").insert({
             category: "readmission",
             severity: alertSeverity,
-            title: `Readmission Prevention: ${highRiskPatients} High-Risk Patients Identified`,
+            title: alertTitleText,
             body: `${domain.predictive_insight} Risk index: ${riskScore}/100. 30-day risk score: ${riskScore30d}. Active interventions: ${interventionsActive}. Care transition navigators should be assigned immediately.`,
             action_label: "Assign care transition navigator",
             icon: "ri-refresh-alert-line",
@@ -179,10 +180,10 @@ Deno.serve(async (req) => {
           risk_score: riskScore,
           prediction: predictionText,
           message: alertFired
-            ? `Alert fired — ${highRiskPatients} high-risk readmission patients, risk ${riskScore}/100. Navigator assignment recommended.`
+            ? `Alert fired — readmission risk ${riskScore}/100. Navigator assignment recommended.`
             : shouldAlert
-            ? `Risk elevated (${riskScore}/100) — alert already active in feed. ${highRiskPatients} patients monitored.`
-            : `Risk score ${riskScore}/100 is below alert threshold. ${highRiskPatients} patients being monitored proactively.`,
+            ? `Risk elevated (${riskScore}/100) — alert already active in feed.`
+            : `Risk score ${riskScore}/100 is below the alert threshold (${alertThreshold}).`,
           display_metrics: [
             { label: "High-Risk Patients", value: String(highRiskPatients) },
             { label: "30-Day Risk Score", value: riskScore30d },
@@ -241,11 +242,11 @@ Deno.serve(async (req) => {
     }
 
     const severity = domain.risk_score >= 75 ? "critical" : "warning";
-    const alertTitle = `Readmission Prevention: ${highRiskPatients} High-Risk Patients Identified`;
+    const alertTitle = alertTitleText;
     const alertBody =
       `Readmission prevention workflow triggered automatically. ${domain.predictive_insight} ` +
-      `Risk index: ${domain.risk_score}/100. Care transition navigators should be assigned immediately ` +
-      `to intercept 30-day readmissions for CHF, COPD, and Pneumonia cohorts.`;
+      `Risk index: ${domain.risk_score}/100. Care transition navigators should be assigned ` +
+      `to follow up on high-risk discharges.`;
 
     const { data: newAlert, error: insertErr } = await db("cpi_feed")
       .insert({
@@ -277,7 +278,7 @@ Deno.serve(async (req) => {
     return new Response(
       JSON.stringify({
         success: true, enabled: true, alert_fired: true, alert_id: newAlert?.id, severity,
-        message: `Alert inserted — ${highRiskPatients} high-risk patients flagged. Care transition navigator assignment workflow active.`,
+        message: `Alert inserted — readmission risk ${domain.risk_score}/100. Care transition navigator assignment workflow active.`,
         risk_score: domain.risk_score,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }

@@ -5,7 +5,7 @@
 
 // ── Distribution helpers ────────────────────────────────────────────────────
 
-function lnGamma(z: number): number {
+export function lnGamma(z: number): number {
   // Lanczos approximation (g = 7, n = 9)
   const c = [
     0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,

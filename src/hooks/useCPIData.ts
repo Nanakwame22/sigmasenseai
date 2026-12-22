@@ -372,8 +372,43 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
   const los = getLatestValues('LOS Average Hours');
   const criticalLabs = getLatestValues('Critical Labs Unacknowledged');
 
-  const rnCoverage = patientsPerNurse.current ? Math.max(0, Math.min(100, 100 - Math.max(0, patientsPerNurse.current - 4) * 18)) : null;
-  const dischargeBeforeNoon = discharges.current !== null ? Math.max(25, Math.min(92, 90 - discharges.current * 4)) : null;
+  // Secondary tiles show a real metric when the organization has one by that
+  // name (first match wins), and a dash otherwise. Nothing is estimated.
+  const optional = (names: string[], lowerIsBetter = true) => {
+    for (const name of names) {
+      const v = getLatestValues(name);
+      if (v.metric && v.current !== null) {
+        const prev = v.previous ?? v.current;
+        return {
+          value: formatMetricValue(v.current, v.metric.unit),
+          delta: computeDelta(v.current, v.previous, v.metric.unit) ?? '0',
+          positive: lowerIsBetter ? v.current <= prev : v.current >= prev,
+        };
+      }
+    }
+    return { value: '—', delta: '0', positive: false };
+  };
+  // Signals: 1 when the domain's primary metric is off target, else 0.
+  const offTarget = (h: { status: string; hasData: boolean }) => (h.hasData && h.status !== 'stable' ? 1 : 0);
+
+  const edPatients = optional(['ED Current Patients', 'ED Census', 'ED Patients']);
+  const lwbs = optional(['LWBS', 'LWBS Rate', 'Left Without Being Seen']);
+  const admissions = optional(['Admissions Per Day', 'ADT Velocity', 'Daily Admissions'], false);
+  const transfers = optional(['Pending Transfers']);
+  const cleaningQueue = optional(['Bed Cleaning Queue', 'Cleaning Queue']);
+  const turnTime = optional(['Bed Turnaround Time', 'Dirty Bed Turn Time']);
+  const labTat = optional(['Lab Turnaround Time', 'Lab TAT']);
+  const pendingLabs = optional(['Pending Lab Results', 'Pending Results']);
+  const handoff = optional(['Handoff Compliance', 'Handoff Compliance Rate'], false);
+  const carePlans = optional(['Care Plan Updates'], false);
+  const escalations = optional(['Open Escalations', 'Escalations Open']);
+  const rnCoverage = optional(['RN Coverage', 'RN Coverage Rate'], false);
+  const overtime = optional(['Overtime Hours']);
+  const openShifts = optional(['Open Shifts']);
+  const highRisk = optional(['High Risk Patients', 'High-Risk Patients']);
+  const interventions = optional(['Active Interventions', 'Interventions Active'], false);
+  const beforeNoon = optional(['Discharge Before Noon', 'Discharges Before Noon'], false);
+  const dischargeDelay = optional(['Avg Discharge Delay', 'Discharge Delay']);
   const latestTimestamp = (...timestamps: Array<string | null | undefined>) =>
     timestamps
       .filter((value): value is string => Boolean(value))
@@ -396,20 +431,20 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
       status: edHealth.status,
       has_data: edHealth.hasData,
       metrics: {
-        current_patients: occupied.current !== null ? String(Math.round(Math.max(0, (occupied.current || 0) * 0.45))) : '—',
-        current_patients_delta: computeDelta(occupied.current, occupied.previous, 'count') ?? '0',
-        current_patients_positive: false,
+        current_patients: edPatients.value,
+        current_patients_delta: edPatients.delta,
+        current_patients_positive: edPatients.positive,
         avg_wait_time: formatMetricValue(wait.current, wait.metric?.unit),
         avg_wait_time_delta: computeDelta(wait.current, wait.previous, wait.metric?.unit) ?? '0',
         avg_wait_time_positive: (wait.current ?? 0) <= (wait.previous ?? wait.current ?? 0),
-        lwbs: wait.current !== null ? `${Math.max(0, Math.round((wait.current - 20) / 10))}` : '—',
-        lwbs_delta: wait.current !== null && wait.previous !== null ? `${Math.round(((wait.current - wait.previous) / 10) || 0)}` : '0',
-        lwbs_positive: false,
+        lwbs: lwbs.value,
+        lwbs_delta: lwbs.delta,
+        lwbs_positive: lwbs.positive,
       },
       predictive_insight: wait.current && wait.current > 45
         ? `ED wait time is elevated at ${formatMetricValue(wait.current, wait.metric?.unit)}. Throughput pressure is likely building and should be monitored.`
         : 'ED flow is currently within a manageable range based on recent wait-time performance.',
-      alerts_count: edHealth.status === 'critical' ? 3 : edHealth.status === 'elevated' ? 1 : 0,
+      alerts_count: offTarget(edHealth),
       ...buildTrustMeta(
         latestTimestamp(wait.latestAt, occupied.latestAt),
         ['ED Wait Time', 'Occupied Beds'],
@@ -424,20 +459,20 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
       status: inpatientHealth.status,
       has_data: inpatientHealth.hasData,
       metrics: {
-        adt_velocity: discharges.current !== null ? `${Math.max(1, 24 - Math.round(discharges.current))}/day` : '—',
-        adt_velocity_delta: computeDelta(discharges.previous, discharges.current, 'count') ?? '0',
-        adt_velocity_positive: true,
+        adt_velocity: admissions.value,
+        adt_velocity_delta: admissions.delta,
+        adt_velocity_positive: admissions.positive,
         avg_los: formatMetricValue(los.current, los.metric?.unit),
         avg_los_delta: computeDelta(los.current, los.previous, los.metric?.unit) ?? '0',
         avg_los_positive: (los.current ?? 0) <= (los.previous ?? los.current ?? 0),
-        pending_transfers: discharges.current !== null ? `${Math.max(0, Math.round(discharges.current * 0.6))}` : '—',
-        pending_transfers_delta: computeDelta(discharges.current, discharges.previous, 'count') ?? '0',
-        pending_transfers_positive: false,
+        pending_transfers: transfers.value,
+        pending_transfers_delta: transfers.delta,
+        pending_transfers_positive: transfers.positive,
       },
       predictive_insight: los.current && los.current > 36
         ? `Average length of stay is ${formatMetricValue(los.current, los.metric?.unit)}, indicating inpatient throughput friction.`
         : 'Inpatient flow is stable with no major LOS pressure detected from the latest metric feed.',
-      alerts_count: inpatientHealth.status === 'critical' ? 2 : inpatientHealth.status === 'elevated' ? 1 : 0,
+      alerts_count: offTarget(inpatientHealth),
       ...buildTrustMeta(
         latestTimestamp(los.latestAt, discharges.latestAt),
         ['LOS Average Hours', 'Discharges Pending'],
@@ -455,17 +490,17 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
         available_beds: formatMetricValue(available.current, available.metric?.unit),
         available_beds_delta: computeDelta(available.current, available.previous, available.metric?.unit) ?? '0',
         available_beds_positive: (available.current ?? 0) >= (available.previous ?? available.current ?? 0),
-        cleaning_queue: discharges.current !== null ? `${Math.max(0, Math.round(discharges.current * 0.7))}` : '—',
-        cleaning_queue_delta: computeDelta(discharges.current, discharges.previous, 'count') ?? '0',
-        cleaning_queue_positive: false,
-        dirty_turn_time: los.current !== null ? `${Math.max(20, Math.round(los.current * 1.5))}m` : '—',
-        dirty_turn_time_delta: '0',
-        dirty_turn_time_positive: false,
+        cleaning_queue: cleaningQueue.value,
+        cleaning_queue_delta: cleaningQueue.delta,
+        cleaning_queue_positive: cleaningQueue.positive,
+        dirty_turn_time: turnTime.value,
+        dirty_turn_time_delta: turnTime.delta,
+        dirty_turn_time_positive: turnTime.positive,
       },
       predictive_insight: available.current !== null && available.current < 10
         ? `Only ${formatMetricValue(available.current, available.metric?.unit)} remain available, which raises bed shortage risk.`
         : 'Bed availability is currently above the minimum operating buffer.',
-      alerts_count: bedsHealth.status === 'critical' ? 2 : bedsHealth.status === 'elevated' ? 1 : 0,
+      alerts_count: offTarget(bedsHealth),
       ...buildTrustMeta(
         latestTimestamp(available.latestAt, occupied.latestAt, discharges.latestAt),
         ['Available Beds', 'Occupied Beds', 'Discharges Pending'],
@@ -480,12 +515,12 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
       status: labHealth.status,
       has_data: labHealth.hasData,
       metrics: {
-        avg_tat: criticalLabs.current !== null ? `${Math.max(20, 35 + (criticalLabs.current || 0) * 6)}m` : '—',
-        avg_tat_delta: '0',
-        avg_tat_positive: false,
-        pending_results: criticalLabs.current !== null ? `${Math.max(1, Math.round((criticalLabs.current || 0) * 3))}` : '—',
-        pending_results_delta: computeDelta(criticalLabs.current, criticalLabs.previous, 'count') ?? '0',
-        pending_results_positive: false,
+        avg_tat: labTat.value,
+        avg_tat_delta: labTat.delta,
+        avg_tat_positive: labTat.positive,
+        pending_results: pendingLabs.value,
+        pending_results_delta: pendingLabs.delta,
+        pending_results_positive: pendingLabs.positive,
         critical_unread: formatMetricValue(criticalLabs.current, criticalLabs.metric?.unit),
         critical_unread_delta: computeDelta(criticalLabs.current, criticalLabs.previous, criticalLabs.metric?.unit) ?? '0',
         critical_unread_positive: (criticalLabs.current ?? 0) <= (criticalLabs.previous ?? criticalLabs.current ?? 0),
@@ -508,20 +543,20 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
       status: careHealth.status,
       has_data: careHealth.hasData,
       metrics: {
-        handoff_compliance: dischargeBeforeNoon !== null ? `${Math.round(Math.max(55, 100 - (discharges.current || 0) * 5))}%` : '—',
-        handoff_compliance_delta: '0',
-        handoff_compliance_positive: true,
-        care_plan_updates: discharges.current !== null ? `${Math.max(2, Math.round(discharges.current * 1.3))}` : '—',
-        care_plan_updates_delta: '0',
-        care_plan_updates_positive: true,
-        escalations_open: criticalLabs.current !== null ? `${Math.round((criticalLabs.current || 0) + Math.max(0, (discharges.current || 0) - 4))}` : '—',
-        escalations_open_delta: '0',
-        escalations_open_positive: false,
+        handoff_compliance: handoff.value,
+        handoff_compliance_delta: handoff.delta,
+        handoff_compliance_positive: handoff.positive,
+        care_plan_updates: carePlans.value,
+        care_plan_updates_delta: carePlans.delta,
+        care_plan_updates_positive: carePlans.positive,
+        escalations_open: escalations.value,
+        escalations_open_delta: escalations.delta,
+        escalations_open_positive: escalations.positive,
       },
       predictive_insight: discharges.current && discharges.current > 5
         ? 'Care coordination may be lagging because discharge-related backlog is rising above target.'
         : 'Care coordination is stable based on current discharge pressure and escalation counts.',
-      alerts_count: careHealth.status === 'critical' ? 2 : careHealth.status === 'elevated' ? 1 : 0,
+      alerts_count: offTarget(careHealth),
       ...buildTrustMeta(
         latestTimestamp(discharges.latestAt, criticalLabs.latestAt),
         ['Discharges Pending', 'Critical Labs Unacknowledged'],
@@ -536,20 +571,20 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
       status: staffingHealth.status,
       has_data: staffingHealth.hasData,
       metrics: {
-        rn_coverage: rnCoverage !== null ? `${Math.round(rnCoverage)}%` : '—',
-        rn_coverage_delta: '0',
-        rn_coverage_positive: (patientsPerNurse.current ?? 0) <= (patientsPerNurse.previous ?? patientsPerNurse.current ?? 0),
-        overtime_hours: patientsPerNurse.current !== null ? `${Math.max(12, Math.round((patientsPerNurse.current || 0) * 18))}h` : '—',
-        overtime_hours_delta: '0',
-        overtime_hours_positive: false,
-        open_shifts: patientsPerNurse.current !== null ? `${Math.max(0, Math.round((patientsPerNurse.current || 0) - 3.5))}` : '—',
-        open_shifts_delta: '0',
-        open_shifts_positive: false,
+        rn_coverage: rnCoverage.value,
+        rn_coverage_delta: rnCoverage.delta,
+        rn_coverage_positive: rnCoverage.positive,
+        overtime_hours: overtime.value,
+        overtime_hours_delta: overtime.delta,
+        overtime_hours_positive: overtime.positive,
+        open_shifts: openShifts.value,
+        open_shifts_delta: openShifts.delta,
+        open_shifts_positive: openShifts.positive,
       },
       predictive_insight: patientsPerNurse.current && patientsPerNurse.current > 4
         ? `Patients per nurse is ${formatMetricValue(patientsPerNurse.current, patientsPerNurse.metric?.unit)}, suggesting staffing strain.`
         : 'Staffing load is currently within the preferred operating range.',
-      alerts_count: staffingHealth.status === 'critical' ? 2 : staffingHealth.status === 'elevated' ? 1 : 0,
+      alerts_count: offTarget(staffingHealth),
       ...buildTrustMeta(
         latestTimestamp(patientsPerNurse.latestAt),
         ['Patients Per Nurse'],
@@ -567,17 +602,17 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
         risk_score_30d: formatMetricValue(readmission.current, readmission.metric?.unit),
         risk_score_30d_delta: computeDelta(readmission.current, readmission.previous, readmission.metric?.unit) ?? '0',
         risk_score_30d_positive: (readmission.current ?? 0) <= (readmission.previous ?? readmission.current ?? 0),
-        high_risk_patients: readmission.current !== null ? `${Math.max(1, Math.round((readmission.current || 0) * 100 / 4))}` : '—',
-        high_risk_patients_delta: '0',
-        high_risk_patients_positive: false,
-        interventions_active: discharges.current !== null ? `${Math.max(2, Math.round((discharges.current || 0) * 0.8))}` : '—',
-        interventions_active_delta: '0',
-        interventions_active_positive: true,
+        high_risk_patients: highRisk.value,
+        high_risk_patients_delta: highRisk.delta,
+        high_risk_patients_positive: highRisk.positive,
+        interventions_active: interventions.value,
+        interventions_active_delta: interventions.delta,
+        interventions_active_positive: interventions.positive,
       },
       predictive_insight: readmission.current && readmission.current > 0.12
         ? `Readmission risk is above target at ${formatMetricValue(readmission.current, readmission.metric?.unit)} and should be reviewed.`
         : 'Readmission risk is currently within the expected threshold.',
-      alerts_count: readmissionHealth.status === 'critical' ? 2 : readmissionHealth.status === 'elevated' ? 1 : 0,
+      alerts_count: offTarget(readmissionHealth),
       ...buildTrustMeta(
         latestTimestamp(readmission.latestAt, discharges.latestAt),
         ['Readmission Risk', 'Discharges Pending'],
@@ -592,20 +627,20 @@ function buildLiveDomains(metrics: MetricRecord[], metricPoints: MetricPointReco
       status: dischargeHealth.status,
       has_data: dischargeHealth.hasData,
       metrics: {
-        discharge_before_noon: dischargeBeforeNoon !== null ? `${Math.round(dischargeBeforeNoon)}%` : '—',
-        discharge_before_noon_delta: '0',
-        discharge_before_noon_positive: true,
+        discharge_before_noon: beforeNoon.value,
+        discharge_before_noon_delta: beforeNoon.delta,
+        discharge_before_noon_positive: beforeNoon.positive,
         ready_waiting: formatMetricValue(discharges.current, discharges.metric?.unit),
         ready_waiting_delta: computeDelta(discharges.current, discharges.previous, discharges.metric?.unit) ?? '0',
         ready_waiting_positive: (discharges.current ?? 0) <= (discharges.previous ?? discharges.current ?? 0),
-        avg_discharge_delay: discharges.current !== null ? `${Math.max(15, Math.round((discharges.current || 0) * 6))}m` : '—',
-        avg_discharge_delay_delta: '0',
-        avg_discharge_delay_positive: false,
+        avg_discharge_delay: dischargeDelay.value,
+        avg_discharge_delay_delta: dischargeDelay.delta,
+        avg_discharge_delay_positive: dischargeDelay.positive,
       },
       predictive_insight: discharges.current && discharges.current > 5
         ? `${Math.round(discharges.current)} patients are pending discharge completion, creating operational drag.`
         : 'Discharge operations are moving within target levels.',
-      alerts_count: dischargeHealth.status === 'critical' ? 2 : dischargeHealth.status === 'elevated' ? 1 : 0,
+      alerts_count: offTarget(dischargeHealth),
       ...buildTrustMeta(
         latestTimestamp(discharges.latestAt),
         ['Discharges Pending'],

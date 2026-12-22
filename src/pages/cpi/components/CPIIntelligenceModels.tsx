@@ -179,12 +179,6 @@ function formatMetricValue(value: number | null | undefined, unit: string | null
   return `${value.toFixed(1)}`;
 }
 
-function deriveConfidence(pointCount: number, riskMagnitude: number) {
-  const depthBoost = Math.min(18, pointCount * 0.8);
-  const signalBoost = Math.min(10, riskMagnitude * 0.1);
-  return Math.max(62, Math.min(96, 68 + depthBoost + signalBoost));
-}
-
 function overlayLiveModelSignals(models: CPIModel[], metrics: MetricRecord[], metricPoints: MetricPointRecord[]) {
   if (!metrics.length) return models;
 
@@ -233,8 +227,6 @@ function overlayLiveModelSignals(models: CPIModel[], metrics: MetricRecord[], me
         ? Math.max(0, ((wait.current - (wait.metric?.target_value ?? 30)) / (wait.metric?.target_value ?? 30)) * 100)
         : 0;
       return apply({
-        accuracy: Math.max(72, Math.min(96, 88 - Math.min(18, risk / 4))),
-        prediction_confidence: deriveConfidence(wait.count, risk),
         predictions: wait.current !== null
           ? `ED wait time is ${formatMetricValue(wait.current, wait.metric?.unit)}${wait.previous !== null ? `, ${wait.current > wait.previous ? 'trending up' : 'trending down'}` : ''}.`
           : model.predictions,
@@ -247,8 +239,6 @@ function overlayLiveModelSignals(models: CPIModel[], metrics: MetricRecord[], me
     if (key === 'readmission') {
       const riskValue = readmission.current ?? 0;
       return apply({
-        accuracy: Math.max(74, Math.min(95, 90 - Math.max(0, (riskValue - 0.12) * 120))),
-        prediction_confidence: deriveConfidence(readmission.count, riskValue * 100),
         predictions: readmission.current !== null
           ? `Average readmission risk is ${formatMetricValue(readmission.current, readmission.metric?.unit)} against a ${formatMetricValue(readmission.metric?.target_value ?? 0.12, readmission.metric?.unit)} target.`
           : model.predictions,
@@ -261,8 +251,6 @@ function overlayLiveModelSignals(models: CPIModel[], metrics: MetricRecord[], me
     if (key === 'lab-escalation' || key === 'lab') {
       const backlog = criticalLabs.current ?? 0;
       return apply({
-        accuracy: Math.max(76, Math.min(95, 92 - backlog * 3)),
-        prediction_confidence: deriveConfidence(criticalLabs.count, backlog * 20),
         predictions: criticalLabs.current !== null
           ? `${Math.round(backlog)} critical lab result${backlog === 1 ? '' : 's'} remain unacknowledged.`
           : model.predictions,
@@ -276,8 +264,6 @@ function overlayLiveModelSignals(models: CPIModel[], metrics: MetricRecord[], me
       const available = bedsAvailable.current ?? 0;
       const risk = available > 0 ? Math.max(0, (10 - available) * 8) : occupancyPct;
       return apply({
-        accuracy: Math.max(73, Math.min(95, 90 - risk / 3)),
-        prediction_confidence: deriveConfidence(bedsAvailable.count + bedsOccupied.count, risk),
         predictions: bedsAvailable.current !== null
           ? `${formatMetricValue(bedsAvailable.current, bedsAvailable.metric?.unit)} available beds with ${occupancyPct}% occupancy.`
           : model.predictions,
@@ -290,8 +276,6 @@ function overlayLiveModelSignals(models: CPIModel[], metrics: MetricRecord[], me
     if (key === 'staffing-demand') {
       const load = patientsPerNurse.current ?? 0;
       return apply({
-        accuracy: Math.max(74, Math.min(94, 89 - Math.max(0, load - 4) * 6)),
-        prediction_confidence: deriveConfidence(patientsPerNurse.count, load * 12),
         predictions: patientsPerNurse.current !== null
           ? `Patients per nurse is ${formatMetricValue(load, patientsPerNurse.metric?.unit)}${load > 4 ? ', above preferred range' : ', within preferred range'}.`
           : model.predictions,
@@ -304,8 +288,6 @@ function overlayLiveModelSignals(models: CPIModel[], metrics: MetricRecord[], me
     if (key === 'deterioration') {
       const composite = ((criticalLabs.current || 0) * 10) + Math.max(0, (los.current || 0) - 24);
       return apply({
-        accuracy: Math.max(70, Math.min(93, 88 - composite * 0.4)),
-        prediction_confidence: deriveConfidence((criticalLabs.count + los.count), composite),
         predictions: composite > 12
           ? 'Escalation patterns suggest a higher need for clinical surveillance across inpatient flow.'
           : 'No elevated deterioration signal is visible from current inpatient and escalation indicators.',

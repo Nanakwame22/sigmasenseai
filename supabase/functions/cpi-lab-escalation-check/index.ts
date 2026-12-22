@@ -152,16 +152,10 @@ Deno.serve(async (req) => {
 
         for (const modelRow of modelRows) {
           const learnBoost = Math.min(6, (modelRow.learn_count ?? 0) * 0.7);
-          const newAccuracy = parseFloat(clamp(72 + pressureScore * 0.1 + learnBoost, 60, 98.5).toFixed(2));
-          const predictionConfidence = parseFloat(
-            clamp(66 + pressureScore * 0.14 + Math.min(8, (modelRow.run_count_today ?? 0) * 0.15) + learnBoost, 60, 98).toFixed(2)
-          );
           await db("cpi_models")
             .update({
               last_run_at: new Date().toISOString(),
               run_count_today: (modelRow.run_count_today ?? 0) + 1,
-              accuracy: newAccuracy,
-              prediction_confidence: predictionConfidence,
               predictions: predictionText,
               impact: criticalUnreadNum > 0 ? "Escalation queue active" : "No live lab backlog",
               updated_at: new Date().toISOString(),

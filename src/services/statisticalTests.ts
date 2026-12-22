@@ -1,4 +1,8 @@
-// Statistical Testing Service for Hypothesis Testing
+// Statistical Testing Service for Hypothesis Testing.
+// p-values and critical values are exact (regularized incomplete beta / gamma
+// functions), shared with the regression in ./regression.
+
+import { fTestPValue, lnGamma, tCritical, tTestPValue } from './regression';
 
 export interface TTestResult {
   testStatistic: number;
@@ -25,257 +29,213 @@ export interface ANOVAResult {
   result: 'reject_null' | 'fail_to_reject';
 }
 
-// Helper: Calculate mean
+// ── Descriptive helpers (sample statistics, n − 1 denominator) ──────────────
+
 function mean(values: number[]): number {
   return values.reduce((sum, val) => sum + val, 0) / values.length;
 }
 
-// Helper: Calculate standard deviation
-function standardDeviation(values: number[]): number {
+function sampleVariance(values: number[]): number {
   const avg = mean(values);
-  const squareDiffs = values.map(value => Math.pow(value - avg, 2));
-  const avgSquareDiff = mean(squareDiffs);
-  return Math.sqrt(avgSquareDiff);
+  return values.reduce((s, v) => s + (v - avg) ** 2, 0) / (values.length - 1);
 }
 
-// Helper: Calculate variance
-function variance(values: number[]): number {
-  const avg = mean(values);
-  const squareDiffs = values.map(value => Math.pow(value - avg, 2));
-  return mean(squareDiffs);
+function sampleSD(values: number[]): number {
+  return Math.sqrt(sampleVariance(values));
 }
 
-// Helper: Student's t-distribution CDF approximation
-function tDistributionCDF(t: number, df: number): number {
-  // Using approximation for t-distribution
-  const x = df / (df + t * t);
-  const a = df / 2;
-  const b = 0.5;
-  
-  // Incomplete beta function approximation
-  let beta = 0;
-  for (let i = 0; i <= 100; i++) {
-    const term = Math.pow(x, a + i) * Math.pow(1 - x, b) / (a + i);
-    beta += term;
-    if (Math.abs(term) < 1e-10) break;
-  }
-  
-  return 1 - beta / 2;
+function requireSize(values: number[], min: number, label: string) {
+  if (values.length < min) throw new Error(`${label} needs at least ${min} values (got ${values.length}).`);
 }
 
-// Helper: Chi-square distribution CDF approximation
-function chiSquareCDF(x: number, df: number): number {
+// ── Distributions ───────────────────────────────────────────────────────────
+
+/** Regularized lower incomplete gamma P(a, x). */
+function regularizedGammaP(a: number, x: number): number {
   if (x <= 0) return 0;
-  
-  // Using gamma function approximation
-  const k = df / 2;
-  let sum = 0;
-  let term = 1;
-  
-  for (let i = 0; i < 100; i++) {
-    sum += term;
-    term *= x / (k + i);
-    if (term < 1e-10) break;
+  const gln = lnGamma(a);
+  if (x < a + 1) {
+    // Series expansion
+    let ap = a;
+    let sum = 1 / a;
+    let del = sum;
+    for (let n = 0; n < 500; n++) {
+      ap += 1;
+      del *= x / ap;
+      sum += del;
+      if (Math.abs(del) < Math.abs(sum) * 1e-15) break;
+    }
+    return sum * Math.exp(-x + a * Math.log(x) - gln);
   }
-  
-  return 1 - Math.exp(-x / 2) * Math.pow(x / 2, k - 1) * sum;
+  // Continued fraction for Q, then P = 1 − Q
+  const FPMIN = 1e-300;
+  let b = x + 1 - a;
+  let c = 1 / FPMIN;
+  let d = 1 / b;
+  let h = d;
+  for (let i = 1; i < 500; i++) {
+    const an = -i * (i - a);
+    b += 2;
+    d = an * d + b;
+    if (Math.abs(d) < FPMIN) d = FPMIN;
+    c = b + an / c;
+    if (Math.abs(c) < FPMIN) c = FPMIN;
+    d = 1 / d;
+    const del = d * c;
+    h *= del;
+    if (Math.abs(del - 1) < 1e-15) break;
+  }
+  return 1 - Math.exp(-x + a * Math.log(x) - gln) * h;
 }
 
-// Helper: F-distribution CDF approximation
-function fDistributionCDF(f: number, df1: number, df2: number): number {
-  if (f <= 0) return 0;
-  
-  const x = df2 / (df2 + df1 * f);
-  // Simplified approximation
-  return 1 - Math.pow(x, df2 / 2);
+/** Upper-tail p-value for a chi-square statistic. */
+export function chiSquarePValue(x: number, df: number): number {
+  if (!Number.isFinite(x)) return 0;
+  if (x <= 0) return 1;
+  return Math.max(0, 1 - regularizedGammaP(df / 2, x / 2));
+}
+
+/** Standard normal CDF (exact via the incomplete gamma function). */
+export function normalCDF(z: number): number {
+  const p = 0.5 * regularizedGammaP(0.5, (z * z) / 2);
+  return z >= 0 ? 0.5 + p : 0.5 - p;
+}
+
+/** Inverse standard normal CDF, by bisection. */
+export function normalQuantile(p: number): number {
+  let lo = -40;
+  let hi = 40;
+  for (let i = 0; i < 200; i++) {
+    const mid = (lo + hi) / 2;
+    if (normalCDF(mid) < p) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+const decide = (pValue: number, alpha: number) => (pValue < alpha ? 'reject_null' as const : 'fail_to_reject' as const);
+
+// ── Tests ───────────────────────────────────────────────────────────────────
+
+/** Two-sample (pooled-variance Student) t-test from summary statistics. */
+export function twoSampleTTestFromSummary(
+  mean1: number,
+  mean2: number,
+  sd1: number,
+  sd2: number,
+  n1: number,
+  n2: number,
+  alpha: number = 0.05
+): TTestResult {
+  if (n1 < 2 || n2 < 2) throw new Error('Each sample must contain at least 2 observations');
+  const df = n1 + n2 - 2;
+  const pooledVar = ((n1 - 1) * sd1 * sd1 + (n2 - 1) * sd2 * sd2) / df;
+  const standardError = Math.sqrt(pooledVar * (1 / n1 + 1 / n2));
+  const diff = mean1 - mean2;
+  if (standardError === 0) throw new Error('Both samples have zero spread, so the test cannot be computed.');
+  const testStatistic = diff / standardError;
+  const pValue = tTestPValue(testStatistic, df);
+  const margin = tCritical(alpha, df) * standardError;
+  return {
+    testStatistic,
+    pValue,
+    degreesOfFreedom: df,
+    confidenceIntervalLower: diff - margin,
+    confidenceIntervalUpper: diff + margin,
+    result: decide(pValue, alpha),
+    effectSize: diff / Math.sqrt(pooledVar), // Cohen's d
+  };
 }
 
 // Two-sample t-test
-export function twoSampleTTest(
-  sample1: number[],
-  sample2: number[],
-  alpha: number = 0.05
-): TTestResult {
-  const n1 = sample1.length;
-  const n2 = sample2.length;
-  const mean1 = mean(sample1);
-  const mean2 = mean(sample2);
-  const var1 = variance(sample1);
-  const var2 = variance(sample2);
-  
-  // Pooled standard deviation
-  const pooledVar = ((n1 - 1) * var1 + (n2 - 1) * var2) / (n1 + n2 - 2);
-  const standardError = Math.sqrt(pooledVar * (1 / n1 + 1 / n2));
-  
-  // Test statistic
-  const testStatistic = (mean1 - mean2) / standardError;
-  const df = n1 + n2 - 2;
-  
-  // P-value (two-tailed)
-  const pValue = 2 * (1 - tDistributionCDF(Math.abs(testStatistic), df));
-  
-  // Confidence interval
-  const tCritical = 1.96; // Approximation for 95% CI
-  const marginOfError = tCritical * standardError;
-  const confidenceIntervalLower = (mean1 - mean2) - marginOfError;
-  const confidenceIntervalUpper = (mean1 - mean2) + marginOfError;
-  
-  // Effect size (Cohen's d)
-  const pooledSD = Math.sqrt(pooledVar);
-  const effectSize = (mean1 - mean2) / pooledSD;
-  
-  return {
-    testStatistic,
-    pValue,
-    degreesOfFreedom: df,
-    confidenceIntervalLower,
-    confidenceIntervalUpper,
-    result: pValue < alpha ? 'reject_null' : 'fail_to_reject',
-    effectSize,
-  };
+export function twoSampleTTest(sample1: number[], sample2: number[], alpha: number = 0.05): TTestResult {
+  requireSize(sample1, 2, 'Sample 1');
+  requireSize(sample2, 2, 'Sample 2');
+  return twoSampleTTestFromSummary(
+    mean(sample1), mean(sample2), sampleSD(sample1), sampleSD(sample2), sample1.length, sample2.length, alpha
+  );
 }
 
 // One-sample t-test
-export function oneSampleTTest(
-  sample: number[],
-  populationMean: number,
-  alpha: number = 0.05
-): TTestResult {
+export function oneSampleTTest(sample: number[], populationMean: number, alpha: number = 0.05): TTestResult {
+  requireSize(sample, 2, 'The sample');
   const n = sample.length;
   const sampleMean = mean(sample);
-  const sampleSD = standardDeviation(sample);
-  const standardError = sampleSD / Math.sqrt(n);
-  
+  const sd = sampleSD(sample);
+  if (sd === 0) throw new Error('The values do not vary, so the test cannot be computed.');
+  const standardError = sd / Math.sqrt(n);
   const testStatistic = (sampleMean - populationMean) / standardError;
   const df = n - 1;
-  
-  const pValue = 2 * (1 - tDistributionCDF(Math.abs(testStatistic), df));
-  
-  const tCritical = 1.96;
-  const marginOfError = tCritical * standardError;
-  const confidenceIntervalLower = sampleMean - marginOfError;
-  const confidenceIntervalUpper = sampleMean + marginOfError;
-  
-  const effectSize = (sampleMean - populationMean) / sampleSD;
-  
+  const pValue = tTestPValue(testStatistic, df);
+  const margin = tCritical(alpha, df) * standardError;
   return {
     testStatistic,
     pValue,
     degreesOfFreedom: df,
-    confidenceIntervalLower,
-    confidenceIntervalUpper,
-    result: pValue < alpha ? 'reject_null' : 'fail_to_reject',
-    effectSize,
+    confidenceIntervalLower: sampleMean - margin,
+    confidenceIntervalUpper: sampleMean + margin,
+    result: decide(pValue, alpha),
+    effectSize: (sampleMean - populationMean) / sd,
   };
 }
 
-// Paired t-test
-export function pairedTTest(
-  before: number[],
-  after: number[],
-  alpha: number = 0.05
-): TTestResult {
+// Paired t-test (on before − after differences; the interval is for the mean difference)
+export function pairedTTest(before: number[], after: number[], alpha: number = 0.05): TTestResult {
   if (before.length !== after.length) {
     throw new Error('Samples must have equal length for paired t-test');
   }
-  
   const differences = before.map((val, i) => val - after[i]);
   return oneSampleTTest(differences, 0, alpha);
 }
 
 // Chi-square test for independence
-export function chiSquareTest(
-  observed: number[][],
-  alpha: number = 0.05
-): ChiSquareResult {
+export function chiSquareTest(observed: number[][], alpha: number = 0.05): ChiSquareResult {
   const rows = observed.length;
-  const cols = observed[0].length;
-  
-  // Calculate row and column totals
-  const rowTotals = observed.map(row => row.reduce((sum, val) => sum + val, 0));
-  const colTotals = observed[0].map((_, colIndex) =>
-    observed.reduce((sum, row) => sum + row[colIndex], 0)
-  );
+  const cols = observed[0]?.length ?? 0;
+  if (rows < 2 || cols < 2) throw new Error('A chi-square test needs at least a 2 × 2 table.');
+
+  const rowTotals = observed.map((row) => row.reduce((sum, val) => sum + val, 0));
+  const colTotals = observed[0].map((_, j) => observed.reduce((sum, row) => sum + row[j], 0));
   const grandTotal = rowTotals.reduce((sum, val) => sum + val, 0);
-  
-  // Calculate expected frequencies
-  const expected = observed.map((row, i) =>
-    row.map((_, j) => (rowTotals[i] * colTotals[j]) / grandTotal)
-  );
-  
-  // Calculate chi-square statistic
+  if (rowTotals.some((t) => t === 0) || colTotals.some((t) => t === 0)) {
+    throw new Error('Every row and column needs at least one observation.');
+  }
+
   let chiSquare = 0;
   for (let i = 0; i < rows; i++) {
     for (let j = 0; j < cols; j++) {
-      const diff = observed[i][j] - expected[i][j];
-      chiSquare += (diff * diff) / expected[i][j];
+      const expected = (rowTotals[i] * colTotals[j]) / grandTotal;
+      chiSquare += (observed[i][j] - expected) ** 2 / expected;
     }
   }
-  
+
   const df = (rows - 1) * (cols - 1);
-  const pValue = 1 - chiSquareCDF(chiSquare, df);
-  
-  return {
-    testStatistic: chiSquare,
-    pValue,
-    degreesOfFreedom: df,
-    result: pValue < alpha ? 'reject_null' : 'fail_to_reject',
-  };
+  const pValue = chiSquarePValue(chiSquare, df);
+  return { testStatistic: chiSquare, pValue, degreesOfFreedom: df, result: decide(pValue, alpha) };
 }
 
 // One-way ANOVA
-export function oneWayANOVA(
-  groups: number[][],
-  alpha: number = 0.05
-): ANOVAResult {
-  const k = groups.length; // number of groups
-  const n = groups.reduce((sum, group) => sum + group.length, 0); // total sample size
-  
-  // Calculate grand mean
-  const allValues = groups.flat();
-  const grandMean = mean(allValues);
-  
-  // Calculate group means
-  const groupMeans = groups.map(group => mean(group));
-  
-  // Calculate sum of squares between groups (SSB)
-  let ssb = 0;
-  groups.forEach((group, i) => {
-    ssb += group.length * Math.pow(groupMeans[i] - grandMean, 2);
-  });
-  
-  // Calculate sum of squares within groups (SSW)
-  let ssw = 0;
-  groups.forEach((group, i) => {
-    group.forEach(value => {
-      ssw += Math.pow(value - groupMeans[i], 2);
-    });
-  });
-  
-  // Calculate degrees of freedom
+export function oneWayANOVA(groups: number[][], alpha: number = 0.05): ANOVAResult {
+  const k = groups.length;
+  if (k < 2) throw new Error('ANOVA needs at least 2 groups.');
+  groups.forEach((g, i) => requireSize(g, 2, `Group ${i + 1}`));
+  const n = groups.reduce((sum, group) => sum + group.length, 0);
+  const grandMean = mean(groups.flat());
+  const groupMeans = groups.map(mean);
+
+  const ssb = groups.reduce((s, g, i) => s + g.length * (groupMeans[i] - grandMean) ** 2, 0);
+  const ssw = groups.reduce((s, g, i) => s + g.reduce((t, v) => t + (v - groupMeans[i]) ** 2, 0), 0);
+
   const dfBetween = k - 1;
   const dfWithin = n - k;
-  
-  // Calculate mean squares
-  const msb = ssb / dfBetween;
-  const msw = ssw / dfWithin;
-  
-  // Calculate F-statistic
-  const fStatistic = msb / msw;
-  
-  // Calculate p-value
-  const pValue = 1 - fDistributionCDF(fStatistic, dfBetween, dfWithin);
-  
-  return {
-    fStatistic,
-    pValue,
-    dfBetween,
-    dfWithin,
-    result: pValue < alpha ? 'reject_null' : 'fail_to_reject',
-  };
+  if (ssw === 0) throw new Error('Values do not vary within groups, so the test cannot be computed.');
+  const fStatistic = ssb / dfBetween / (ssw / dfWithin);
+  const pValue = fTestPValue(fStatistic, dfBetween, dfWithin);
+
+  return { fStatistic, pValue, dfBetween, dfWithin, result: decide(pValue, alpha) };
 }
 
-// Z-test for proportions
+// Z-test for two proportions
 export function zTestProportions(
   successes1: number,
   n1: number,
@@ -287,41 +247,20 @@ export function zTestProportions(
   pValue: number;
   result: 'reject_null' | 'fail_to_reject';
 } {
+  if (n1 <= 0 || n2 <= 0) throw new Error('Both sample sizes must be greater than zero.');
   const p1 = successes1 / n1;
   const p2 = successes2 / n2;
   const pooledP = (successes1 + successes2) / (n1 + n2);
-  
   const standardError = Math.sqrt(pooledP * (1 - pooledP) * (1 / n1 + 1 / n2));
+  if (standardError === 0) throw new Error('Both proportions are 0% or 100%, so the test cannot be computed.');
   const testStatistic = (p1 - p2) / standardError;
-  
-  // P-value using standard normal distribution
   const pValue = 2 * (1 - normalCDF(Math.abs(testStatistic)));
-  
-  return {
-    testStatistic,
-    pValue,
-    result: pValue < alpha ? 'reject_null' : 'fail_to_reject',
-  };
+  return { testStatistic, pValue, result: decide(pValue, alpha) };
 }
 
-// Helper: Standard normal CDF
-function normalCDF(z: number): number {
-  const t = 1 / (1 + 0.2316419 * Math.abs(z));
-  const d = 0.3989423 * Math.exp(-z * z / 2);
-  const prob = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
-  return z > 0 ? 1 - prob : prob;
-}
-
-// Calculate required sample size for t-test
-export function calculateSampleSize(
-  effectSize: number,
-  alpha: number = 0.05,
-  power: number = 0.8
-): number {
-  // Simplified calculation using Cohen's formula
-  const zAlpha = 1.96; // for alpha = 0.05 (two-tailed)
-  const zBeta = 0.84; // for power = 0.8
-  
-  const n = Math.pow((zAlpha + zBeta) / effectSize, 2) * 2;
-  return Math.ceil(n);
+/** Per-group sample size for a two-sided two-sample t-test (normal approximation). */
+export function calculateSampleSize(effectSize: number, alpha: number = 0.05, power: number = 0.8): number {
+  const zAlpha = normalQuantile(1 - alpha / 2);
+  const zBeta = normalQuantile(power);
+  return Math.ceil(2 * ((zAlpha + zBeta) / effectSize) ** 2);
 }

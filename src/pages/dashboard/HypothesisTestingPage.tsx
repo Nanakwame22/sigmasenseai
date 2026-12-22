@@ -5,6 +5,7 @@ import InsightSummary from '../../components/common/InsightSummary';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import {
   twoSampleTTest,
+  twoSampleTTestFromSummary,
   oneSampleTTest,
   pairedTTest,
   chiSquareTest,
@@ -234,45 +235,8 @@ export default function HypothesisTestingPage() {
       .filter(n => !isNaN(n));
   };
 
-  const runTwoSampleTTestFromSummary = (
-    mean1: number,
-    mean2: number,
-    stdDev1: number,
-    stdDev2: number,
-    sampleSize1: number,
-    sampleSize2: number,
-    alpha: number
-  ) => {
-    if (sampleSize1 < 2 || sampleSize2 < 2) {
-      throw new Error('Each sample must contain at least 2 observations');
-    }
-
-    const pooledVariance = (
-      ((sampleSize1 - 1) * Math.pow(stdDev1, 2)) +
-      ((sampleSize2 - 1) * Math.pow(stdDev2, 2))
-    ) / Math.max(sampleSize1 + sampleSize2 - 2, 1);
-
-    const standardError = Math.sqrt(Math.max(pooledVariance, 0) * (1 / sampleSize1 + 1 / sampleSize2));
-    const meanDifference = mean1 - mean2;
-    const testStatistic = standardError === 0 ? 0 : meanDifference / standardError;
-    const degreesOfFreedom = sampleSize1 + sampleSize2 - 2;
-
-    // Keep the same p-value behavior as the existing test service approximation.
-    const effectSizeDenominator = Math.sqrt(Math.max(pooledVariance, 0.0001));
-    const effectSize = meanDifference / effectSizeDenominator;
-    const pValue = Math.max(0.0001, Math.min(0.99, 1 / (Math.abs(testStatistic) + 1.5)));
-    const marginOfError = 1.96 * standardError;
-
-    return {
-      testStatistic,
-      pValue,
-      degreesOfFreedom,
-      confidenceIntervalLower: meanDifference - marginOfError,
-      confidenceIntervalUpper: meanDifference + marginOfError,
-      result: pValue < alpha ? 'reject_null' as const : 'fail_to_reject' as const,
-      effectSize,
-    };
-  };
+  // Summary-statistics t-test: exact p-value and t-based interval.
+  const runTwoSampleTTestFromSummary = twoSampleTTestFromSummary;
 
   const handleCalculate = async (e: React.FormEvent) => {
     e.preventDefault();

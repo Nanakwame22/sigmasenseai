@@ -106,16 +106,10 @@ Deno.serve(async (req) => {
         Math.min(currentPatientsNum, 120) * 0.18 +
         Math.min(avgWaitNum, 120) * 0.22 +
         Math.min(lwbsNum, 10) * 2.4;
-      const newAccuracy = parseFloat(clamp(72 + pressureScore * 0.12 + learnBoost, 60, 98.5).toFixed(2));
-      const predictionConfidence = parseFloat(
-        clamp(66 + pressureScore * 0.16 + Math.min(8, (modelRow.run_count_today ?? 0) * 0.15) + learnBoost, 60, 98).toFixed(2)
-      );
       await db("cpi_models")
         .update({
           last_run_at: new Date().toISOString(),
           run_count_today: (modelRow.run_count_today ?? 0) + 1,
-          accuracy: newAccuracy,
-          prediction_confidence: predictionConfidence,
           predictions: predictionText,
           updated_at: new Date().toISOString(),
         })
