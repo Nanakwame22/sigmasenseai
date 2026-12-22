@@ -19,7 +19,7 @@ serve(async (req) => {
     const stripe = new Stripe(stripeKey(), { apiVersion: '2023-10-16', httpClient: Stripe.createFetchHttpClient() });
     const session = await stripe.billingPortal.sessions.create({
       customer: sub.stripe_customer_id,
-      return_url: `${appUrl(req)}/dashboard/organization`,
+      return_url: `${appUrl(req)}/dashboard/billing`,
     });
 
     return json({ url: session.url });

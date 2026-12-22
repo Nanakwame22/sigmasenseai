@@ -43,13 +43,17 @@ serve(async (req) => {
       mode: 'subscription',
       line_items: [{ price: priceId, quantity: 1 }],
       subscription_data: {
-        // Only first-time subscribers get the trial.
-        ...(existing ? {} : { trial_period_days: 14 }),
+        // Only first-time subscribers get the trial. It needs no card up front
+        // (as the pricing page promises) and ends quietly if none is added.
+        ...(existing
+          ? {}
+          : { trial_period_days: 14, trial_settings: { end_behavior: { missing_payment_method: 'cancel' as const } } }),
         metadata,
       },
+      ...(existing ? {} : { payment_method_collection: 'if_required' as const }),
       client_reference_id: orgId,
-      success_url: `${base}/dashboard?payment=success`,
-      cancel_url: `${base}/#pricing`,
+      success_url: `${base}/dashboard/billing?payment=success`,
+      cancel_url: `${base}/dashboard/billing?payment=cancelled`,
       metadata,
     });
 

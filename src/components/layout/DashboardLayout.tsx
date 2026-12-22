@@ -86,6 +86,7 @@ const menuItems = [
     submenu: [
       { label: 'Organization Settings', path: '/dashboard/organization', icon: 'ri-building-line' },
       { label: 'Team Management', path: '/dashboard/team', icon: 'ri-team-line' },
+      { label: 'Billing', path: '/dashboard/billing', icon: 'ri-bank-card-line' },
       { label: 'Alerts', path: '/dashboard/alerts', icon: 'ri-notification-line' },
       { label: 'Audit Log', path: '/dashboard/audit-log', icon: 'ri-file-list-line' },
     ],
@@ -380,6 +381,14 @@ export default function DashboardLayout() {
                   >
                     <i className="ri-team-line mr-3 text-lg"></i>
                     Team Management
+                  </Link>
+                  <Link
+                    to="/dashboard/billing"
+                    className="flex items-center px-4 py-2.5 text-sm text-brand-700 hover:bg-background transition-colors cursor-pointer"
+                    onClick={() => setShowUserMenu(false)}
+                  >
+                    <i className="ri-bank-card-line mr-3 text-lg"></i>
+                    Billing
                   </Link>
                   <div className="border-t border-border my-2"></div>
                   <button
