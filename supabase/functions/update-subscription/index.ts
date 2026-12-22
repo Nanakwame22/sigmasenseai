@@ -1,90 +1,51 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
-import Stripe from 'https://esm.sh/stripe@14.21.0';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import Stripe from 'https://esm.sh/stripe@14.21.0?target=deno';
+import {
+  corsHeaders, errorResponse, getOrgSubscription, HttpError, json, readBody, priceIdFor, requireBillingAdmin, stripeKey,
+} from './billing.ts';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
-
-const PRICE_IDS = {
-  starter_monthly: Deno.env.get('STRIPE_STARTER_MONTHLY_PRICE_ID') || 'price_starter_monthly',
-  starter_annual: Deno.env.get('STRIPE_STARTER_ANNUAL_PRICE_ID') || 'price_starter_annual',
-  professional_monthly: Deno.env.get('STRIPE_PROFESSIONAL_MONTHLY_PRICE_ID') || 'price_professional_monthly',
-  professional_annual: Deno.env.get('STRIPE_PROFESSIONAL_ANNUAL_PRICE_ID') || 'price_professional_annual',
-};
-
+// Body: { org_id?: string, plan?: 'starter'|'professional', billing_period?: 'monthly'|'annual' }
+// Either field may be left out to keep its current value.
 serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
-  }
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
   try {
-    const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
-    if (!stripeKey) {
-      throw new Error('Stripe secret key not configured');
+    const body = await readBody(req);
+    const { orgId, admin } = await requireBillingAdmin(req, body.org_id);
+
+    const sub = await getOrgSubscription(admin, orgId);
+    if (!sub?.stripe_subscription_id) throw new HttpError(404, 'This organization has no subscription');
+
+    const plan = typeof body.plan === 'string' ? body.plan : sub.plan;
+    // Older callers sent billingPeriod.
+    const rawPeriod = body.billing_period ?? body.billingPeriod;
+    const period = typeof rawPeriod === 'string' ? rawPeriod : sub.billing_period;
+    if (plan === sub.plan && period === sub.billing_period) {
+      throw new HttpError(400, 'That is already the current plan');
     }
+    const priceId = priceIdFor(plan, period);
 
-    const stripe = new Stripe(stripeKey, {
-      apiVersion: '2023-10-16',
-    });
+    const stripe = new Stripe(stripeKey(), { apiVersion: '2023-10-16', httpClient: Stripe.createFetchHttpClient() });
+    const current = await stripe.subscriptions.retrieve(sub.stripe_subscription_id);
+    if (current.customer !== sub.stripe_customer_id) throw new HttpError(409, 'Subscription does not match this organization');
+    const item = current.items.data[0];
+    if (!item) throw new HttpError(409, 'Subscription has no plan item');
 
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
-
-    const { subscriptionId, billingPeriod } = await req.json();
-
-    if (!subscriptionId || !billingPeriod) {
-      return new Response(
-        JSON.stringify({ error: 'Subscription ID and billing period are required' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Get current subscription
-    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-    const currentItem = subscription.items.data[0];
-
-    // Get subscription from database to determine plan
-    const { data: subData } = await supabase
-      .from('subscriptions')
-      .select('plan')
-      .eq('stripe_subscription_id', subscriptionId)
-      .single();
-
-    if (!subData) {
-      throw new Error('Subscription not found in database');
-    }
-
-    // Determine new price ID
-    const priceKey = `${subData.plan}_${billingPeriod}` as keyof typeof PRICE_IDS;
-    const newPriceId = PRICE_IDS[priceKey];
-
-    // Update subscription
-    const updatedSubscription = await stripe.subscriptions.update(subscriptionId, {
-      items: [{
-        id: currentItem.id,
-        price: newPriceId,
-      }],
+    const updated = await stripe.subscriptions.update(sub.stripe_subscription_id, {
+      items: [{ id: item.id, price: priceId }],
       proration_behavior: 'create_prorations',
+      metadata: { ...current.metadata, org_id: orgId, plan, billing_period: period },
     });
 
-    // Update database
-    await supabase
+    const { error } = await admin
       .from('subscriptions')
-      .update({ billing_period: billingPeriod })
-      .eq('stripe_subscription_id', subscriptionId);
+      .update({ plan, billing_period: period, status: updated.status, updated_at: new Date().toISOString() })
+      .eq('org_id', orgId);
+    if (error) throw error;
 
-    return new Response(
-      JSON.stringify({ success: true, subscription: updatedSubscription }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    return json({ success: true, plan, billing_period: period, status: updated.status });
   } catch (error) {
-    console.error('Error updating subscription:', error);
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    return errorResponse(error, 'update-subscription');
   }
 });

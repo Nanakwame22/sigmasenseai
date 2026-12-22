@@ -1,50 +1,29 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
-import Stripe from 'https://esm.sh/stripe@14.21.0';
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import Stripe from 'https://esm.sh/stripe@14.21.0?target=deno';
+import {
+  appUrl, corsHeaders, errorResponse, getOrgSubscription, HttpError, json, readBody, requireBillingAdmin, stripeKey,
+} from './billing.ts';
 
 serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
-  }
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
   try {
-    const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
-    if (!stripeKey) {
-      throw new Error('Stripe secret key not configured');
-    }
+    const body = await readBody(req);
+    const { orgId, admin } = await requireBillingAdmin(req, body.org_id);
 
-    const stripe = new Stripe(stripeKey, {
-      apiVersion: '2023-10-16',
-    });
+    // The customer comes from the caller's own organization, never the request.
+    const sub = await getOrgSubscription(admin, orgId);
+    if (!sub) throw new HttpError(404, 'This organization has no billing account yet');
 
-    const { customerId } = await req.json();
-
-    if (!customerId) {
-      return new Response(
-        JSON.stringify({ error: 'Customer ID is required' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Create a portal session
+    const stripe = new Stripe(stripeKey(), { apiVersion: '2023-10-16', httpClient: Stripe.createFetchHttpClient() });
     const session = await stripe.billingPortal.sessions.create({
-      customer: customerId,
-      return_url: `${req.headers.get('origin')}/dashboard/billing`,
+      customer: sub.stripe_customer_id,
+      return_url: `${appUrl(req)}/dashboard/organization`,
     });
 
-    return new Response(
-      JSON.stringify({ url: session.url }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    return json({ url: session.url });
   } catch (error) {
-    console.error('Error creating portal session:', error);
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    return errorResponse(error, 'create-portal-session');
   }
 });
