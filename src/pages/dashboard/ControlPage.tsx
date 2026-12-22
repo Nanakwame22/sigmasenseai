@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import InsightSummary from '../../components/common/InsightSummary';
 import SPCChart from '../../components/feature/SPCChart';
+import ControlPlanManager from '../../components/feature/ControlPlanManager';
 import { imrLimits, nelsonRules } from '../../services/sixSigma';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
@@ -114,7 +115,6 @@ const getControlNarrative = (state: ForecastState) => {
 
 const ControlPage = () => {
   const { organizationId } = useAuth();
-  const [selectedChart, setSelectedChart] = useState<'xbar-r' | 'i-mr' | 'p-chart' | 'c-chart' | 'u-chart'>('i-mr');
   const [showAIPanel, setShowAIPanel] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -752,8 +752,8 @@ const ControlPage = () => {
           <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 sm:p-8 border border-slate-200/60">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
               <div>
-                <h2 className="text-xl font-bold text-slate-900 mb-1">Control plan</h2>
-                <p className="text-sm text-slate-600">Reaction limits for {forecastState.metricName}, computed from its latest {seriesPoints.length} readings</p>
+                <h2 className="text-xl font-bold text-slate-900 mb-1">Reaction limits</h2>
+                <p className="text-sm text-slate-600">For {forecastState.metricName}, computed from its latest {seriesPoints.length} readings</p>
               </div>
               <Link to="/dashboard/alerts" className="inline-flex items-center px-4 py-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 text-sm font-semibold rounded-lg whitespace-nowrap">
                 <i className="ri-notification-3-line mr-2" aria-hidden="true"></i>
@@ -797,6 +797,14 @@ const ControlPage = () => {
             ) : (
               <p className="text-sm text-slate-600">This metric needs at least 2 readings before control limits can be set.</p>
             )}
+
+            <div className="mt-8 pt-6 border-t border-slate-200">
+              <ControlPlanManager
+                organizationId={organizationId}
+                metrics={availableMetrics}
+                suggested={controlPlanLimits && selectedMetricId ? { metricId: selectedMetricId, lcl: controlPlanLimits.lcl, ucl: controlPlanLimits.ucl } : null}
+              />
+            </div>
           </div>
 
           {/* 5. Sustainability Performance Tracker */}
