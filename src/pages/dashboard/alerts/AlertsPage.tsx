@@ -429,7 +429,7 @@ export default function AlertsPage() {
                       {alert.alert_type && (
                         <span className="text-xs text-gray-400 flex items-center gap-1">
                           <i className="ri-tag-line text-xs"></i>
-                          {alert.alert_type.charAt(0).toUpperCase() + alert.alert_type.slice(1)}
+                          {({ run_rule: 'Run rule', control_limit: 'Control limit', control_plan: 'Control plan' } as Record<string, string>)[alert.alert_type] ?? alert.alert_type.charAt(0).toUpperCase() + alert.alert_type.slice(1).replace(/_/g, ' ')}
                         </span>
                       )}
                       {alert.confidence && (

@@ -1,7 +1,9 @@
 // Background scheduler. pg_cron calls this every 5 minutes with a token kept
 // in Supabase Vault. Each tick:
 //   1. runs ETL pipelines that are due (live sources only),
-//   2. checks newly arrived metric readings against explicit rules,
+//   2. checks newly arrived metric readings against the metric's thresholds,
+//      its control chart (I-MR limits + the eight Nelson run rules) and the
+//      organization's control plan,
 //   3. delivers new alerts to members who set notification preferences,
 // and records what it did in scheduler_runs.
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -14,7 +16,7 @@ const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 const MAX_PIPELINES_PER_TICK = 5;
 const FILE_SOURCE_TYPES = new Set(["xlsx", "xls", "csv", "json", "file", "upload", "excel"]);
-const CONTROL_WINDOW = 30; // previous readings used for ±3σ limits
+const CONTROL_WINDOW = 50; // previous readings used for I-MR control limits
 const MIN_CONTROL_POINTS = 10;
 const DEDUPE_HOURS = 24;
 
@@ -90,6 +92,51 @@ async function runDuePipelines(db: SupabaseClient) {
   return result;
 }
 
+// ── Control-chart statistics (same formulas as src/services/sixSigma.ts) ────
+const NELSON_RULES: Record<number, string> = {
+  1: "One point beyond 3σ from the center line",
+  2: "Nine points in a row on the same side of the center line",
+  3: "Six points in a row steadily increasing or decreasing",
+  4: "Fourteen points in a row alternating up and down",
+  5: "Two of three points beyond 2σ on the same side",
+  6: "Four of five points beyond 1σ on the same side",
+  7: "Fifteen points in a row within 1σ of the center line",
+  8: "Eight points in a row beyond 1σ on either side",
+};
+
+/** I-MR limits: center = mean, σ within = MR̄ / 1.128. */
+function imr(values: number[]) {
+  const mrs = values.slice(1).map((v, i) => Math.abs(v - values[i]));
+  const mrBar = mrs.reduce((s, v) => s + v, 0) / mrs.length;
+  const center = values.reduce((s, v) => s + v, 0) / values.length;
+  const sigma = mrBar / 1.128;
+  return { center, sigma, ucl: center + 3 * sigma, lcl: center - 3 * sigma };
+}
+
+/** Nelson rules completed by the LAST point of the series. */
+function rulesAtLastPoint(values: number[], center: number, sigma: number): number[] {
+  if (!(sigma > 0)) return [];
+  const i = values.length - 1;
+  const z = values.map((v) => (v - center) / sigma);
+  const hit: number[] = [];
+  if (Math.abs(z[i]) > 3) hit.push(1);
+  if (i >= 8) { const w = z.slice(i - 8); if (w.every((x) => x > 0) || w.every((x) => x < 0)) hit.push(2); }
+  if (i >= 5) {
+    const w = values.slice(i - 5);
+    if (w.every((x, k) => k === 0 || x > w[k - 1]) || w.every((x, k) => k === 0 || x < w[k - 1])) hit.push(3);
+  }
+  if (i >= 13) {
+    const w = values.slice(i - 13);
+    const d = w.slice(1).map((x, k) => Math.sign(x - w[k]));
+    if (d.every((sg, k) => sg !== 0 && (k === 0 || sg === -d[k - 1]))) hit.push(4);
+  }
+  if (i >= 2) { const w = z.slice(i - 2); if (w.filter((x) => x > 2).length >= 2 || w.filter((x) => x < -2).length >= 2) hit.push(5); }
+  if (i >= 4) { const w = z.slice(i - 4); if (w.filter((x) => x > 1).length >= 4 || w.filter((x) => x < -1).length >= 4) hit.push(6); }
+  if (i >= 14 && z.slice(i - 14).every((x) => Math.abs(x) < 1)) hit.push(7);
+  if (i >= 7 && z.slice(i - 7).every((x) => Math.abs(x) > 1)) hit.push(8);
+  return hit;
+}
+
 // ── 2. Monitoring of newly arrived readings ─────────────────────────────────
 type NewAlert = {
   organization_id: string;
@@ -129,6 +176,14 @@ async function checkNewReadings(db: SupabaseClient, since: string) {
     .select("id, name, unit, organization_id, upper_threshold, lower_threshold, category")
     .in("id", [...latest.keys()]);
 
+  const { data: planItems } = await db
+    .from("control_plan_items")
+    .select("metric_id, variable, owner, lower_limit, upper_limit, reaction_plan")
+    .in("metric_id", [...latest.keys()]);
+  // deno-lint-ignore no-explicit-any
+  const planByMetric = new Map<string, any[]>();
+  for (const it of planItems ?? []) planByMetric.set(it.metric_id, [...(planByMetric.get(it.metric_id) ?? []), it]);
+
   const candidates: NewAlert[] = [];
   for (const m of metrics ?? []) {
     const point = latest.get(m.id)!;
@@ -147,7 +202,8 @@ async function checkNewReadings(db: SupabaseClient, since: string) {
         `${m.name} is ${fmt(point.value)}${unit}, below its lower threshold of ${fmt(lower)}${unit} (reading at ${point.timestamp}).`));
     }
 
-    // Rule B: outside ±3σ of the previous readings (control-chart rule 1).
+    // Rule B: control chart. Limits come from the previous readings (I-MR);
+    // the new reading is checked against all eight Nelson rules.
     const { data: history } = await db
       .from("metric_data")
       .select("value")
@@ -155,16 +211,39 @@ async function checkNewReadings(db: SupabaseClient, since: string) {
       .lt("timestamp", point.timestamp)
       .order("timestamp", { ascending: false })
       .limit(CONTROL_WINDOW);
-    const values = (history ?? []).map((h) => Number(h.value)).filter(Number.isFinite);
-    if (values.length >= MIN_CONTROL_POINTS) {
-      const mean = values.reduce((s, v) => s + v, 0) / values.length;
-      const sd = Math.sqrt(values.reduce((s, v) => s + (v - mean) ** 2, 0) / (values.length - 1));
-      if (sd > 0 && Math.abs(point.value - mean) > 3 * sd) {
-        const dir = point.value > mean ? "above" : "below";
-        candidates.push(base(m, "control_limit", "medium",
-          `${m.name} outside its normal range`,
-          `${m.name} is ${fmt(point.value)}${unit}, ${dir} the 3-sigma limit of its last ${values.length} readings (mean ${fmt(mean)}${unit}, limits ${fmt(mean - 3 * sd)} to ${fmt(mean + 3 * sd)}${unit}).`));
+    const previous = (history ?? []).map((h) => Number(h.value)).filter(Number.isFinite).reverse();
+    if (previous.length >= MIN_CONTROL_POINTS && Number.isFinite(point.value)) {
+      const lim = imr(previous);
+      const rules = rulesAtLastPoint([...previous, point.value], lim.center, lim.sigma);
+      const limitsText = `center ${fmt(lim.center)}${unit}, control limits ${fmt(lim.lcl)} to ${fmt(lim.ucl)}${unit} from the last ${previous.length} readings`;
+      if (rules.includes(1)) {
+        const dir = point.value > lim.center ? "above" : "below";
+        candidates.push(base(m, "control_limit", "high",
+          `${m.name} outside its control limits`,
+          `${m.name} is ${fmt(point.value)}${unit}, ${dir} its control limits (${limitsText}). Nelson rule 1: ${NELSON_RULES[1]}.`));
       }
+      const runRules = rules.filter((r) => r !== 1);
+      if (runRules.length) {
+        candidates.push(base(m, "run_rule", runRules.some((r) => r === 2 || r === 3 || r === 5) ? "medium" : "low",
+          `${m.name}: control-chart pattern detected`,
+          `The latest ${m.name} reading (${fmt(point.value)}${unit}) completes ${runRules.length === 1 ? "a run-rule pattern" : "run-rule patterns"}: ${runRules.map((r) => `rule ${r} (${NELSON_RULES[r]})`).join("; ")}. ${limitsText[0].toUpperCase()}${limitsText.slice(1)}.`));
+      }
+    }
+
+    // Rule C: limits set in the organization's control plan.
+    for (const item of planByMetric.get(m.id) ?? []) {
+      const lo = item.lower_limit === null ? null : Number(item.lower_limit);
+      const hi = item.upper_limit === null ? null : Number(item.upper_limit);
+      const breach = hi !== null && point.value > hi ? `above the control plan's upper limit of ${fmt(hi)}${unit}`
+        : lo !== null && point.value < lo ? `below the control plan's lower limit of ${fmt(lo)}${unit}` : null;
+      if (!breach) continue;
+      const who = item.owner ? ` Owner: ${item.owner}.` : "";
+      const plan = item.reaction_plan ? ` Reaction plan: ${item.reaction_plan}` : "";
+      const alert = base(m, "control_plan", "high",
+        `${item.variable}: control plan limit crossed`,
+        `${m.name} is ${fmt(point.value)}${unit}, ${breach} (reading at ${point.timestamp}).${who}${plan}`);
+      if (item.reaction_plan) alert.actions = [item.reaction_plan, ...alert.actions.slice(1)];
+      candidates.push(alert);
     }
   }
 
@@ -202,8 +281,10 @@ async function checkNewReadings(db: SupabaseClient, since: string) {
       status: "new",
       is_read: false,
       auto_generated: true,
-      actions: type === "threshold"
+      actions: type === "threshold" || type === "control_plan"
         ? [`Review the latest ${m.name} readings`, "Check for a process or data change", "Assign an owner to investigate"]
+        : type === "run_rule"
+        ? [`Open the ${m.name} control chart and look at the recent run`, "Look for a shift, trend or change in the process", "Confirm whether the change is intended"]
         : [`Check whether the ${m.name} reading is valid`, "Look for a special cause in the process", "Monitor the next readings"],
     };
   }
