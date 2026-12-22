@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import InsightSummary from '../../components/common/InsightSummary';
+import SPCChart from '../../components/feature/SPCChart';
+import { imrLimits, nelsonRules } from '../../services/sixSigma';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
 
@@ -60,15 +63,6 @@ interface ForecastState {
   unit: string;
 }
 
-interface ControlPlanItem {
-  variable: string;
-  frequency: string;
-  owner: string;
-  threshold: string;
-  action: string;
-  auditFreq: string;
-}
-
 const formatMetricValue = (value: number, unit: string) => {
   if (!Number.isFinite(value)) return '--';
   if (unit === '%') return `${value.toFixed(1)}%`;
@@ -127,6 +121,7 @@ const ControlPage = () => {
   const [availableMetrics, setAvailableMetrics] = useState<MetricOption[]>([]);
   const [selectedMetricId, setSelectedMetricId] = useState('');
   const [spcData, setSpcData] = useState<SPCPoint[]>([]);
+  const [seriesPoints, setSeriesPoints] = useState<Array<{ value: number; timestamp: string }>>([]);
   const [activeAlerts, setActiveAlerts] = useState<Alert[]>([]);
   const [kpiCards, setKpiCards] = useState<KPICard[]>([]);
   const [forecastState, setForecastState] = useState<ForecastState>({
@@ -148,40 +143,7 @@ const ControlPage = () => {
     unit: '',
   });
 
-  const [controlPlan] = useState<ControlPlanItem[]>([
-    {
-      variable: 'ER Wait Time (CTQ)',
-      frequency: 'Hourly',
-      owner: 'Dr. Sarah Chen',
-      threshold: '±2σ from target',
-      action: 'Immediate escalation to Operations',
-      auditFreq: 'Daily'
-    },
-    {
-      variable: 'Patient Satisfaction Score',
-      frequency: 'Daily',
-      owner: 'Quality Manager',
-      threshold: '&lt;4.0/5.0',
-      action: 'Review staffing levels',
-      auditFreq: 'Weekly'
-    },
-    {
-      variable: 'Staff Utilization Rate',
-      frequency: 'Shift-based',
-      owner: 'Operations Team',
-      threshold: '&lt;75% or &gt;95%',
-      action: 'Adjust scheduling',
-      auditFreq: 'Weekly'
-    },
-    {
-      variable: 'Equipment Downtime',
-      frequency: 'Real-time',
-      owner: 'Maintenance Lead',
-      threshold: '&gt;15 min/day',
-      action: 'Preventive maintenance review',
-      auditFreq: 'Monthly'
-    }
-  ]);
+  const controlPlanLimits = seriesPoints.length >= 2 ? imrLimits(seriesPoints.map((p) => p.value)) : null;
 
   useEffect(() => {
     const loadControlData = async () => {
@@ -221,8 +183,8 @@ const ControlPage = () => {
                 .select('value, timestamp')
                 .eq('organization_id', organizationId)
                 .eq('metric_id', fallbackMetricId)
-                .order('timestamp', { ascending: true })
-                .limit(60)
+                .order('timestamp', { ascending: false }) // latest readings…
+                .limit(100)
             : Promise.resolve({ data: [], error: null }),
           supabase
             .from('alerts')
@@ -234,7 +196,7 @@ const ControlPage = () => {
             .from('action_items')
             .select('id', { count: 'exact', head: true })
             .eq('organization_id', organizationId)
-            .in('status', ['pending', 'in_progress']),
+            .in('status', ['open', 'in_progress']),
           supabase
             .from('forecasts')
             .select('id', { count: 'exact', head: true })
@@ -249,7 +211,7 @@ const ControlPage = () => {
         if (metricDataResponse.error) throw metricDataResponse.error;
         if (alertsResponse.error) throw alertsResponse.error;
 
-        const metricPoints = (metricDataResponse.data || [])
+        const metricPoints = [...(metricDataResponse.data || [])].reverse() // …in time order
           .map((point: any) => ({
             value: Number(point.value),
             timestamp: point.timestamp as string,
@@ -264,10 +226,13 @@ const ControlPage = () => {
         const centerLine = values.length > 0
           ? values.reduce((sum, value) => sum + value, 0) / values.length
           : currentValue;
-        const sigma = calculateStdDev(values);
-        const ucl = centerLine + sigma * 3;
-        const lcl = Math.max(0, centerLine - sigma * 3);
-        const outOfControlCount = metricPoints.filter((point) => point.value > ucl || point.value < lcl).length;
+        // I-MR limits: sigma from the average moving range, not the overall SD.
+        const limits = values.length >= 2 ? imrLimits(values) : null;
+        const sigma = limits ? limits.sigmaWithin : calculateStdDev(values);
+        const ucl = limits ? limits.ucl : centerLine;
+        const lcl = limits ? limits.lcl : centerLine;
+        const ruleSignals = limits ? nelsonRules(values, limits.center, limits.sigmaWithin) : [];
+        const outOfControlCount = new Set(ruleSignals.map((v) => v.index)).size;
         const improvementPct = baselineValue !== 0
           ? ((baselineValue - currentValue) / Math.abs(baselineValue)) * 100
           : 0;
@@ -285,6 +250,7 @@ const ControlPage = () => {
         const forecast21 = currentValue + forecastSlope * 21;
         const latestTimestamp = metricPoints[metricPoints.length - 1]?.timestamp ?? null;
 
+        setSeriesPoints(metricPoints);
         setSpcData(
           metricPoints.slice(-30).map((point, idx) => ({
             x: idx + 1,
@@ -664,137 +630,18 @@ const ControlPage = () => {
             <div className="flex items-center justify-between mb-6">
               <div>
                 <h2 className="text-xl font-bold text-slate-900 mb-1">Statistical Process Control Lab</h2>
-                <p className="text-sm text-slate-600">Real-time control chart monitoring with special cause detection</p>
+                <p className="text-sm text-slate-600">Control limits from your data, with the eight Nelson run rules</p>
               </div>
               
-              <div className="flex items-center gap-3">
-                <select
-                  value={selectedChart}
-                  onChange={(e) => setSelectedChart(e.target.value as any)}
-                  className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500"
-                >
-                  <option value="i-mr">I-MR Chart</option>
-                  <option value="xbar-r">X-bar / R Chart</option>
-                  <option value="p-chart">P-Chart</option>
-                  <option value="c-chart">C-Chart</option>
-                  <option value="u-chart">U-Chart</option>
-                </select>
-                
-                <button className="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-sm font-semibold text-slate-700 transition-colors">
-                  <i className="ri-settings-3-line mr-2"></i>
-                  Recalculate Limits
-                </button>
+            </div>
+
+            {seriesPoints.length >= 2 ? (
+              <SPCChart points={seriesPoints} />
+            ) : (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-8 text-center text-sm text-slate-600">
+                This metric needs at least 2 readings for a control chart.
               </div>
-            </div>
-
-            {/* Control Chart */}
-            <div className="relative h-96 bg-gradient-to-br from-slate-50 to-blue-50/30 rounded-xl p-6 border border-slate-200/60">
-              <svg className="w-full h-full">
-                {/* Grid lines */}
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <line
-                    key={i}
-                    x1="40"
-                    y1={60 + i * 50}
-                    x2="95%"
-                    y2={60 + i * 50}
-                    stroke="#e2e8f0"
-                    strokeWidth="1"
-                    strokeDasharray="4 4"
-                  />
-                ))}
-
-                {/* UCL Line */}
-                <line x1="40" y1="80" x2="95%" y2="80" stroke="#ef4444" strokeWidth="2" strokeDasharray="6 4" />
-                <text x="10" y="85" fill="#ef4444" fontSize="12" fontWeight="600">UCL</text>
-
-                {/* Center Line */}
-                <line x1="40" y1="185" x2="95%" y2="185" stroke="#14b8a6" strokeWidth="2" />
-                <text x="10" y="190" fill="#14b8a6" fontSize="12" fontWeight="600">CL</text>
-
-                {/* LCL Line */}
-                <line x1="40" y1="290" x2="95%" y2="290" stroke="#ef4444" strokeWidth="2" strokeDasharray="6 4" />
-                <text x="10" y="295" fill="#ef4444" fontSize="12" fontWeight="600">LCL</text>
-
-                {/* Data points */}
-                {spcData.map((point, idx) => {
-                  const x = 60 + (idx * 30);
-                  const y = 310 - ((point.value - 25) / 35 * 250);
-                  
-                  return (
-                    <g key={idx}>
-                      {idx > 0 && (
-                        <line
-                          x1={60 + ((idx - 1) * 30)}
-                          y1={310 - ((spcData[idx - 1].value - 25) / 35 * 250)}
-                          x2={x}
-                          y2={y}
-                          stroke="#64748b"
-                          strokeWidth="2"
-                        />
-                      )}
-                      <circle
-                        cx={x}
-                        cy={y}
-                        r={point.isOutOfControl ? "8" : "5"}
-                        fill={point.isOutOfControl ? "#ef4444" : "#3b82f6"}
-                        className={point.isOutOfControl ? "animate-pulse" : ""}
-                      />
-                      {point.isOutOfControl && (
-                        <circle
-                          cx={x}
-                          cy={y}
-                          r="12"
-                          fill="none"
-                          stroke="#ef4444"
-                          strokeWidth="2"
-                          opacity="0.5"
-                        />
-                      )}
-                    </g>
-                  );
-                })}
-              </svg>
-
-              {/* AI Insight Badge */}
-              <div className="absolute top-4 right-4 px-4 py-2 bg-amber-50 border border-amber-200 rounded-xl">
-                <div className="flex items-start gap-2">
-                  <i className="ri-alert-line text-amber-600 mt-0.5"></i>
-                  <div>
-                    <div className="text-xs font-semibold text-amber-900 mb-1">
-                      {forecastState.outOfControlCount > 0 ? 'Special Cause Detected' : 'Process In Control'}
-                    </div>
-                    <div className="text-xs text-amber-700">
-                      {forecastState.outOfControlCount > 0
-                        ? `${forecastState.outOfControlCount} point(s) outside control limits`
-                        : 'No current control-limit breaches in the latest sample window'}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Western Electric Rules Status */}
-            <div className="grid grid-cols-4 gap-4 mt-6">
-              {[
-                { rule: 'Rule 1', desc: 'Point beyond 3σ', status: 'violated', count: 2 },
-                { rule: 'Rule 2', desc: '9 points same side', status: 'ok', count: 0 },
-                { rule: 'Rule 3', desc: '6 points trending', status: 'warning', count: 1 },
-                { rule: 'Rule 4', desc: '14 points alternating', status: 'ok', count: 0 }
-              ].map((item, idx) => (
-                <div key={idx} className="p-4 bg-slate-50 rounded-xl border border-slate-200">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-bold text-slate-900">{item.rule}</span>
-                    <div className={`w-2 h-2 rounded-full ${
-                      item.status === 'violated' ? 'bg-red-500' :
-                      item.status === 'warning' ? 'bg-amber-500' : 'bg-emerald-500'
-                    }`}></div>
-                  </div>
-                  <div className="text-xs text-slate-600 mb-2">{item.desc}</div>
-                  <div className="text-lg font-bold text-slate-900">{item.count} violations</div>
-                </div>
-              ))}
-            </div>
+            )}
           </div>
 
           {/* 3. Drift Detection & Predictive Monitoring */}
@@ -901,85 +748,55 @@ const ControlPage = () => {
             </div>
           </div>
 
-          {/* 4. Control Plan Manager */}
-          <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-8 border border-slate-200/60">
-            <div className="flex items-center justify-between mb-6">
+          {/* 4. Control plan for the selected metric */}
+          <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 sm:p-8 border border-slate-200/60">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
               <div>
-                <h2 className="text-xl font-bold text-slate-900 mb-1">Control Plan Manager</h2>
-                <p className="text-sm text-slate-600">Governance framework for sustained performance</p>
+                <h2 className="text-xl font-bold text-slate-900 mb-1">Control plan</h2>
+                <p className="text-sm text-slate-600">Reaction limits for {forecastState.metricName}, computed from its latest {seriesPoints.length} readings</p>
               </div>
-              
-              <button className="px-5 py-2.5 rounded-xl font-semibold hover:shadow-lg hover:scale-105 transition-all duration-300 bg-cyan-700 hover:bg-cyan-800 text-white">
-                <i className="ri-add-line mr-2"></i>
-                Add Control Variable
-              </button>
+              <Link to="/dashboard/alerts" className="inline-flex items-center px-4 py-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 text-sm font-semibold rounded-lg whitespace-nowrap">
+                <i className="ri-notification-3-line mr-2" aria-hidden="true"></i>
+                Set up alerts
+              </Link>
             </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-slate-200">
-                    <th className="text-left py-4 px-4 text-xs font-bold text-slate-600 uppercase tracking-wider">Control Variable</th>
-                    <th className="text-left py-4 px-4 text-xs font-bold text-slate-600 uppercase tracking-wider">Frequency</th>
-                    <th className="text-left py-4 px-4 text-xs font-bold text-slate-600 uppercase tracking-wider">Owner</th>
-                    <th className="text-left py-4 px-4 text-xs font-bold text-slate-600 uppercase tracking-wider">Threshold</th>
-                    <th className="text-left py-4 px-4 text-xs font-bold text-slate-600 uppercase tracking-wider">Response Action</th>
-                    <th className="text-left py-4 px-4 text-xs font-bold text-slate-600 uppercase tracking-wider">Audit Freq</th>
-                    <th className="text-center py-4 px-4 text-xs font-bold text-slate-600 uppercase tracking-wider">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {controlPlan.map((item, idx) => (
-                    <tr key={idx} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
-                      <td className="py-4 px-4">
-                        <div className="font-semibold text-slate-900">{item.variable}</div>
-                      </td>
-                      <td className="py-4 px-4">
-                        <span className="px-3 py-1 bg-teal-50 text-teal-700 rounded-lg text-sm font-semibold">{item.frequency}</span>
-                      </td>
-                      <td className="py-4 px-4">
-                        <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-teal-400 to-indigo-500 flex items-center justify-center text-white text-xs font-bold">
-                            {item.owner.split(' ').map(n => n[0]).join('')}
-                          </div>
-                          <span className="text-sm text-slate-700">{item.owner}</span>
-                        </div>
-                      </td>
-                      <td className="py-4 px-4 text-sm text-slate-700">{item.threshold}</td>
-                      <td className="py-4 px-4 text-sm text-slate-700">{item.action}</td>
-                      <td className="py-4 px-4">
-                        <span className="px-3 py-1 bg-slate-100 text-slate-700 rounded-lg text-sm font-semibold">{item.auditFreq}</span>
-                      </td>
-                      <td className="py-4 px-4">
-                        <div className="flex items-center justify-center gap-2">
-                          <button className="w-8 h-8 flex items-center justify-center hover:bg-slate-100 rounded-lg transition-colors">
-                            <i className="ri-edit-line text-slate-600"></i>
-                          </button>
-                          <button className="w-8 h-8 flex items-center justify-center hover:bg-red-50 rounded-lg transition-colors">
-                            <i className="ri-delete-bin-line text-red-600"></i>
-                          </button>
-                        </div>
-                      </td>
+            {controlPlanLimits ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-left text-slate-500">
+                      <th className="py-3 pr-4 font-medium">Signal</th>
+                      <th className="py-3 pr-4 font-medium">Limit</th>
+                      <th className="py-3 font-medium">Suggested reaction</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="mt-6 p-6 bg-gradient-to-r from-indigo-50 to-teal-50 rounded-xl border border-indigo-200">
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-teal-600 flex items-center justify-center flex-shrink-0">
-                  <i className="ri-flow-chart text-xl text-white"></i>
-                </div>
-                <div className="flex-1">
-                  <h4 className="text-sm font-bold text-slate-900 mb-2">Escalation Workflow Builder</h4>
-                  <p className="text-sm text-slate-700 mb-4">Configure automated escalation paths when thresholds are breached. Define notification chains, approval requirements, and corrective action triggers.</p>
-                  <button className="px-4 py-2 bg-white border border-indigo-200 rounded-lg text-sm font-semibold text-slate-700 hover:bg-indigo-50 transition-colors">
-                    Configure Workflows
-                  </button>
-                </div>
+                  </thead>
+                  <tbody className="text-slate-700">
+                    <tr className="border-b border-slate-100">
+                      <td className="py-3 pr-4 font-medium text-slate-900">Point above upper control limit</td>
+                      <td className="py-3 pr-4 tabular-nums">&gt; {formatMetricValue(controlPlanLimits.ucl, forecastState.unit)}</td>
+                      <td className="py-3">Stop and find the special cause before the next reading</td>
+                    </tr>
+                    <tr className="border-b border-slate-100">
+                      <td className="py-3 pr-4 font-medium text-slate-900">Point below lower control limit</td>
+                      <td className="py-3 pr-4 tabular-nums">&lt; {formatMetricValue(controlPlanLimits.lcl, forecastState.unit)}</td>
+                      <td className="py-3">Investigate; confirm whether the change is a real improvement</td>
+                    </tr>
+                    <tr className="border-b border-slate-100">
+                      <td className="py-3 pr-4 font-medium text-slate-900">Moving range above its limit</td>
+                      <td className="py-3 pr-4 tabular-nums">&gt; {formatMetricValue(controlPlanLimits.mrUcl, forecastState.unit)}</td>
+                      <td className="py-3">Check for a sudden jump between consecutive readings</td>
+                    </tr>
+                    <tr>
+                      <td className="py-3 pr-4 font-medium text-slate-900">Run-rule signal (Nelson 2–8)</td>
+                      <td className="py-3 pr-4 tabular-nums">Center {formatMetricValue(controlPlanLimits.center, forecastState.unit)}</td>
+                      <td className="py-3">Look for a shift or trend; see the rules table above</td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
-            </div>
+            ) : (
+              <p className="text-sm text-slate-600">This metric needs at least 2 readings before control limits can be set.</p>
+            )}
           </div>
 
           {/* 5. Sustainability Performance Tracker */}

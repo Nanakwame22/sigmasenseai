@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import GageRRStudy from '../../../components/feature/GageRRStudy';
+import { imrLimits, processCapability, type GageRRResult } from '../../../services/sixSigma';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../contexts/AuthContext';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, BarChart, Bar, ScatterChart, Scatter, Cell } from 'recharts';
@@ -11,6 +13,7 @@ interface MeasureIntelligenceHubProps {
 }
 
 interface MSAResults {
+  /** % study variation (AIAG): Gage R&R, repeatability, reproducibility, part-to-part. */
   gageRR: number;
   repeatability: number;
   reproducibility: number;
@@ -21,6 +24,7 @@ interface MSAResults {
     bias: number;
     variance: number;
   }>;
+  study?: GageRRResult;
 }
 
 interface CapabilityResults {
@@ -28,9 +32,13 @@ interface CapabilityResults {
   cpk: number;
   pp: number;
   ppk: number;
+  /** Short-term sigma level (long-term Z + 1.5 shift). */
   sigmaLevel: number;
+  /** Expected parts per million outside spec (overall/long-term distribution). */
   dpmo: number;
+  observedPpm?: number;
   yield: number;
+  n?: number;
   status: 'capable' | 'marginal' | 'incapable';
 }
 
@@ -115,16 +123,18 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
   const [showKPISelector, setShowKPISelector] = useState(false);
   
   // Measurement Intelligence Header Data
-  const [headerMetrics, setHeaderMetrics] = useState({
-    primaryCTQ: 'Patient Wait Time',
-    baseline: 45.3,
-    current: 42.1,
-    target: 30.0,
-    gapPercent: 40.3,
-    dataQuality: 94,
-    measurementReliability: 87,
-    costPerDefect: 125,
-    sigmaLevel: 3.8
+  const [headerMetrics, setHeaderMetrics] = useState<{
+    primaryCTQ: string; baseline: number; current: number; target: number; gapPercent: number;
+    dataQuality: number; measurementReliability: number | null; sigmaLevel: number | null;
+  }>({
+    primaryCTQ: 'No metric selected',
+    baseline: 0,
+    current: 0,
+    target: 0,
+    gapPercent: 0,
+    dataQuality: 0,
+    measurementReliability: null, // set from a Gage R&R study
+    sigmaLevel: null, // set from a capability analysis
   });
 
   // Data Intelligence Hub
@@ -152,18 +162,20 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
   // Baseline Performance
   const [baselineData, setBaselineData] = useState<BaselinePoint[]>([]);
   const [baselineStats, setBaselineStats] = useState({
-    mean: 45.3,
-    median: 42.0,
-    stdDev: 12.8,
-    variance: 163.84,
-    q1: 35.2,
-    q3: 53.5,
-    controlLimits: { ucl: 83.7, lcl: 6.9 }
+    mean: 0,
+    median: 0,
+    stdDev: 0,
+    variance: 0,
+    q1: 0,
+    q3: 0,
+    controlLimits: { ucl: 0, lcl: 0 }
   });
+  const [baselineValues, setBaselineValues] = useState<number[]>([]);
 
   // Capability Analysis
   const [capabilityResults, setCapabilityResults] = useState<CapabilityResults | null>(null);
-  const [specLimits, setSpecLimits] = useState({ lsl: 0, target: 30, usl: 60 });
+  // Empty until the user enters them (pre-filled from the metric's thresholds when set).
+  const [specLimits, setSpecLimits] = useState({ lsl: NaN, target: NaN, usl: NaN });
 
   // Data Quality
   const [dataQuality, setDataQuality] = useState<DataQualityMetrics>({
@@ -323,7 +335,7 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
         .from('metric_data')
         .select('*')
         .eq('metric_id', selectedKPI.id)
-        .order('timestamp', { ascending: true })
+        .order('timestamp', { ascending: false })
         .limit(100);
 
       if (error) throw error;
@@ -339,16 +351,24 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
 
         const values = rows.map((row) => row.value);
         const mean = average(values);
-        const variance = values.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / values.length;
+        const variance = values.length > 1 ? values.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / (values.length - 1) : 0;
         const stdDev = Math.sqrt(variance);
+        // Control limits from the average moving range (I-MR chart), not ±3 overall SD.
+        const limits = values.length >= 2 ? imrLimits(values) : null;
+        const ucl = limits ? limits.ucl : mean;
+        const lcl = limits ? limits.lcl : mean;
         const median = percentile(values, 0.5);
         const q1 = percentile(values, 0.25);
         const q3 = percentile(values, 0.75);
         const latestValue = values[values.length - 1];
-        const target = selectedKPI.target_value || 30;
-        const capabilitySigma = stdDev > 0
-          ? Math.max(0, Math.min((target - mean) / stdDev, (mean - (selectedKPI.lower_spec_limit || 0)) / stdDev, 6))
-          : 0;
+        const target = Number(selectedKPI.target_value) || 0;
+        setBaselineValues(values);
+        const num = (v: unknown) => (v === null || v === undefined || v === '' ? NaN : Number(v));
+        setSpecLimits({
+          lsl: num(selectedKPI.lower_threshold ?? selectedKPI.lower_spec_limit),
+          target: num(selectedKPI.target_value),
+          usl: num(selectedKPI.upper_threshold ?? selectedKPI.upper_spec_limit),
+        });
 
         setBaselineStats({
           mean,
@@ -357,18 +377,15 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
           variance,
           q1,
           q3,
-          controlLimits: {
-            ucl: mean + (3 * stdDev),
-            lcl: Math.max(0, mean - (3 * stdDev))
-          }
+          controlLimits: { ucl, lcl }
         });
 
         setBaselineData(
           rows.slice(-30).map((row, index) => ({
             day: new Date(row.timestamp).toLocaleDateString([], { month: 'short', day: 'numeric' }) || String(index + 1),
             value: row.value,
-            ucl: mean + (3 * stdDev),
-            lcl: Math.max(0, mean - (3 * stdDev)),
+            ucl,
+            lcl,
             mean,
           }))
         );
@@ -381,8 +398,6 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
           target: parseFloat(target.toFixed(1)),
           gapPercent: parseFloat((target !== 0 ? ((latestValue - target) / target) * 100 : 0).toFixed(1)),
           dataQuality: dataQuality.overall,
-          measurementReliability: parseFloat(Math.max(50, 100 - (dataDiagnostics.missingValues * 1.5) - (dataDiagnostics.outliers * 0.8)).toFixed(0)),
-          sigmaLevel: parseFloat(capabilitySigma.toFixed(1))
         }));
 
         setVariabilityData(buildVariabilityData(rows));
@@ -419,80 +434,53 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
     });
   };
 
-  const handleRunMSA = async () => {
-    if (!selectedKPI) {
-      addToast('⚠️ Please select a KPI/Metric first', 'warning');
-      setShowKPISelector(true);
-      return;
-    }
-
-    setRunningMSA(true);
-
-    try {
-      const repeatability = parseFloat(Math.max(2, baselineStats.stdDev * 0.55).toFixed(1));
-      const reproducibility = parseFloat(Math.max(1, dataDiagnostics.missingValues * 0.6 + dataDiagnostics.outliers * 0.35).toFixed(1));
-      const gageRR = parseFloat(Math.min(99, repeatability + reproducibility).toFixed(1));
-      const partVariation = parseFloat(Math.max(0, 100 - gageRR).toFixed(1));
-      const ndc = Math.max(1, Math.round(partVariation / Math.max(gageRR, 1)));
-      const operators = variabilityData.slice(0, 3).map((segment, index) => ({
-        name: `${segment.department} ${segment.shift}`,
-        bias: parseFloat((((segment.avgWaitTime - baselineStats.mean) / Math.max(baselineStats.mean || 1, 1)) * 2).toFixed(2)),
-        variance: parseFloat(segment.variance.toFixed(1)),
-      }));
-
-      setMSAResults({
-        gageRR,
-        repeatability,
-        reproducibility,
-        partVariation,
-        ndc,
-        operators: operators.length > 0 ? operators : [
-          { name: 'Recent Observations', bias: 0, variance: parseFloat(baselineStats.stdDev.toFixed(1)) },
-        ],
-      });
-
-      setHeaderMetrics((prev) => ({
-        ...prev,
-        measurementReliability: parseFloat(Math.max(0, (100 - gageRR)).toFixed(0)),
-      }));
-    } finally {
-      setRunningMSA(false);
-    }
+  // Real crossed Gage R&R from a study the user enters (parts × operators × trials).
+  const handleGageResult = (study: GageRRResult) => {
+    const grand = study.operatorMeans.reduce((sum, o) => sum + o.mean, 0) / study.operatorMeans.length;
+    setMSAResults({
+      gageRR: parseFloat(study.gageRRPct.toFixed(1)),
+      repeatability: parseFloat(study.repeatabilityPct.toFixed(1)),
+      reproducibility: parseFloat(study.reproducibilityPct.toFixed(1)),
+      partVariation: parseFloat(study.partToPartPct.toFixed(1)),
+      ndc: study.ndc,
+      operators: study.operatorMeans.map((o) => ({
+        name: o.operator,
+        bias: parseFloat((o.mean - grand).toFixed(4)),
+        variance: parseFloat(o.sd.toFixed(4)),
+      })),
+      study,
+    });
+    setHeaderMetrics((prev) => ({ ...prev, measurementReliability: parseFloat(study.gageRRPct.toFixed(1)) }));
   };
 
   const handleCalculateCapability = () => {
     if (!selectedKPI) {
-      addToast('⚠️ Please select a KPI/Metric first', 'warning');
+      addToast('Please select a KPI or metric first', 'warning');
       setShowKPISelector(true);
       return;
     }
-
-    const mean = baselineStats.mean;
-    const stdDev = baselineStats.stdDev;
-    const { lsl, target, usl } = specLimits;
-
-    const cp = (usl - lsl) / (6 * stdDev);
-    const cpk = Math.min((usl - mean) / (3 * stdDev), (mean - lsl) / (3 * stdDev));
-    const pp = cp;
-    const ppk = cpk;
-    const sigmaLevel = cpk * 3;
-    const zUpper = stdDev > 0 ? (usl - mean) / stdDev : 0;
-    const zLower = stdDev > 0 ? (mean - lsl) / stdDev : 0;
-    const yieldPercent = parseFloat((Math.max(0, Math.min(1, normalCdf(zUpper) + normalCdf(zLower) - 1)) * 100).toFixed(2));
-    const dpmo = Math.max(0, Math.round((1 - (yieldPercent / 100)) * 1000000));
-
-    const results: CapabilityResults = {
-      cp: parseFloat(cp.toFixed(2)),
-      cpk: parseFloat(cpk.toFixed(2)),
-      pp: parseFloat(pp.toFixed(2)),
-      ppk: parseFloat(ppk.toFixed(2)),
-      sigmaLevel: parseFloat(sigmaLevel.toFixed(1)),
-      dpmo,
-      yield: yieldPercent,
-      status: cpk >= 1.33 ? 'capable' : cpk >= 1.0 ? 'marginal' : 'incapable'
-    };
-
-    setCapabilityResults(results);
+    const lsl = Number.isFinite(specLimits.lsl) ? specLimits.lsl : null;
+    const usl = Number.isFinite(specLimits.usl) ? specLimits.usl : null;
+    try {
+      const c = processCapability(baselineValues, lsl, usl);
+      const index = c.cpk ?? c.ppk ?? 0;
+      const results: CapabilityResults = {
+        cp: c.cp === null ? NaN : parseFloat(c.cp.toFixed(2)),
+        cpk: c.cpk === null ? NaN : parseFloat(c.cpk.toFixed(2)),
+        pp: c.pp === null ? NaN : parseFloat(c.pp.toFixed(2)),
+        ppk: c.ppk === null ? NaN : parseFloat(c.ppk.toFixed(2)),
+        sigmaLevel: parseFloat(c.sigmaLevel.toFixed(2)),
+        dpmo: Math.round(c.expectedPpm),
+        observedPpm: Math.round(c.observedPpm),
+        yield: parseFloat(c.yieldPercent.toFixed(3)),
+        n: c.n,
+        status: index >= 1.33 ? 'capable' : index >= 1.0 ? 'marginal' : 'incapable'
+      };
+      setCapabilityResults(results);
+      setHeaderMetrics((prev) => ({ ...prev, sigmaLevel: results.sigmaLevel }));
+    } catch (e) {
+      addToast(e instanceof Error ? e.message : 'Capability could not be calculated', 'warning');
+    }
   };
 
   const handleRecalculateBaseline = () => {
@@ -575,20 +563,20 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
 
           <div className="bg-white rounded-lg border border-slate-200 p-4">
             <div className="text-xs text-slate-600 mb-1">Data Quality</div>
-            <div className="text-2xl font-bold text-emerald-600">{headerMetrics.dataQuality}</div>
-            <div className="text-xs text-emerald-500 mt-1">Excellent</div>
+            <div className="text-2xl font-bold text-emerald-600">{selectedKPI ? headerMetrics.dataQuality : '—'}</div>
+            <div className="text-xs text-emerald-500 mt-1">{!selectedKPI ? 'Select a metric' : headerMetrics.dataQuality >= 90 ? 'Good' : headerMetrics.dataQuality >= 75 ? 'Fair' : 'Needs attention'}</div>
           </div>
 
           <div className="bg-white rounded-lg border border-slate-200 p-4">
-            <div className="text-xs text-slate-600 mb-1">Reliability</div>
-            <div className="text-2xl font-bold text-blue-600">{headerMetrics.measurementReliability}</div>
-            <div className="text-xs text-blue-500 mt-1">MSA Score</div>
+            <div className="text-xs text-slate-600 mb-1">Gage R&amp;R</div>
+            <div className="text-2xl font-bold text-blue-600">{headerMetrics.measurementReliability === null ? '—' : `${headerMetrics.measurementReliability}%`}</div>
+            <div className="text-xs text-blue-500 mt-1">{headerMetrics.measurementReliability === null ? 'Run a study' : '% study variation'}</div>
           </div>
 
           <div className="bg-white rounded-lg border border-slate-200 p-4">
             <div className="text-xs text-slate-600 mb-1">Sigma Level</div>
-            <div className="text-2xl font-bold text-purple-600">{headerMetrics.sigmaLevel}σ</div>
-            <div className="text-xs text-purple-500 mt-1">Capability</div>
+            <div className="text-2xl font-bold text-purple-600">{headerMetrics.sigmaLevel === null ? '—' : `${headerMetrics.sigmaLevel}σ`}</div>
+            <div className="text-xs text-purple-500 mt-1">{headerMetrics.sigmaLevel === null ? 'Run capability' : 'Short-term (1.5σ shift)'}</div>
           </div>
         </div>
 
@@ -639,7 +627,7 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
               {/* Quick Actions */}
               <div className="grid grid-cols-3 gap-4">
                 <button
-                  onClick={handleRunMSA}
+                  onClick={() => setActivePanel('msa')}
                   className="p-6 bg-gradient-to-br from-purple-50 to-indigo-50 rounded-xl border-2 border-purple-200 hover:shadow-lg transition-all text-left"
                 >
                   <div className="w-12 h-12 bg-purple-600 rounded-lg flex items-center justify-center mb-4">
@@ -833,45 +821,29 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
                   </button>
                 </div>
               ) : !msaResults ? (
-                <div className="text-center py-12">
-                  <div className="w-20 h-20 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <i className="ri-ruler-line text-purple-600 text-4xl"></i>
-                  </div>
-                  <h3 className="text-xl font-bold text-slate-900 mb-2">Ready to Run MSA Study</h3>
-                  <p className="text-slate-600 mb-6">Validate measurement system for: <strong>{selectedKPI.name}</strong></p>
-                  <button
-                    onClick={handleRunMSA}
-                    disabled={runningMSA}
-                    className="px-6 py-3 rounded-lg font-semibold transition-colors disabled:opacity-50 bg-cyan-700 hover:bg-cyan-800 text-white"
-                  >
-                    {runningMSA ? (
-                      <>
-                        <i className="ri-loader-4-line animate-spin mr-2"></i>
-                        Running MSA Study...
-                      </>
-                    ) : (
-                      <>
-                        <i className="ri-play-line mr-2"></i>
-                        Run MSA Study
-                      </>
-                    )}
-                  </button>
-                </div>
+                <GageRRStudy onResult={handleGageResult} />
               ) : (
                 <div className="space-y-6">
                   {/* MSA Results Header */}
                   <div className="bg-gradient-to-br from-purple-50 to-indigo-50 rounded-xl border-2 border-purple-200 p-6">
                     <div className="flex items-center justify-between">
                       <div>
-                        <h3 className="text-xl font-bold text-slate-900 mb-1">MSA Results: {selectedKPI.name}</h3>
-                        <p className="text-sm text-slate-600">Measurement System Analysis completed</p>
+                        <h3 className="text-xl font-bold text-slate-900 mb-1">Gage R&amp;R: {selectedKPI.name}</h3>
+                        <p className="text-sm text-slate-600">
+                          {msaResults.study
+                            ? `Crossed ANOVA · ${msaResults.study.parts} parts × ${msaResults.study.operators} operators × ${msaResults.study.trials} trials · % of study variation`
+                            : 'Measurement System Analysis'}
+                        </p>
+                        <button type="button" onClick={() => setMSAResults(null)} className="mt-2 text-xs font-medium text-cyan-700 hover:text-cyan-900 cursor-pointer">
+                          Enter a new study
+                        </button>
                       </div>
                       <span className={`px-4 py-2 rounded-full text-sm font-bold ${
                         msaResults.gageRR < 10 ? 'bg-emerald-600 text-white' :
                         msaResults.gageRR < 30 ? 'bg-amber-600 text-white' :
                         'bg-rose-600 text-white'
                       }`}>
-                        {msaResults.gageRR < 10 ? 'EXCELLENT' : msaResults.gageRR < 30 ? 'ACCEPTABLE' : 'NEEDS IMPROVEMENT'}
+                        {msaResults.gageRR < 10 ? 'ACCEPTABLE' : msaResults.gageRR < 30 ? 'MARGINAL' : 'UNACCEPTABLE'}
                       </span>
                     </div>
                   </div>
@@ -942,30 +914,67 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
 
                   {/* Operator Performance */}
                   <div className="bg-white rounded-xl border border-slate-200 p-6">
-                    <h3 className="text-lg font-bold text-slate-900 mb-4">Operator Performance</h3>
+                    <h3 className="text-lg font-bold text-slate-900 mb-4">Operators</h3>
                     <div className="space-y-3">
                       {msaResults.operators.map((op, idx) => (
                         <div key={idx} className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
                           <div className="flex items-center gap-3">
                             <div className="w-10 h-10 bg-indigo-100 rounded-full flex items-center justify-center font-bold text-indigo-700">
-                              {op.name.charAt(op.name.length - 1)}
+                              {op.name.slice(0, 2)}
                             </div>
                             <div>
                               <div className="font-semibold text-slate-900">{op.name}</div>
-                              <div className="text-sm text-slate-600">Bias: {op.bias} | Variance: {op.variance}</div>
+                              <div className="text-sm text-slate-600">Mean vs all operators: {op.bias > 0 ? '+' : ''}{op.bias} · Standard deviation: {op.variance}</div>
                             </div>
                           </div>
-                          <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                            Math.abs(op.bias) < 0.5 && op.variance < 2.5
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : 'bg-amber-100 text-amber-700'
-                          }`}>
-                            {Math.abs(op.bias) < 0.5 && op.variance < 2.5 ? 'GOOD' : 'NEEDS TRAINING'}
-                          </span>
+
                         </div>
                       ))}
                     </div>
                   </div>
+
+                  {msaResults.study && (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      <div className="bg-white rounded-xl border border-slate-200 p-5 overflow-x-auto">
+                        <h3 className="text-base font-semibold text-slate-900 mb-3">Variance components</h3>
+                        <table className="w-full text-sm">
+                          <thead><tr className="text-left text-slate-500 border-b border-slate-200"><th className="py-2 pr-2 font-medium">Source</th><th className="py-2 px-2 font-medium text-right">Variance</th><th className="py-2 px-2 font-medium text-right">% Contribution</th><th className="py-2 pl-2 font-medium text-right">% Study var</th></tr></thead>
+                          <tbody>
+                            {msaResults.study.components.map((c) => (
+                              <tr key={c.source} className="border-b border-slate-100 last:border-0">
+                                <td className="py-1.5 pr-2 text-slate-800">{c.source}</td>
+                                <td className="py-1.5 px-2 text-right tabular-nums">{c.variance.toPrecision(4)}</td>
+                                <td className="py-1.5 px-2 text-right tabular-nums">{c.contributionPct.toFixed(2)}</td>
+                                <td className="py-1.5 pl-2 text-right tabular-nums">{c.studyVarPct.toFixed(2)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="bg-white rounded-xl border border-slate-200 p-5 overflow-x-auto">
+                        <h3 className="text-base font-semibold text-slate-900 mb-1">ANOVA</h3>
+                        <p className="text-xs text-slate-500 mb-3">
+                          Part × Operator interaction p = {msaResults.study.interactionPValue.toFixed(3)}
+                          {msaResults.study.interactionIncluded ? ' (kept in the model)' : ' (above 0.05, pooled into repeatability)'}
+                        </p>
+                        <table className="w-full text-sm">
+                          <thead><tr className="text-left text-slate-500 border-b border-slate-200"><th className="py-2 pr-2 font-medium">Source</th><th className="py-2 px-2 font-medium text-right">DF</th><th className="py-2 px-2 font-medium text-right">SS</th><th className="py-2 px-2 font-medium text-right">MS</th><th className="py-2 px-2 font-medium text-right">F</th><th className="py-2 pl-2 font-medium text-right">p</th></tr></thead>
+                          <tbody>
+                            {msaResults.study.anova.map((r) => (
+                              <tr key={r.source} className="border-b border-slate-100 last:border-0">
+                                <td className="py-1.5 pr-2 text-slate-800">{r.source}</td>
+                                <td className="py-1.5 px-2 text-right tabular-nums">{r.df}</td>
+                                <td className="py-1.5 px-2 text-right tabular-nums">{r.ss.toPrecision(4)}</td>
+                                <td className="py-1.5 px-2 text-right tabular-nums">{r.ms.toPrecision(4)}</td>
+                                <td className="py-1.5 px-2 text-right tabular-nums">{r.f === null ? '' : r.f.toFixed(2)}</td>
+                                <td className="py-1.5 pl-2 text-right tabular-nums">{r.p === null ? '' : r.p < 0.001 ? '<0.001' : r.p.toFixed(3)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
 
                   {/* NDC Score */}
                   <div className="bg-gradient-to-br from-teal-50 to-emerald-50 rounded-xl border-2 border-teal-200 p-6">
@@ -994,13 +1003,13 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
                         <i className="ri-brain-line text-white text-2xl"></i>
                       </div>
                       <div>
-                        <h4 className="font-bold text-slate-900 mb-2">Sigma AI – MSA Interpretation</h4>
+                        <h4 className="font-bold text-slate-900 mb-2">Interpretation</h4>
                         <p className="text-sm text-slate-700">
-                          {msaResults.gageRR < 10 
-                            ? 'Excellent measurement system. Less than 10% of variation comes from measurement error. System is highly reliable for process improvement work.'
-                            : msaResults.gageRR < 30
-                            ? 'Acceptable measurement system for most applications. Consider improvements if higher precision is needed for critical decisions.'
-                            : 'Measurement variation exceeds 15%. Investigate intake coding consistency and operator training. Consider equipment calibration review.'}
+                          {msaResults.gageRR < 10
+                            ? `The measurement system accounts for ${msaResults.gageRR}% of the study variation (under 10%), which AIAG guidance treats as acceptable.`
+                            : msaResults.gageRR <= 30
+                            ? `The measurement system accounts for ${msaResults.gageRR}% of the study variation (10–30%). AIAG guidance treats this as marginal: acceptable for some uses depending on cost and importance.`
+                            : `The measurement system accounts for ${msaResults.gageRR}% of the study variation (over 30%), which AIAG guidance treats as unacceptable. Reduce ${msaResults.repeatability >= msaResults.reproducibility ? 'repeatability error (the gauge or method itself)' : 'reproducibility error (differences between operators)'} first.`}
                         </p>
                       </div>
                     </div>
@@ -1098,7 +1107,7 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
                 <div className="bg-gradient-to-br from-rose-50 to-red-50 rounded-xl border-2 border-rose-200 p-6">
                   <div className="text-sm font-medium text-slate-700 mb-2">DPMO</div>
                   <div className="text-4xl font-bold text-rose-600 mb-1">{capabilityResults ? capabilityResults.dpmo.toLocaleString() : '--'}</div>
-                  <div className="text-xs text-slate-600">Defects per million opportunities</div>
+                  <div className="text-xs text-slate-600">Expected per million (normal model)</div>
                 </div>
 
                 <div className="bg-gradient-to-br from-amber-50 to-orange-50 rounded-xl border-2 border-amber-200 p-6">
@@ -1108,9 +1117,9 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
                 </div>
 
                 <div className="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-xl border-2 border-emerald-200 p-6">
-                  <div className="text-sm font-medium text-slate-700 mb-2">Financial Leakage</div>
-                  <div className="text-4xl font-bold text-emerald-600 mb-1">${(((capabilityResults ? capabilityResults.dpmo : 0) / 1000000) * 850000).toFixed(0)}</div>
-                  <div className="text-xs text-slate-600">Annual cost estimate</div>
+                  <div className="text-sm font-medium text-slate-700 mb-2">Observed out of spec</div>
+                  <div className="text-4xl font-bold text-emerald-600 mb-1">{capabilityResults?.observedPpm !== undefined ? capabilityResults.observedPpm.toLocaleString() : '--'}</div>
+                  <div className="text-xs text-slate-600">Parts per million in your data</div>
                 </div>
               </div>
             </div>
@@ -1134,7 +1143,7 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
                         <label className="block text-xs text-slate-600 mb-1">LSL</label>
                         <input
                           type="number"
-                          value={specLimits.lsl}
+                          value={Number.isFinite(specLimits.lsl) ? specLimits.lsl : ''}
                           onChange={(e) => setSpecLimits({ ...specLimits, lsl: parseFloat(e.target.value) })}
                           className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                         />
@@ -1143,7 +1152,7 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
                         <label className="block text-xs text-slate-600 mb-1">Target</label>
                         <input
                           type="number"
-                          value={specLimits.target}
+                          value={Number.isFinite(specLimits.target) ? specLimits.target : ''}
                           onChange={(e) => setSpecLimits({ ...specLimits, target: parseFloat(e.target.value) })}
                           className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                         />
@@ -1152,7 +1161,7 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
                         <label className="block text-xs text-slate-600 mb-1">USL</label>
                         <input
                           type="number"
-                          value={specLimits.usl}
+                          value={Number.isFinite(specLimits.usl) ? specLimits.usl : ''}
                           onChange={(e) => setSpecLimits({ ...specLimits, usl: parseFloat(e.target.value) })}
                           className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                         />
@@ -1195,26 +1204,26 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
                   <div className="grid grid-cols-4 gap-4">
                     <div className="bg-white rounded-lg border border-slate-200 p-6">
                       <div className="text-sm text-slate-600 mb-1">Cp</div>
-                      <div className="text-3xl font-bold text-slate-900 mb-1">{capabilityResults.cp}</div>
-                      <div className="text-xs text-slate-600">Potential capability</div>
+                      <div className="text-3xl font-bold text-slate-900 mb-1">{Number.isFinite(capabilityResults.cp) ? capabilityResults.cp : '—'}</div>
+                      <div className="text-xs text-slate-600">Within-process (MR̄/1.128)</div>
                     </div>
 
                     <div className="bg-white rounded-lg border border-slate-200 p-6">
                       <div className="text-sm text-slate-600 mb-1">Cpk</div>
-                      <div className="text-3xl font-bold text-teal-600 mb-1">{capabilityResults.cpk}</div>
-                      <div className="text-xs text-slate-600">Actual capability</div>
+                      <div className="text-3xl font-bold text-teal-600 mb-1">{Number.isFinite(capabilityResults.cpk) ? capabilityResults.cpk : '—'}</div>
+                      <div className="text-xs text-slate-600">Within, nearest spec</div>
                     </div>
 
                     <div className="bg-white rounded-lg border border-slate-200 p-6">
                       <div className="text-sm text-slate-600 mb-1">Pp</div>
-                      <div className="text-3xl font-bold text-slate-900 mb-1">{capabilityResults.pp}</div>
-                      <div className="text-xs text-slate-600">Performance potential</div>
+                      <div className="text-3xl font-bold text-slate-900 mb-1">{Number.isFinite(capabilityResults.pp) ? capabilityResults.pp : '—'}</div>
+                      <div className="text-xs text-slate-600">Overall (sample SD)</div>
                     </div>
 
                     <div className="bg-white rounded-lg border border-slate-200 p-6">
                       <div className="text-sm text-slate-600 mb-1">Ppk</div>
-                      <div className="text-3xl font-bold text-slate-900 mb-1">{capabilityResults.ppk}</div>
-                      <div className="text-xs text-slate-600">Performance actual</div>
+                      <div className="text-3xl font-bold text-slate-900 mb-1">{Number.isFinite(capabilityResults.ppk) ? capabilityResults.ppk : '—'}</div>
+                      <div className="text-xs text-slate-600">Overall, nearest spec</div>
                     </div>
                   </div>
 
@@ -1223,13 +1232,13 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
                     <div className="bg-gradient-to-br from-purple-50 to-indigo-50 rounded-xl border-2 border-purple-200 p-6">
                       <div className="text-sm font-medium text-slate-700 mb-2">Sigma Level</div>
                       <div className="text-5xl font-bold text-purple-600 mb-1">{capabilityResults.sigmaLevel}σ</div>
-                      <div className="text-xs text-slate-600">Process capability</div>
+                      <div className="text-xs text-slate-600">Short-term, 1.5σ shift convention</div>
                     </div>
 
                     <div className="bg-gradient-to-br from-rose-50 to-red-50 rounded-xl border-2 border-rose-200 p-6">
                       <div className="text-sm font-medium text-slate-700 mb-2">DPMO</div>
                       <div className="text-5xl font-bold text-rose-600 mb-1">{capabilityResults.dpmo.toLocaleString()}</div>
-                      <div className="text-xs text-slate-600">Defects per million</div>
+                      <div className="text-xs text-slate-600">Expected parts per million out of spec</div>
                     </div>
 
                     <div className="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-xl border-2 border-emerald-200 p-6">
@@ -1246,13 +1255,13 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
                         <i className="ri-brain-line text-white text-2xl"></i>
                       </div>
                       <div>
-                        <h4 className="font-bold text-slate-900 mb-2">Sigma AI – Capability Interpretation</h4>
+                        <h4 className="font-bold text-slate-900 mb-2">Interpretation</h4>
                         <p className="text-sm text-slate-700">
                           {capabilityResults.status === 'capable'
-                            ? `Excellent process capability (Cpk = ${capabilityResults.cpk}). Process is stable and consistently meets specifications. Continue monitoring to maintain performance.`
+                            ? `Cpk ${capabilityResults.cpk} is at or above 1.33, the usual benchmark for a capable process. Capability assumes the process is stable, so confirm it on the control chart.`
                             : capabilityResults.status === 'marginal'
-                            ? `Marginal capability (Cpk = ${capabilityResults.cpk}). Process meets specifications but has little margin for error. Consider process improvements to increase robustness.`
-                            : `Current Cpk of ${capabilityResults.cpk} indicates process incapable of meeting target threshold. Immediate action required: reduce variation or adjust specifications.`}
+                            ? `Cpk ${capabilityResults.cpk} is between 1.0 and 1.33: the process fits inside the specification with little margin. ${Number.isFinite(capabilityResults.cp) && capabilityResults.cp - capabilityResults.cpk > 0.2 ? 'Cp is noticeably higher than Cpk, so centring the process would help.' : 'Reducing variation is the main lever.'}`
+                            : `Cpk ${capabilityResults.cpk} is below 1.0: the process spread does not fit inside the specification. ${Number.isFinite(capabilityResults.cp) && capabilityResults.cp >= 1 ? 'Cp is at least 1, so the spread would fit if the process were centred.' : 'Variation needs to come down, or the specification reviewed.'}`}
                         </p>
                       </div>
                     </div>
@@ -1374,6 +1383,20 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
           }}
           onClose={() => setShowKPISelector(false)}
         />
+      )}
+
+      {toast && (
+        <div
+          role={toast.type === 'error' || toast.type === 'warning' ? 'alert' : 'status'}
+          className={`fixed bottom-6 right-6 z-50 max-w-sm px-4 py-3 rounded-lg shadow-lg text-sm font-medium border ${
+            toast.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+              : toast.type === 'error' ? 'bg-rose-50 text-rose-800 border-rose-200'
+              : toast.type === 'warning' ? 'bg-amber-50 text-amber-900 border-amber-200'
+              : 'bg-white text-slate-800 border-slate-200'
+          }`}
+        >
+          {toast.message}
+        </div>
       )}
     </div>
   );

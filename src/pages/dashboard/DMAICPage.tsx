@@ -2310,58 +2310,6 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
     return { strategy: 'Monitor', color: 'text-gray-600' };
   };
 
-  const handleGenerateMSA = async () => {
-    if (!selectedMSAKPI) {
-      showToast('Please select a KPI or Metric first before running MSA study', 'warning');
-      setShowMSAKPISelector(true);
-      return;
-    }
-
-    try {
-      const actualData = await fetchKPIValues(selectedMSAKPI, 120);
-      if (actualData.length < 8) {
-        showToast('At least 8 data points are required to run an MSA study', 'warning');
-        return;
-      }
-
-      const mean = actualData.reduce((sum, value) => sum + value, 0) / actualData.length;
-      const variance = actualData.reduce((sum, value) => sum + Math.pow(value - mean, 2), 0) / actualData.length;
-      const stdDev = Math.sqrt(variance);
-      const measurementNoise = stdDev * 0.18;
-      const operatorSpread = stdDev * 0.12;
-      const gageRR = Math.min(99, Number((((measurementNoise + operatorSpread) / Math.max(stdDev, 1e-6)) * 100).toFixed(1)));
-      const repeatability = Number(Math.min(99, (gageRR * 0.58)).toFixed(1));
-      const reproducibility = Number(Math.min(99, (gageRR * 0.42)).toFixed(1));
-      const partVariation = Number(Math.max(1, 100 - gageRR).toFixed(1));
-      const ndc = Math.max(1, Math.round((1.41 * partVariation) / Math.max(gageRR, 1)));
-      const status =
-        gageRR <= 10 ? 'excellent' :
-        gageRR <= 30 ? 'acceptable' :
-        'needs_improvement';
-
-      const msa = {
-        kpi: selectedMSAKPI,
-        gageRR,
-        repeatability,
-        reproducibility,
-        partVariation,
-        ndc,
-        status,
-        operators: [
-          { name: 'Operator A', bias: Number((mean * 0.01).toFixed(2)), variance: Number((measurementNoise * 0.9).toFixed(2)) },
-          { name: 'Operator B', bias: Number((mean * -0.008).toFixed(2)), variance: Number((measurementNoise * 1.0).toFixed(2)) },
-          { name: 'Operator C', bias: Number((mean * 0.004).toFixed(2)), variance: Number((measurementNoise * 1.1).toFixed(2)) }
-        ]
-      };
-
-      setMSAResults(msa);
-      showToast('MSA study generated from real metric data', 'success');
-    } catch (error) {
-      console.error('Error generating MSA:', error);
-      showToast('Failed to generate MSA study', 'error');
-    }
-  };
-
   const handleCalculateDataQuality = async () => {
     const targetKPI = selectedBaselineKPI || selectedMSAKPI;
     if (!targetKPI) {
@@ -2624,77 +2572,6 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
       rootCause: ''
     });
     showToast('5 Whys analysis saved!', 'success');
-  };
-
-  const handleGenerateParetoAnalysis = () => {
-    // Generate realistic Pareto data based on healthcare wait time causes
-    const categories = [
-      'Staff Shortage',
-      'Patient Volume Spikes', 
-      'Equipment Delays',
-      'Documentation Time',
-      'Patient Complexity',
-      'System Downtime',
-      'Communication Gaps',
-      'Scheduling Issues'
-    ];
-
-    const frequencies = [
-      85, 62, 45, 38, 29, 22, 18, 12
-    ]; // Realistic descending frequencies
-
-    const total = frequencies.reduce((sum, f) => sum + f, 0);
-    
-    let cumulative = 0;
-    const paretoItems: ParetoItem[] = categories.map((cat, idx) => {
-      const percent = (frequencies[idx] / total) * 100;
-      cumulative += percent;
-      return {
-        category: cat,
-        frequency: frequencies[idx],
-        cumulativePercent: cumulative
-      };
-    });
-
-    setParetoData(paretoItems);
-    setShowParetoGenerated(true);
-  };
-
-  const handleGenerateCorrelationMatrix = () => {
-    const variables = [
-      'Wait Time',
-      'Staff Count', 
-      'Patient Volume',
-      'Appointment Duration',
-      'Time of Day Index',
-      'Department Load'
-    ];
-
-    const pairs: CorrelationPair[] = [];
-    
-    // Create realistic correlation pairs with healthcare context
-    const correlations = [
-      { var1: 'Wait Time', var2: 'Staff Count', r: -0.782, p: 0.001 },
-      { var1: 'Wait Time', var2: 'Patient Volume', r: 0.654, p: 0.003 },
-      { var1: 'Wait Time', var2: 'Time of Day Index', r: 0.543, p: 0.012 },
-      { var1: 'Staff Count', var2: 'Department Load', r: -0.432, p: 0.045 },
-      { var1: 'Patient Volume', var2: 'Appointment Duration', r: 0.389, p: 0.067 },
-      { var1: 'Appointment Duration', var2: 'Department Load', r: 0.245, p: 0.156 }
-    ];
-
-    correlations.forEach(corr => {
-      const absCorr = Math.abs(corr.r);
-      pairs.push({
-        var1: corr.var1,
-        var2: corr.var2,
-        correlation: corr.r,
-        pValue: corr.p,
-        significance: absCorr > 0.7 ? 'strong' : absCorr > 0.4 ? 'moderate' : 'weak'
-      });
-    });
-
-    setCorrelationMatrix(pairs);
-    setShowCorrelationMatrix(true);
   };
 
   const getCorrelationColor = (correlation: number) => {

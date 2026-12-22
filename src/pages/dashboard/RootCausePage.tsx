@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import ParetoEditor, { type ParetoCause } from '../../components/feature/ParetoEditor';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, LineChart, Line, PieChart, Pie, Cell, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from 'recharts';
@@ -220,10 +221,11 @@ export default function RootCausePage() {
       description: 'Template for analyzing revenue loss and cost overruns',
       type: 'pareto',
       priority: 'critical',
+      // Cause names only; counts come from your own data.
       sample_causes: [
-        { cause: 'Process inefficiency', frequency: 45, cost: 120000 },
-        { cause: 'Resource waste', frequency: 30, cost: 85000 },
-        { cause: 'Quality issues', frequency: 20, cost: 65000 }
+        { cause: 'Process inefficiency', frequency: 0 },
+        { cause: 'Resource waste', frequency: 0 },
+        { cause: 'Quality issues', frequency: 0 }
       ]
     },
     {
@@ -344,15 +346,10 @@ export default function RootCausePage() {
   };
 
   const generateAdvancedParetoData = (template?: any) => {
-    const defaultCauses = template?.sample_causes || [
-      { cause: 'Defective Materials', frequency: 45, percentage: 35, cost: 125000 },
-      { cause: 'Machine Malfunction', frequency: 30, percentage: 58, cost: 95000 },
-      { cause: 'Operator Error', frequency: 20, percentage: 74, cost: 65000 },
-      { cause: 'Poor Training', frequency: 15, percentage: 85, cost: 45000 },
-      { cause: 'Environmental Factors', frequency: 10, percentage: 93, cost: 25000 },
-      { cause: 'Other', frequency: 9, percentage: 100, cost: 15000 }
-    ];
-    return { causes: defaultCauses };
+    // Start with the template's cause names (if any) and no counts: the user
+    // enters real counts or counts them from a dataset column.
+    const names: string[] = (template?.sample_causes || []).map((c: { cause: string }) => c.cause);
+    return { causes: names.map((cause) => ({ cause, frequency: 0 })) };
   };
 
   // Insights are derived from this analysis and the organization's other
@@ -2533,74 +2530,29 @@ export default function RootCausePage() {
                   </div>
                 )}
 
-                {/* Enhanced Pareto Analysis */}
-                {selectedAnalysis.analysis_type === 'pareto' && selectedAnalysis.causes?.causes && (
+                {/* Pareto Analysis */}
+                {selectedAnalysis.analysis_type === 'pareto' && (
                   <div className="bg-gray-50 rounded-lg p-6">
-                    <h3 className="font-semibold text-gray-900 mb-4">Advanced Pareto Analysis</h3>
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                      <div>
-                        <h4 className="font-medium text-gray-900 mb-3">Frequency & Cost Analysis</h4>
-                        <div className="h-80">
-                          <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={selectedAnalysis.causes.causes}>
-                              <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-                              <XAxis dataKey="cause" tick={{ fontSize: 11 }} angle={-45} textAnchor="end" height={100} />
-                              <YAxis yAxisId="left" tick={{ fontSize: 11 }} />
-                              <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11 }} />
-                              <Tooltip formatter={(value, name) => [
-                                name === 'cost' ? `$${value.toLocaleString()}` : value,
-                                name === 'cost' ? 'Cost Impact' : 'Frequency'
-                              ]} />
-                              <Bar yAxisId="left" dataKey="frequency" fill="#14B8A6" name="frequency" />
-                              <Bar yAxisId="right" dataKey="cost" fill="#3B82F6" name="cost" />
-                            </BarChart>
-                          </ResponsiveContainer>
-                        </div>
-                      </div>
-                      
-                      <div>
-                        <h4 className="font-medium text-gray-900 mb-3">80/20 Analysis</h4>
-                        <div className="bg-white rounded-lg p-4">
-                          <table className="w-full text-sm">
-                            <thead>
-                              <tr className="border-b border-gray-200">
-                                <th className="text-left py-2">Cause</th>
-                                <th className="text-right py-2">Frequency</th>
-                                <th className="text-right py-2">Cost</th>
-                                <th className="text-right py-2">Cumulative %</th>
-                                <th className="text-center py-2">Priority</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {selectedAnalysis.causes.causes.map((cause: any, idx: number) => (
-                                <tr key={idx} className="border-b border-gray-100">
-                                  <td className="py-2">{cause.cause}</td>
-                                  <td className="text-right py-2">{cause.frequency}</td>
-                                  <td className="text-right py-2">${cause.cost?.toLocaleString() || 'N/A'}</td>
-                                  <td className="text-right py-2">{cause.percentage}%</td>
-                                  <td className="text-center py-2">
-                                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                                      cause.percentage <= 80 ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600'
-                                    }`}>
-                                      {cause.percentage <= 80 ? 'High' : 'Low'}
-                                    </span>
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                        
-                        <div className="mt-4 p-4 bg-yellow-50 rounded-lg">
-                          <h5 className="font-medium text-yellow-800 mb-2">Key Insights:</h5>
-                          <ul className="text-sm text-yellow-700 space-y-1">
-                            <li>• Top {selectedAnalysis.causes.causes.filter((c: any) => c.percentage <= 80).length} causes account for 80% of issues</li>
-                            <li>• Focus efforts on high-frequency, high-cost items first</li>
-                            <li>• Monitor low-frequency causes for trend changes</li>
-                          </ul>
-                        </div>
-                      </div>
-                    </div>
+                    <h3 className="font-semibold text-gray-900 mb-1">Pareto Analysis</h3>
+                    <p className="text-sm text-gray-600 mb-4">Record how often each cause occurs. The chart sorts them and highlights the few that make up 80% of occurrences.</p>
+                    <ParetoEditor
+                      key={selectedAnalysis.id}
+                      organizationId={organizationId}
+                      initial={(selectedAnalysis.causes?.causes as ParetoCause[]) || []}
+                      onSave={async (causes) => {
+                        const { error } = await supabase
+                          .from('root_cause_analyses')
+                          .update({ causes: { causes } })
+                          .eq('id', selectedAnalysis.id);
+                        if (error) {
+                          showToast('Could not save the Pareto analysis', 'error');
+                          return;
+                        }
+                        setSelectedAnalysis({ ...selectedAnalysis, causes: { causes } } as typeof selectedAnalysis);
+                        loadAnalyses();
+                        showToast('Pareto analysis saved', 'success');
+                      }}
+                    />
                   </div>
                 )}
               </div>
