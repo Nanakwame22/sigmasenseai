@@ -127,7 +127,9 @@ const DataQualityPage = () => {
       .insert([{
         organization_id: organizationId,
         file_id: newCheck.file_id,
+        name: newCheck.check_name,
         check_name: newCheck.check_name,
+        data_source: 'uploaded_file',
         check_type: newCheck.check_type,
         threshold: newCheck.threshold,
         status: 'pending'

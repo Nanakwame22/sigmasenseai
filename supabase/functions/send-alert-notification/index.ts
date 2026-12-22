@@ -286,6 +286,7 @@ serve(async (req) => {
       organization_id: organizationId,
       user_id: userId,
       action: "notification_sent",
+      entity_type: "alert",
       resource_type: "alert",
       resource_id: alertId,
       new_values: { channels: results, suppressed: shouldSuppress },

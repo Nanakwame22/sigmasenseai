@@ -797,7 +797,7 @@ export default function RootCausePage() {
           description: newAction.description,
           assignee: newAction.assignee,
           due_date: newAction.due_date || null,
-          status: 'pending',
+          status: 'open', // action_items statuses: open / in_progress / completed / blocked / cancelled
           priority: newAction.priority,
           source_type: 'root_cause_analysis',
           source_id: selectedAnalysis.id,
@@ -862,7 +862,7 @@ export default function RootCausePage() {
       const { error: actionError } = await supabase
         .from('action_items')
         .update({
-          status,
+          status: status === 'pending' ? 'open' : status,
           completed_at: status === 'completed' ? new Date().toISOString() : null
         })
         .eq('source_id', selectedAnalysis.id)

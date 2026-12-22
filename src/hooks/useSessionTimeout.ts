@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
+import { getActiveOrganizationId } from '../lib/activeOrganization';
 
 interface UseSessionTimeoutOptions {
   /** Total timeout duration in milliseconds (default: 15 min) */
@@ -31,11 +32,16 @@ export function useSessionTimeout({
   // Log session timeout to audit log (HIPAA requirement)
   const logSessionTimeout = useCallback(async () => {
     if (!user?.id) return;
+    const organizationId = getActiveOrganizationId();
+    if (!organizationId) return; // audit entries belong to an organization
 
     try {
       await supabase.from('audit_logs').insert({
+        organization_id: organizationId,
         user_id: user.id,
         action: 'session_timeout',
+        entity_type: 'user',
+        entity_id: user.id,
         resource_type: 'authentication',
         resource_id: user.id,
         details: {
