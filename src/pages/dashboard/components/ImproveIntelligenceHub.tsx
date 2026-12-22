@@ -2,11 +2,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../contexts/AuthContext';
-import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  BarChart, Bar, Cell, ScatterChart, Scatter, ZAxis, AreaChart, Area,
-  RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar
-} from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, BarChart, Bar, Cell, ScatterChart, Scatter, ZAxis, AreaChart, Area, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from 'recharts';
+import ResponsiveContainer from '../../../components/common/ChartContainer';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 interface Solution {
@@ -515,14 +512,14 @@ export const ImproveIntelligenceHub: React.FC<{ projectId?: string; onSave?: () 
           <div className="flex items-center gap-3">
             <button
               onClick={() => setShowAIPanel(!showAIPanel)}
-              className="px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg font-semibold hover:shadow-lg transition-all whitespace-nowrap cursor-pointer"
+              className="px-4 py-2 rounded-lg font-semibold hover:shadow-lg transition-all whitespace-nowrap cursor-pointer bg-cyan-700 hover:bg-cyan-800 text-white"
             >
               <i className="ri-brain-line mr-2"></i>
               Sigma AI Advisor
             </button>
             <button
               onClick={() => setShowSolutionModal(true)}
-              className="px-4 py-2 bg-gradient-to-r from-teal-600 to-emerald-600 text-white rounded-lg font-semibold hover:shadow-lg transition-all whitespace-nowrap cursor-pointer"
+              className="px-4 py-2 rounded-lg font-semibold hover:shadow-lg transition-all whitespace-nowrap cursor-pointer bg-cyan-700 hover:bg-cyan-800 text-white"
             >
               <i className="ri-add-line mr-2"></i>
               Add Solution
@@ -744,7 +741,7 @@ export const ImproveIntelligenceHub: React.FC<{ projectId?: string; onSave?: () 
                   <i className="ri-lightbulb-line text-6xl text-slate-400 mb-4"></i>
                   <h3 className="text-xl font-bold text-slate-900 mb-2">No Solutions Yet</h3>
                   <p className="text-slate-600 mb-6">Generate AI-powered solutions based on your confirmed root causes</p>
-                  <button onClick={loadSolutions} className="px-6 py-3 bg-gradient-to-r from-teal-600 to-indigo-600 text-white rounded-lg font-semibold hover:shadow-lg transition-all whitespace-nowrap cursor-pointer">
+                  <button onClick={loadSolutions} className="px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition-all whitespace-nowrap cursor-pointer bg-cyan-700 hover:bg-cyan-800 text-white">
                     <i className="ri-magic-line mr-2"></i>Generate AI Solutions
                   </button>
                 </div>
@@ -813,7 +810,7 @@ export const ImproveIntelligenceHub: React.FC<{ projectId?: string; onSave?: () 
                           </button>
                         )}
                         {solution.status === 'approved' && (
-                          <button onClick={() => handleUpdateStatus(solution.id, 'in_pilot')} className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-semibold hover:bg-indigo-700 transition-colors whitespace-nowrap cursor-pointer">
+                          <button onClick={() => handleUpdateStatus(solution.id, 'in_pilot')} className="px-4 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer bg-cyan-700 hover:bg-cyan-800 text-white">
                             <i className="ri-test-tube-line mr-1"></i>Start Pilot
                           </button>
                         )}

@@ -9,7 +9,8 @@ import {
   calculateROI,
 } from '../../../services/impactForecastEngine';
 import type { ImpactScenario, ForecastData, ImpactBreakdown, ROIMetrics } from '../../../services/impactForecastEngine';
-import { LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
+import ResponsiveContainer from '../../../components/common/ChartContainer';
 import { exportToCSV, exportToJSON } from '../../../utils/exportUtils';
 import { addToast } from '../../../hooks/useToast';
 import { AIMEmptyState, AIMMetricTiles, AIMPanel, AIMSectionIntro } from './AIMSectionSystem';
@@ -484,7 +485,7 @@ const ImpactForecastsSection: React.FC = () => {
         actions={
           <button
             onClick={() => setShowExportModal(true)}
-            className="px-4 py-2 bg-gradient-to-r from-ai-500 to-ai-600 text-white text-sm font-semibold rounded-xl hover:shadow-lg transition-all whitespace-nowrap flex items-center gap-2"
+            className="px-4 py-2 from-ai-500 to-ai-600 text-sm font-semibold rounded-xl hover:shadow-lg transition-all whitespace-nowrap flex items-center gap-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300"
           >
             <i className="ri-download-line"></i>
             Export Forecast

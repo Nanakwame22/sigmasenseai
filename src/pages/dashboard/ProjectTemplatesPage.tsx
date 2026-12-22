@@ -322,18 +322,18 @@ export default function ProjectTemplatesPage() {
       {/* Header */}
       <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
         <div className="px-8 py-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h1 className="text-3xl font-bold text-gray-900">Project Templates</h1>
               <p className="text-base text-gray-600 mt-2">Choose a template to kickstart your analytics project</p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               {/* Export Buttons */}
               {filteredTemplates.length > 0 && (
                 <>
                   <button
                     onClick={handleExportPDF}
-                    className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors flex items-center gap-2 whitespace-nowrap"
+                    className="px-4 py-2 rounded-lg transition-colors flex items-center gap-2 whitespace-nowrap bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300"
                     title="Export to PDF"
                   >
                     <i className="ri-file-pdf-line"></i>
@@ -341,7 +341,7 @@ export default function ProjectTemplatesPage() {
                   </button>
                   <button
                     onClick={handleExportCSV}
-                    className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2 whitespace-nowrap"
+                    className="px-4 py-2 rounded-lg transition-colors flex items-center gap-2 whitespace-nowrap bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300"
                     title="Export to CSV"
                   >
                     <i className="ri-file-excel-line"></i>
@@ -349,7 +349,7 @@ export default function ProjectTemplatesPage() {
                   </button>
                   <button
                     onClick={handleExportExcel}
-                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2 whitespace-nowrap"
+                    className="px-4 py-2 rounded-lg transition-colors flex items-center gap-2 whitespace-nowrap bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300"
                     title="Export to Excel"
                   >
                     <i className="ri-file-excel-2-line"></i>

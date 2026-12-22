@@ -4,10 +4,8 @@ import { nlQueryService } from '../../../services/nlQueryService';
 import type { QueryResult, QueryHistory } from '../../../services/nlQueryService';
 import { addToast } from '../../../hooks/useToast';
 import { AIMEmptyState, AIMPanel, AIMSectionIntro } from './AIMSectionSystem';
-import {
-  LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
-  XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
-} from 'recharts';
+import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
+import ResponsiveContainer from '../../../components/common/ChartContainer';
 import { fetchOrgMembership } from '../../../lib/activeOrganization';
 
 // ─── Chart constants ──────────────────────────────────────────────────────────

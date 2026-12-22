@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, LineChart, Line, PieChart, Pie, Cell, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from 'recharts';
+import ResponsiveContainer from '../../components/common/ChartContainer';
 import { useToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { Link } from 'react-router-dom';
@@ -630,7 +631,7 @@ export default function RootCausePage() {
         
         await loadAnalyses();
         setSelectedAnalysis(data[0]);
-        showToast('Premium analysis created successfully!', 'success');
+        showToast('Analysis created', 'success');
       }
     } catch (error) {
       console.error('Error creating analysis:', error);
@@ -1122,7 +1123,7 @@ export default function RootCausePage() {
       {showSuccessMessage && (
         <div className="fixed top-4 right-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg shadow-lg z-50 flex items-center gap-2">
           <i className="ri-checkbox-circle-line text-lg"></i>
-          <span>Premium analysis created successfully!</span>
+          <span>Analysis created</span>
           <button 
             onClick={() => setShowSuccessMessage(false)}
             className="text-green-700 hover:text-green-900"
@@ -1133,15 +1134,15 @@ export default function RootCausePage() {
       )}
 
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Premium Root Cause Analysis</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Root Cause Analysis</h1>
           <p className="text-sm text-gray-600 mt-1">Advanced analytics with AI insights, templates, and collaboration</p>
         </div>
         <div className="flex gap-3">
           <button
             onClick={() => setShowTemplateModal(true)}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2 whitespace-nowrap"
+            className="px-4 py-2 rounded-lg transition-colors flex items-center gap-2 whitespace-nowrap bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300"
           >
             <i className="ri-file-copy-line"></i>
             Templates
@@ -1593,7 +1594,7 @@ export default function RootCausePage() {
                   <button
                     onClick={() => exportAnalysis(analysis)}
                     className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer flex-shrink-0"
-                    title="Export Premium Report"
+                    title="Export report"
                   >
                     <i className="ri-download-line"></i>
                   </button>
@@ -1775,7 +1776,7 @@ export default function RootCausePage() {
             <div className="flex gap-3 justify-center mt-4">
               <button
                 onClick={() => setShowTemplateModal(true)}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors whitespace-nowrap"
+                className="px-4 py-2 rounded-lg transition-colors whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
               >
                 Start with Template
               </button>
@@ -1795,7 +1796,7 @@ export default function RootCausePage() {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl shadow-xl max-w-4xl w-full p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-bold text-gray-900">Premium Analysis Templates</h2>
+              <h2 className="text-xl font-bold text-gray-900">Analysis Templates</h2>
               <button
                 onClick={() => setShowTemplateModal(false)}
                 className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
@@ -1879,7 +1880,7 @@ export default function RootCausePage() {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-bold text-gray-900">New Premium Root Cause Analysis</h2>
+              <h2 className="text-xl font-bold text-gray-900">New Root Cause Analysis</h2>
               <button
                 onClick={() => setShowCreateModal(false)}
                 disabled={creating}
@@ -2008,7 +2009,7 @@ export default function RootCausePage() {
                       type="button"
                       onClick={addTag}
                       disabled={creating}
-                      className="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm whitespace-nowrap disabled:opacity-50"
+                      className="px-3 py-2 rounded-lg transition-colors text-sm whitespace-nowrap disabled:opacity-50 bg-cyan-700 hover:bg-cyan-800 text-white"
                     >
                       <i className="ri-add-line"></i>
                     </button>
@@ -2046,7 +2047,7 @@ export default function RootCausePage() {
                       type="button"
                       onClick={addTeamMember}
                       disabled={creating}
-                      className="px-3 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors text-sm whitespace-nowrap disabled:opacity-50"
+                      className="px-3 py-2 rounded-lg transition-colors text-sm whitespace-nowrap disabled:opacity-50 bg-cyan-700 hover:bg-cyan-800 text-white"
                     >
                       <i className="ri-user-add-line"></i>
                     </button>
@@ -2087,12 +2088,12 @@ export default function RootCausePage() {
                 {creating ? (
                   <>
                     <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                    Creating Premium Analysis...
+                    Creating analysis...
                   </>
                 ) : (
                   <>
                     <i className="ri-magic-line"></i>
-                    Create Premium Analysis
+                    Create Analysis
                   </>
                 )}
               </button>
@@ -2202,7 +2203,7 @@ export default function RootCausePage() {
                 <div className="flex gap-3 pt-4 border-t border-gray-200">
                   <button
                     onClick={() => generateAIInsights(selectedAnalysis)}
-                    className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors flex items-center gap-2 whitespace-nowrap"
+                    className="px-4 py-2 rounded-lg transition-colors flex items-center gap-2 whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
                   >
                     <i className="ri-refresh-line"></i>
                     Refresh Insights
@@ -2236,7 +2237,7 @@ export default function RootCausePage() {
                     generateAIInsights(selectedAnalysis);
                     setShowAIInsights(true);
                   }}
-                  className="px-3 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors flex items-center gap-2 whitespace-nowrap text-sm"
+                  className="px-3 py-2 rounded-lg transition-colors flex items-center gap-2 whitespace-nowrap text-sm bg-cyan-700 hover:bg-cyan-800 text-white"
                 >
                   <i className="ri-brain-line"></i>
                   AI Insights
@@ -2702,13 +2703,13 @@ export default function RootCausePage() {
             {activeTab === 'insights' && (
               <div className="space-y-6">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-gray-900">Premium Insights</h3>
+                  <h3 className="text-lg font-semibold text-gray-900">Insights</h3>
                   <button
                     onClick={() => {
                       generateAIInsights(selectedAnalysis);
                       setShowAIInsights(true);
                     }}
-                    className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors flex items-center gap-2 whitespace-nowrap text-sm"
+                    className="px-4 py-2 rounded-lg transition-colors flex items-center gap-2 whitespace-nowrap text-sm bg-cyan-700 hover:bg-cyan-800 text-white"
                   >
                     <i className="ri-brain-line"></i>
                     Generate AI Insights
@@ -2833,7 +2834,7 @@ export default function RootCausePage() {
             <div className="flex gap-3 mt-6 pt-6 border-t border-gray-200">
               <button
                 onClick={() => exportAnalysis(selectedAnalysis)}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2 whitespace-nowrap"
+                className="px-4 py-2 rounded-lg transition-colors flex items-center gap-2 whitespace-nowrap bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300"
               >
                 <i className="ri-download-line"></i>
                 Export Premium Report

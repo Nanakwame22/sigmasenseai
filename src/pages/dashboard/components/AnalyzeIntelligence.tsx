@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CartesianGrid, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, ReferenceLine, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts';
+import ResponsiveContainer from '../../../components/common/ChartContainer';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../contexts/AuthContext';
 import { resolveOrganizationId } from '../../../lib/activeOrganization';

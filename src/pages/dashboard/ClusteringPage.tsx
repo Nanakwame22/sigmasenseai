@@ -3,7 +3,8 @@ import { kMeans } from '../../services/clustering';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import InsightSummary from '../../components/common/InsightSummary';
-import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, Cell } from 'recharts';
+import ResponsiveContainer from '../../components/common/ChartContainer';
 import { useToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 
@@ -378,7 +379,7 @@ export default function ClusteringPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Clustering Analysis</h1>
           <p className="text-sm text-gray-600 mt-1">Pattern grouping with K-Means clustering</p>

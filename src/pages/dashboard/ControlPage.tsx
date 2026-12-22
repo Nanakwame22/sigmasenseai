@@ -515,7 +515,7 @@ const ControlPage = () => {
                 
                 <button
                   onClick={() => setShowAIPanel(!showAIPanel)}
-                  className="px-5 py-2.5 bg-gradient-to-r from-teal-600 to-indigo-600 text-white rounded-xl font-semibold hover:shadow-lg hover:scale-105 transition-all duration-300 flex items-center gap-2"
+                  className="px-5 py-2.5 rounded-xl font-semibold hover:shadow-lg hover:scale-105 transition-all duration-300 flex items-center gap-2 bg-cyan-700 hover:bg-cyan-800 text-white"
                 >
                   <i className="ri-sparkling-line"></i>
                   AI Insights
@@ -909,7 +909,7 @@ const ControlPage = () => {
                 <p className="text-sm text-slate-600">Governance framework for sustained performance</p>
               </div>
               
-              <button className="px-5 py-2.5 bg-gradient-to-r from-teal-600 to-indigo-600 text-white rounded-xl font-semibold hover:shadow-lg hover:scale-105 transition-all duration-300">
+              <button className="px-5 py-2.5 rounded-xl font-semibold hover:shadow-lg hover:scale-105 transition-all duration-300 bg-cyan-700 hover:bg-cyan-800 text-white">
                 <i className="ri-add-line mr-2"></i>
                 Add Control Variable
               </button>
@@ -1436,7 +1436,7 @@ const ControlPage = () => {
                 <p className="text-sm text-slate-700 leading-relaxed mb-3">
                   Immediate review recommended with Operations Team. Focus on {forecastState.metricName.toLowerCase()} if the drift score rises above 6 or new control-limit breaches appear.
                 </p>
-                <button className="w-full px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg text-sm font-semibold hover:shadow-lg transition-all">
+                <button className="w-full px-4 py-2 rounded-lg text-sm font-semibold hover:shadow-lg transition-all bg-cyan-700 hover:bg-cyan-800 text-white">
                   Create Action Item
                 </button>
               </div>
@@ -1496,7 +1496,7 @@ const ControlPage = () => {
                   Based on drift risk analysis, recommend increasing monitoring frequency from <span className="font-bold">hourly</span> to
                   {' '}<span className="font-bold text-teal-600">{forecastState.driftRisk >= 6 ? 'every 30 minutes' : 'every 2 hours'}</span> for the next 14 days.
                 </p>
-                <button className="w-full px-4 py-2 bg-gradient-to-r from-teal-600 to-indigo-600 text-white rounded-lg text-sm font-semibold hover:shadow-lg transition-all">
+                <button className="w-full px-4 py-2 rounded-lg text-sm font-semibold hover:shadow-lg transition-all bg-cyan-700 hover:bg-cyan-800 text-white">
                   Apply Recommendation
                 </button>
               </div>

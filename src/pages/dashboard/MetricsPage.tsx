@@ -4,7 +4,8 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { addToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
-import { LineChart, Line, ResponsiveContainer } from 'recharts';
+import { LineChart, Line } from 'recharts';
+import ResponsiveContainer from '../../components/common/ChartContainer';
 
 interface Metric {
   id: string;
@@ -1300,7 +1301,7 @@ export default function MetricsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Metrics</h1>
           <p className="text-sm text-gray-600 mt-1">Track and manage your key performance metrics</p>
@@ -1310,7 +1311,7 @@ export default function MetricsPage() {
             <button
               onClick={handleSeedDemoData}
               disabled={seeding}
-              className="px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-lg hover:from-purple-700 hover:to-indigo-700 transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md"
+              className="px-4 py-2 rounded-lg transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md bg-cyan-700 hover:bg-cyan-800 text-white"
             >
               {seeding ? (
                 <>
@@ -1328,7 +1329,7 @@ export default function MetricsPage() {
           {dataSources.length > 0 && (
             <button
               onClick={() => setShowDataSourceModal(true)}
-              className="px-4 py-2 bg-blue-600 border border-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer"
+              className="px-4 py-2 border border-blue-600 rounded-lg transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer bg-cyan-700 hover:bg-cyan-800 text-white"
             >
               <i className="ri-database-2-line"></i>
               Import from Data Sources
@@ -1445,7 +1446,7 @@ export default function MetricsPage() {
                   <button
                     onClick={handleSeedDemoData}
                     disabled={seeding}
-                    className="px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-lg hover:from-purple-700 hover:to-indigo-700 transition-all whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md font-medium"
+                    className="px-4 py-2 rounded-lg transition-all whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md font-medium bg-cyan-700 hover:bg-cyan-800 text-white"
                   >
                     {seeding ? (
                       <>
@@ -1812,7 +1813,7 @@ export default function MetricsPage() {
                   <button
                     onClick={() => handleImportFromDataSource(source.id)}
                     disabled={importing}
-                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                    className="px-4 py-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300"
                   >
                     {importing ? (
                       <>
@@ -2056,7 +2057,7 @@ export default function MetricsPage() {
                   <button
                     onClick={handleImportMetrics}
                     disabled={!columnMapping.nameColumn}
-                    className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed whitespace-nowrap"
+                    className="px-6 py-2 rounded-lg disabled: disabled:cursor-not-allowed whitespace-nowrap bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300"
                   >
                     Import Metrics
                     <i className="ri-download-line ml-2"></i>

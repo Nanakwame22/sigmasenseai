@@ -389,7 +389,7 @@ export default function SimulationsPage() {
   if (!hasData) {
     return (
       <div className="p-6">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Predictive Insights</h1>
             <p className="text-gray-600 mt-1">AI-powered forecasting and anomaly detection</p>
@@ -437,7 +437,7 @@ export default function SimulationsPage() {
         <button
           onClick={handleRetrainModels}
           disabled={retrainingModels}
-          className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 whitespace-nowrap"
+          className="px-4 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
         >
           {retrainingModels ? (
             <>

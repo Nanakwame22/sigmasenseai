@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell, AreaChart, Area } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, BarChart, Bar, PieChart, Pie, Cell, AreaChart, Area } from 'recharts';
+import ResponsiveContainer from '../../components/common/ChartContainer';
 import { useToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import InsightSummary from '../../components/common/InsightSummary';
@@ -607,7 +608,7 @@ export default function WhatIfPage() {
   return (
     <div className="space-y-6">
       {/* Enhanced Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">What-If Analysis</h1>
           <p className="text-sm text-gray-600 mt-1">Advanced scenario modeling with risk assessment and sensitivity analysis</p>
@@ -1560,7 +1561,7 @@ export default function WhatIfPage() {
               </button>
               <button
                 onClick={() => exportScenario(selectedScenario)}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer"
+                className="px-4 py-2 rounded-lg transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300"
               >
                 <i className="ri-download-line"></i>
                 Export Analysis

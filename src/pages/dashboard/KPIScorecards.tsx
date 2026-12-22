@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
-import { RadialBarChart, RadialBar, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { RadialBarChart, RadialBar, Legend, PieChart, Pie, Cell } from 'recharts';
+import ResponsiveContainer from '../../components/common/ChartContainer';
 import { exportToPDF, exportToCSV, exportToExcel, exportChartAsImage, downloadTemplate } from '../../utils/exportUtils';
 import { useToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
@@ -550,18 +551,18 @@ export default function KPIScorecards() {
       )}
 
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">KPI Scorecards</h1>
           <p className="text-gray-600 mt-1">Track and monitor key performance indicators</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {/* Export Buttons */}
           {scorecards.length > 0 && (
             <>
               <button
                 onClick={handleDownloadTemplate}
-                className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors whitespace-nowrap flex items-center"
+                className="px-4 py-2 rounded-lg transition-colors whitespace-nowrap flex items-center bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300"
               >
                 <i className="ri-download-2-line mr-2"></i>
                 <span className="hidden sm:inline">Download Template</span>
@@ -570,7 +571,7 @@ export default function KPIScorecards() {
               
               <button
                 onClick={handleExportPDF}
-                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors whitespace-nowrap flex items-center"
+                className="px-4 py-2 rounded-lg transition-colors whitespace-nowrap flex items-center bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300"
               >
                 <i className="ri-file-pdf-line mr-2"></i>
                 <span className="hidden sm:inline">Export PDF</span>
@@ -578,7 +579,7 @@ export default function KPIScorecards() {
               </button>
               <button
                 onClick={handleExportCSV}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2 whitespace-nowrap"
+                className="px-4 py-2 rounded-lg transition-colors flex items-center gap-2 whitespace-nowrap bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300"
                 title="Export to CSV"
               >
                 <i className="ri-file-excel-line"></i>
@@ -586,7 +587,7 @@ export default function KPIScorecards() {
               </button>
               <button
                 onClick={handleExportExcel}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2 whitespace-nowrap"
+                className="px-4 py-2 rounded-lg transition-colors flex items-center gap-2 whitespace-nowrap bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300"
                 title="Export to Excel"
               >
                 <i className="ri-file-excel-2-line"></i>

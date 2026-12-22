@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
-import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line } from 'recharts';
+import { PieChart, Pie, Cell, Legend, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line } from 'recharts';
+import ResponsiveContainer from '../../components/common/ChartContainer';
 import { useToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import InsightSummary from '../../components/common/InsightSummary';
@@ -362,7 +363,7 @@ export default function KaizenPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold text-gray-900">Kaizen / CAPA Management</h1>
           <p className="text-sm text-gray-600 mt-1">
@@ -673,7 +674,7 @@ export default function KaizenPage() {
                     </button>
                     <button
                       onClick={() => handleEdit(item)}
-                      className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-medium hover:bg-blue-700 transition-colors cursor-pointer whitespace-nowrap"
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
                     >
                       <i className="ri-edit-line mr-1"></i>
                       Edit
@@ -699,7 +700,7 @@ export default function KaizenPage() {
                     {item.status === 'in_progress' && (
                       <button
                         onClick={() => handleStatusUpdate(item.id, 'completed')}
-                        className="px-3 py-1.5 bg-purple-600 text-white rounded-lg text-xs font-medium hover:bg-purple-700 transition-colors cursor-pointer whitespace-nowrap"
+                        className="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
                       >
                         <i className="ri-checkbox-circle-line mr-1"></i>
                         Mark Complete
@@ -865,7 +866,7 @@ export default function KaizenPage() {
                       handleEdit(selectedItem);
                       setSelectedItem(null);
                     }}
-                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors cursor-pointer whitespace-nowrap text-sm font-medium"
+                    className="px-4 py-2 rounded-lg transition-colors cursor-pointer whitespace-nowrap text-sm font-medium bg-cyan-700 hover:bg-cyan-800 text-white"
                   >
                     <i className="ri-edit-line mr-2"></i>
                     Edit

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../contexts/AuthContext';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, ScatterChart, Scatter, Cell } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, BarChart, Bar, ScatterChart, Scatter, Cell } from 'recharts';
+import ResponsiveContainer from '../../../components/common/ChartContainer';
 import KPISelector from './KPISelector';
 
 interface MeasureIntelligenceHubProps {
@@ -525,7 +526,7 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
           </div>
           <button
             onClick={() => setShowKPISelector(true)}
-            className="px-4 py-2 bg-gradient-to-r from-teal-600 to-indigo-600 text-white rounded-lg font-semibold hover:shadow-lg transition-all"
+            className="px-4 py-2 rounded-lg font-semibold hover:shadow-lg transition-all bg-cyan-700 hover:bg-cyan-800 text-white"
           >
             <i className="ri-focus-3-line mr-2"></i>
             {selectedKPI ? 'Change KPI/Metric' : 'Select KPI/Metric'}
@@ -841,7 +842,7 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
                   <button
                     onClick={handleRunMSA}
                     disabled={runningMSA}
-                    className="px-6 py-3 bg-purple-600 text-white rounded-lg font-semibold hover:bg-purple-700 transition-colors disabled:opacity-50"
+                    className="px-6 py-3 rounded-lg font-semibold transition-colors disabled:opacity-50 bg-cyan-700 hover:bg-cyan-800 text-white"
                   >
                     {runningMSA ? (
                       <>

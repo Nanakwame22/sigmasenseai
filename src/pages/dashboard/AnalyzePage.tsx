@@ -413,7 +413,7 @@ const AnalyzePage = () => {
           animate={{ opacity: 1, y: 0 }}
           className="bg-white/80 backdrop-blur-xl border border-slate-200 rounded-3xl p-8 mb-8 shadow-xl"
         >
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
             <div>
               <h1 className="text-4xl font-bold text-slate-900 mb-2">Analyze Phase</h1>
               <p className="text-slate-600">Advanced Regression & Causal Intelligence</p>
@@ -944,7 +944,7 @@ const AnalyzePage = () => {
                   <input type="checkbox" className="w-4 h-4 text-teal-600 rounded focus:ring-teal-500" />
                   <label className="text-sm font-medium text-slate-700">Enable Monte Carlo Simulation</label>
                 </div>
-                <button className="w-full px-6 py-3 bg-gradient-to-r from-teal-500 to-indigo-600 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 whitespace-nowrap">
+                <button className="w-full px-6 py-3 font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white">
                   <i className="ri-play-fill mr-2"></i>
                   Run Simulation
                 </button>
@@ -1209,7 +1209,7 @@ const AnalyzePage = () => {
                   </div>
 
                   {/* Download Report */}
-                  <button className="w-full px-6 py-4 bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 whitespace-nowrap">
+                  <button className="w-full px-6 py-4 font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 whitespace-nowrap bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300">
                     <i className="ri-download-2-line mr-2"></i>
                     Download Executive Report (PDF)
                   </button>

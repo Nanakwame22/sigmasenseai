@@ -6,7 +6,8 @@ import { executeNaturalLanguageQuery, getQuerySuggestions, generateAIResponse } 
 import type { QueryResult } from '../../services/naturalLanguageQuery';
 import { generatePredictiveAlerts, generateRecommendations, detectPatterns } from '../../services/aiEngine';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
-import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
+import ResponsiveContainer from '../../components/common/ChartContainer';
 import InsightSummary from '../../components/common/InsightSummary';
 import { useAIMData } from '../../hooks/useAIMData';
 import { useCPIData } from '../../hooks/useCPIData';
@@ -699,7 +700,7 @@ export default function AIInsightsPage() {
               <button
                 onClick={handleSendQuery}
                 disabled={!query.trim() || loading}
-                className="px-6 py-3 bg-gradient-to-r from-teal-500 to-cyan-600 text-white rounded-lg hover:from-teal-600 hover:to-cyan-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all whitespace-nowrap hover-lift button-press"
+                className="px-6 py-3 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all whitespace-nowrap hover-lift button-press bg-cyan-700 hover:bg-cyan-800 text-white"
               >
                 <i className="ri-send-plane-fill mr-2"></i>
                 Send

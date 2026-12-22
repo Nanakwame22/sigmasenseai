@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
-import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from 'recharts';
+import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from 'recharts';
+import ResponsiveContainer from '../../components/common/ChartContainer';
 import { exportToPDF, exportToCSV, exportToExcel } from '../../utils/exportUtils';
 import KPISelector from './components/KPISelector';
 import AnalyzeIntelligence from './components/AnalyzeIntelligence';
@@ -1159,7 +1160,7 @@ export default function DMAICPage() {
           <button
             type="button"
             onClick={loadProjects}
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition bg-cyan-700 hover:bg-cyan-800 text-white"
           >
             <i className="ri-refresh-line"></i>
             Try again
@@ -3242,12 +3243,12 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
       <div className="min-h-screen bg-[#F8F9FB]">
         {/* Top Bar - 64px height */}
         <div className="bg-white border-b border-gray-200 sticky top-0 z-20">
-          <div className="h-16 px-8 flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">DMAIC Methodology</h1>
+          <div className="px-4 sm:px-8 py-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-gray-900 whitespace-nowrap">DMAIC Methodology</h1>
               <p className="text-xs text-gray-500 mt-0.5">Structured approach to process improvement and problem-solving</p>
             </div>
-            <div className="flex items-center space-x-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               {/* Enhanced Auto-save indicator */}
               <div className="flex items-center space-x-2">
                 {isSaving ? (
@@ -3261,7 +3262,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                       <i className="ri-checkbox-circle-line"></i>
                       <span className="font-medium">Saved</span>
                     </div>
-                    <div className="flex items-center space-x-2 text-xs text-gray-500">
+                    <div className="hidden xl:flex items-center gap-1.5 text-xs text-gray-500 whitespace-nowrap">
                       <i className="ri-time-line"></i>
                       <span>Auto-saves every 30s</span>
                     </div>
@@ -3274,7 +3275,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => handleExportCurrentPhase('pdf')}
-                    className="px-3 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition-all whitespace-nowrap cursor-pointer flex items-center gap-2"
+                    className="px-3 py-2 text-sm font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer flex items-center gap-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300"
                     title="Export to PDF"
                   >
                     <i className="ri-file-pdf-line"></i>
@@ -3283,7 +3284,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                   
                   <button
                     onClick={() => handleExportCurrentPhase('csv')}
-                    className="px-3 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 transition-all whitespace-nowrap cursor-pointer flex items-center gap-2"
+                    className="px-3 py-2 text-sm font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer flex items-center gap-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300"
                     title="Export to CSV"
                   >
                     <i className="ri-file-excel-line"></i>
@@ -3292,7 +3293,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                   
                   <button
                     onClick={() => handleExportCurrentPhase('excel')}
-                    className="px-3 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-all whitespace-nowrap cursor-pointer flex items-center gap-2"
+                    className="px-3 py-2 text-sm font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer flex items-center gap-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300"
                     title="Export to Excel"
                   >
                     <i className="ri-file-excel-2-line"></i>
@@ -3309,7 +3310,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                     const project = projects.find(p => p.id === e.target.value);
                     if (project) handleSwitchProject(project);
                   }}
-                  className="px-4 py-2 text-sm font-medium border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-white hover:bg-gray-50 transition-colors cursor-pointer"
+                  className="max-w-[18rem] min-w-0 truncate px-3 py-2 text-sm font-medium border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-600 focus:border-transparent bg-white hover:bg-gray-50 transition-colors cursor-pointer"
                 >
                   {projects.map(project => (
                     <option key={project.id} value={project.id}>
@@ -3322,7 +3323,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
               {/* New Project Button */}
               <button
                 onClick={() => setShowNewProjectModal(true)}
-                className="px-4 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-lg hover:bg-indigo-700 transition-all hover:scale-102 whitespace-nowrap cursor-pointer flex items-center space-x-2"
+                className="px-4 py-2 text-sm font-semibold rounded-lg transition-all hover:scale-102 whitespace-nowrap cursor-pointer flex items-center space-x-2 bg-cyan-700 hover:bg-cyan-800 text-white"
               >
                 <i className="ri-add-line text-base"></i>
                 <span>New Project</span>
@@ -3338,7 +3339,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                     showToast('Failed to save project data.', 'error');
                   }
                 }}
-                className="px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 transition-all whitespace-nowrap cursor-pointer flex items-center space-x-2"
+                className="px-4 py-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-sm font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer flex items-center space-x-2"
               >
                 <i className="ri-save-line text-base"></i>
                 <span>Save</span>
@@ -3356,8 +3357,8 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
 
         {/* DMAIC Stepper - Horizontal, Compact */}
         <div className="bg-white border-b border-gray-200">
-          <div className="px-8 py-6">
-            <div className="flex items-center justify-between max-w-5xl mx-auto">
+          <div className="px-4 sm:px-8 py-6 overflow-x-auto">
+            <div className="flex items-center justify-between max-w-5xl mx-auto min-w-[560px] sm:min-w-0">
               {phases.map((phase, idx) => {
                 const isActive = currentPhase === phase.id;
                 const isCompleted = phases.findIndex(p => p.id === currentPhase) > idx;
@@ -3410,7 +3411,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
             <div className="flex justify-center mt-6">
               <button
                 onClick={handleCompletePhase}
-                className="px-6 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg font-semibold hover:from-indigo-700 hover:to-purple-700 transition-all shadow-lg hover:shadow-xl whitespace-nowrap cursor-pointer flex items-center space-x-2"
+                className="px-6 py-3 rounded-lg font-semibold transition-all shadow-lg hover:shadow-xl whitespace-nowrap cursor-pointer flex items-center space-x-2 bg-cyan-700 hover:bg-cyan-800 text-white"
               >
                 <i className="ri-check-line text-lg"></i>
                 <span>
@@ -3503,7 +3504,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
           {currentPhase === 'analyze' && (
             <div className="space-y-6">
               {/* Go to Analyze Phase CTA */}
-              <div className="bg-gradient-to-r from-teal-50 to-indigo-50 border border-teal-200 rounded-xl p-5 flex items-center justify-between">
+              <div className="bg-gradient-to-r from-teal-50 to-indigo-50 border border-teal-200 rounded-xl p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 bg-teal-100 rounded-xl flex items-center justify-center flex-shrink-0">
                     <i className="ri-microscope-line text-teal-600 text-2xl"></i>
@@ -3523,7 +3524,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                     if (currentProject?.name) params.set('projectName', currentProject.name);
                     navigate(`/dashboard/analyze?${params.toString()}`);
                   }}
-                  className="flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-teal-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-teal-700 hover:to-indigo-700 transition-all shadow-lg hover:shadow-xl whitespace-nowrap cursor-pointer flex-shrink-0"
+                  className="flex items-center gap-2 px-5 py-3 font-semibold rounded-xl transition-all shadow-lg hover:shadow-xl whitespace-nowrap cursor-pointer flex-shrink-0 bg-cyan-700 hover:bg-cyan-800 text-white"
                 >
                   <i className="ri-arrow-right-up-line text-lg"></i>
                   Go to Analyze Phase
@@ -4453,7 +4454,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                   </button>
                   <button
                     onClick={handleAddSolution}
-                    className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors whitespace-nowrap cursor-pointer"
+                    className="px-6 py-3 rounded-lg font-semibold transition-colors whitespace-nowrap cursor-pointer bg-cyan-700 hover:bg-cyan-800 text-white"
                   >
                     <i className="ri-add-line mr-2"></i>
                     Add Solution
@@ -4543,7 +4544,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                   </button>
                   <button
                     onClick={handleSavePilotResults}
-                    className="px-6 py-3 bg-purple-600 text-white rounded-lg font-semibold hover:bg-purple-700 transition-colors whitespace-nowrap cursor-pointer"
+                    className="px-6 py-3 rounded-lg font-semibold transition-colors whitespace-nowrap cursor-pointer bg-cyan-700 hover:bg-cyan-800 text-white"
                   >
                     <i className="ri-save-line mr-2"></i>
                     Save Pilot Results
@@ -4716,7 +4717,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                     <button
                       onClick={handleRunStatisticalTest}
                       disabled={runningTest || selectedVariables.length === 0}
-                      className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap flex items-center"
+                      className="px-6 py-3 rounded-lg font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap flex items-center bg-cyan-700 hover:bg-cyan-800 text-white"
                     >
                       {runningTest ? (
                         <>
@@ -4785,7 +4786,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                     <button
                       onClick={runDescriptiveStats}
                       disabled={!selectedDescriptiveVar}
-                      className="w-full px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed whitespace-nowrap"
+                      className="w-full px-6 py-3 rounded-lg font-semibold transition-colors disabled: disabled:cursor-not-allowed whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
                     >
                       <i className="ri-play-line mr-2"></i>
                       Run Analysis
@@ -4984,7 +4985,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                           setDescriptiveResults(null);
                           setSelectedDescriptiveVar('');
                         }}
-                        className="flex-1 px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors whitespace-nowrap cursor-pointer"
+                        className="flex-1 px-6 py-3 rounded-lg font-semibold transition-colors whitespace-nowrap cursor-pointer bg-cyan-700 hover:bg-cyan-800 text-white"
                       >
                         Done
                       </button>
@@ -5272,7 +5273,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                   )}
                   <button
                     onClick={handleCreateProject}
-                    className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors whitespace-nowrap cursor-pointer"
+                    className="px-6 py-3 rounded-lg font-semibold transition-colors whitespace-nowrap cursor-pointer bg-cyan-700 hover:bg-cyan-800 text-white"
                   >
                     <i className="ri-add-line mr-2"></i>
                     Create Project
@@ -5374,7 +5375,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                   </button>
                   <button
                     onClick={handleAddStakeholder}
-                    className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors whitespace-nowrap cursor-pointer"
+                    className="px-6 py-3 rounded-lg font-semibold transition-colors whitespace-nowrap cursor-pointer bg-cyan-700 hover:bg-cyan-800 text-white"
                   >
                     Add Stakeholder
                   </button>
@@ -5435,7 +5436,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                   </button>
                   <button
                     onClick={handleAddSipocItem}
-                    className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors whitespace-nowrap cursor-pointer"
+                    className="px-6 py-3 rounded-lg font-semibold transition-colors whitespace-nowrap cursor-pointer bg-cyan-700 hover:bg-cyan-800 text-white"
                   >
                     Add Item
                   </button>
@@ -5560,7 +5561,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                   </button>
                   <button
                     onClick={handleSaveDataPlan}
-                    className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors whitespace-nowrap cursor-pointer"
+                    className="px-6 py-3 rounded-lg font-semibold transition-colors whitespace-nowrap cursor-pointer bg-cyan-700 hover:bg-cyan-800 text-white"
                   >
                     Save Plan
                   </button>
@@ -5619,7 +5620,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                   </button>
                   <button
                     onClick={handleAddFishboneCause}
-                    className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors whitespace-nowrap cursor-pointer"
+                    className="px-6 py-3 rounded-lg font-semibold transition-colors whitespace-nowrap cursor-pointer bg-cyan-700 hover:bg-cyan-800 text-white"
                   >
                     Add Cause
                   </button>
@@ -5686,7 +5687,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                   </button>
                   <button
                     onClick={handleSaveFiveWhys}
-                    className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors whitespace-nowrap cursor-pointer"
+                    className="px-6 py-3 rounded-lg font-semibold transition-colors whitespace-nowrap cursor-pointer bg-cyan-700 hover:bg-cyan-800 text-white"
                   >
                     Save Analysis
                   </button>
@@ -6087,7 +6088,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                     <button
                       onClick={buildRegressionModel}
                       disabled={!regressionModel.dependentVar || regressionModel.independentVars.length === 0}
-                      className="w-full px-6 py-3 bg-purple-600 text-white rounded-lg font-semibold hover:bg-purple-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed whitespace-nowrap"
+                      className="w-full px-6 py-3 rounded-lg font-semibold transition-colors disabled: disabled:cursor-not-allowed whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
                     >
                       <i className="ri-play-line mr-2"></i>
                       Build Model
@@ -6269,7 +6270,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                             results: null
                           });
                         }}
-                        className="flex-1 px-6 py-3 bg-purple-600 text-white rounded-lg font-semibold hover:bg-purple-700 transition-colors whitespace-nowrap cursor-pointer"
+                        className="flex-1 px-6 py-3 rounded-lg font-semibold transition-colors whitespace-nowrap cursor-pointer bg-cyan-700 hover:bg-cyan-800 text-white"
                       >
                         Done
                       </button>

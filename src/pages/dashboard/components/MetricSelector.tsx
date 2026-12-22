@@ -217,7 +217,7 @@ export default function MetricSelector({
                 </button>
                 <button
                   onClick={handleSave}
-                  className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors whitespace-nowrap cursor-pointer"
+                  className="px-6 py-3 rounded-lg font-semibold transition-colors whitespace-nowrap cursor-pointer bg-cyan-700 hover:bg-cyan-800 text-white"
                 >
                   <i className="ri-save-line mr-2"></i>
                   Save Selection

@@ -215,7 +215,7 @@ export default function KnowledgeLibraryPage() {
 
   return (
     <div className="p-6 max-w-7xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Knowledge Library</h1>
           <p className="text-gray-600 mt-1">Centralized documentation and best practices</p>

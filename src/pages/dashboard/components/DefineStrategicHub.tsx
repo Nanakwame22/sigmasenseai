@@ -1,17 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../contexts/AuthContext';
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Area,
-  AreaChart,
-} from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Area, AreaChart } from 'recharts';
+import ResponsiveContainer from '../../../components/common/ChartContainer';
 import { exportElementToPDF } from '../../../utils/exportUtils';
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
 
@@ -2116,7 +2107,7 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
                 <button
                   onClick={handleSaveCharter}
                   disabled={savingCharter}
-                  className="px-8 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 whitespace-nowrap"
+                  className="px-8 py-3 rounded-lg font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
                 >
                   {savingCharter ? (
                     <>
@@ -2163,7 +2154,7 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
                   <button
                     onClick={handleSaveSipoc}
                     disabled={savingSipoc}
-                    className="px-6 py-2 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 whitespace-nowrap"
+                    className="px-6 py-2 rounded-lg font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
                   >
                     {savingSipoc ? (
                       <>
@@ -2559,7 +2550,7 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
                     });
                     setShowStakeholderModal(true);
                   }}
-                  className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors flex items-center gap-2 whitespace-nowrap"
+                  className="px-6 py-3 rounded-lg font-semibold transition-colors flex items-center gap-2 whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
                 >
                   <i className="ri-user-add-line text-lg"></i>
                   Add Stakeholder
@@ -2629,7 +2620,7 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
                       });
                       setShowStakeholderModal(true);
                     }}
-                    className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+                    className="px-6 py-3 rounded-lg font-semibold transition-colors inline-flex items-center gap-2 whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
                   >
                     <i className="ri-user-add-line text-lg"></i>
                     Add Your First Stakeholder
@@ -3156,7 +3147,7 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
                           }
                         }}
                         disabled={!newStakeholder.name?.trim() || !newStakeholder.role?.trim()}
-                        className="flex-1 px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 whitespace-nowrap"
+                        className="flex-1 px-6 py-3 rounded-lg font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
                       >
                         <i className={`${editingStakeholder ? 'ri-save-line' : 'ri-user-add-line'} text-lg`}></i>
                         {editingStakeholder ? 'Update Stakeholder' : 'Add Stakeholder'}
@@ -3181,7 +3172,7 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
                 </div>
                 <button
                   onClick={() => setShowAddCTQModal(true)}
-                  className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors flex items-center gap-2 whitespace-nowrap"
+                  className="px-6 py-3 rounded-lg font-semibold transition-colors flex items-center gap-2 whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
                 >
                   <i className="ri-add-line text-lg"></i>
                   Add CTQ Node
@@ -3200,7 +3191,7 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
                   </p>
                   <button
                     onClick={() => setShowAddCTQModal(true)}
-                    className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+                    className="px-6 py-3 rounded-lg font-semibold transition-colors inline-flex items-center gap-2 whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
                   >
                     <i className="ri-add-line text-lg"></i>
                     Add Your First CTQ Node
@@ -3440,7 +3431,7 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
                           <button
                             onClick={handleAddCTQNode}
                             disabled={!newCTQ.name?.trim() || !newCTQ.target_value}
-                            className="flex-1 px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 whitespace-nowrap"
+                            className="flex-1 px-6 py-3 rounded-lg font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
                           >
                             <i className="ri-add-line text-lg"></i>
                             Add CTQ Node
@@ -3839,7 +3830,7 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
                 </div>
                 <button
                   onClick={exportGovernanceReport}
-                  className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors flex items-center gap-2 whitespace-nowrap"
+                  className="px-6 py-3 rounded-lg font-semibold transition-colors flex items-center gap-2 whitespace-nowrap bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300"
                 >
                   <i className="ri-file-pdf-line text-lg"></i>
                   Export Governance Report
@@ -3891,7 +3882,7 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
                           </p>
                           <button
                             onClick={() => setActivePanel('stakeholders')}
-                            className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+                            className="px-6 py-3 rounded-lg font-semibold transition-colors inline-flex items-center gap-2 whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
                           >
                             <i className="ri-user-add-line text-lg"></i>
                             Go to Stakeholders
@@ -4387,7 +4378,7 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
                     <div className="flex justify-end gap-3">
                       <button
                         onClick={() => setShowCompletionModal(false)}
-                        className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors whitespace-nowrap"
+                        className="px-6 py-3 rounded-lg font-semibold transition-colors whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
                       >
                         <i className="ri-arrow-left-line mr-2"></i>
                         Back to Define Phase
@@ -4582,7 +4573,7 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
                       <button
                         onClick={executePhaseCompletion}
                         disabled={completingPhase}
-                        className="flex-1 px-6 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg font-bold hover:from-indigo-700 hover:to-purple-700 transition-all disabled:opacity-50 shadow-lg hover:shadow-xl flex items-center justify-center gap-2 whitespace-nowrap"
+                        className="flex-1 px-6 py-4 rounded-lg font-bold transition-all disabled:opacity-50 shadow-lg hover:shadow-xl flex items-center justify-center gap-2 whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
                       >
                         {completingPhase ? (
                           <>

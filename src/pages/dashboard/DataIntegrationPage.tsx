@@ -2129,7 +2129,7 @@ export default function DataIntegrationPage() {
                   <button
                     onClick={testApiConnection}
                     disabled={isTesting}
-                    className="w-full px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
+                    className="w-full px-4 py-2 rounded-lg transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer bg-cyan-700 hover:bg-cyan-800 text-white"
                   >
                     {isTesting ? (
                       <>
@@ -2223,7 +2223,7 @@ export default function DataIntegrationPage() {
                   <button
                     onClick={saveApiSource}
                     disabled={!testResponse || !testResponse.success || isSavingApi}
-                    className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
+                    className="px-4 py-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer bg-cyan-700 hover:bg-cyan-800 text-white"
                   >
                     {isSavingApi ? (
                       <>

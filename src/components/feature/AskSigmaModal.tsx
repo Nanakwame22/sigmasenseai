@@ -7,10 +7,8 @@ import {
   generateRecommendations,
 } from '../../services/aiEngine';
 import type { PredictiveAlert, Recommendation } from '../../services/aiEngine';
-import {
-  LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
-  XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
-} from 'recharts';
+import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
+import ResponsiveContainer from '../common/ChartContainer';
 
 interface AskSigmaModalProps {
   isOpen: boolean;

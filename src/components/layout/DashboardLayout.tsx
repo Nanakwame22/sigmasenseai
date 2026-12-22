@@ -111,6 +111,24 @@ export default function DashboardLayout() {
   const navigate = useNavigate();
   const { user, organization, signOut } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  // Below the lg breakpoint the sidebar is an off-canvas drawer.
+  const [isCompact, setIsCompact] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const onChange = () => { setIsCompact(mq.matches); if (!mq.matches) setMobileNavOpen(false); };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  useEffect(() => { setMobileNavOpen(false); }, [location.pathname, location.search]);
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileNavOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [mobileNavOpen]);
+  // On small screens the drawer always shows full labels.
+  const expanded = isCompact || sidebarOpen;
   const [openSubmenu, setOpenSubmenu] = useState<Record<string, boolean>>({
     'HEALTHCARE — CPI': true,
     'PERFORMANCE OVERVIEW': false,
@@ -146,38 +164,48 @@ export default function DashboardLayout() {
   return (
     <div className="flex h-screen bg-[#F8FAFC]">
       {/* ── Dark Premium Sidebar ── */}
+      {isCompact && mobileNavOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setMobileNavOpen(false)}
+          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px] lg:hidden"
+        />
+      )}
       <aside
+        id="workspace-sidebar"
         aria-label="Workspace navigation"
-        className={`bg-white border-r border-slate-200 transition-[width] duration-300 flex flex-col relative overflow-hidden ${
-          sidebarOpen ? 'w-64' : 'w-[72px]'
+        className={`bg-white border-r border-slate-200 flex flex-col overflow-hidden ${
+          isCompact
+            ? `fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] shadow-xl transition-transform duration-300 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'}`
+            : `relative transition-[width] duration-300 ${sidebarOpen ? 'w-64' : 'w-[72px]'}`
         }`}
       >
         {/* Logo Header */}
-        <div className={`flex items-center h-14 border-b border-slate-200 shrink-0 ${sidebarOpen ? 'px-4 justify-between' : 'px-0 justify-center'}`}>
-          {sidebarOpen && (
+        <div className={`flex items-center h-14 border-b border-slate-200 shrink-0 ${expanded ? 'px-4 justify-between' : 'px-0 justify-center'}`}>
+          {expanded && (
             <Link to="/" className="flex items-center gap-3 min-w-0">
               <img src="/favicon.svg" alt="" className="w-8 h-8 shrink-0" />
               <span className="text-[17px] font-semibold text-[#0B1F29] tracking-tight leading-none truncate">sigmaSense<span className="text-cyan-700">AI</span></span>
             </Link>
           )}
-          {!sidebarOpen && (
+          {!expanded && (
             <Link to="/" className="w-8 h-8 block" aria-label="SigmaSense home">
               <img src="/favicon.svg" alt="" className="w-8 h-8" />
             </Link>
           )}
-          {sidebarOpen && (
+          {expanded && (
             <button
-              onClick={() => setSidebarOpen(false)}
-              aria-label="Collapse sidebar"
+              onClick={() => (isCompact ? setMobileNavOpen(false) : setSidebarOpen(false))}
+              aria-label={isCompact ? 'Close menu' : 'Collapse sidebar'}
               className="text-slate-500 hover:text-slate-900 transition-colors w-9 h-9 grid place-items-center rounded-lg hover:bg-slate-100 cursor-pointer shrink-0"
             >
-              <i aria-hidden="true" className="ri-menu-fold-line text-lg"></i>
+              <i aria-hidden="true" className={`${isCompact ? 'ri-close-line' : 'ri-menu-fold-line'} text-lg`}></i>
             </button>
           )}
         </div>
 
         {/* Collapsed toggle */}
-        {!sidebarOpen && (
+        {!expanded && (
           <button
             onClick={() => setSidebarOpen(true)}
             aria-label="Expand sidebar"
@@ -195,13 +223,13 @@ export default function DashboardLayout() {
               <button
                 onClick={() => toggleSubmenu(section.label)}
                 aria-expanded={!!openSubmenu[section.label]}
-                aria-label={sidebarOpen ? undefined : section.label}
-                title={sidebarOpen ? undefined : section.label}
+                aria-label={expanded ? undefined : section.label}
+                title={expanded ? undefined : section.label}
                 className={`w-full flex items-center px-2.5 pt-3 pb-1.5 rounded-lg transition-colors cursor-pointer group ${
-                  sidebarOpen ? 'justify-between' : 'justify-center py-2.5'
+                  expanded ? 'justify-between' : 'justify-center py-2.5'
                 } hover:bg-slate-50`}
               >
-                {sidebarOpen ? (
+                {expanded ? (
                   <>
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="text-[12.5px] font-semibold text-slate-500 truncate">{section.label.charAt(0) + section.label.slice(1).toLowerCase()}</span>
@@ -215,13 +243,14 @@ export default function DashboardLayout() {
 
               {/* Submenu Items */}
               {openSubmenu[section.label] && (
-                <div className={`${sidebarOpen ? 'mt-0.5 space-y-0.5' : 'hidden'}`}>
+                <div className={`${expanded ? 'mt-0.5 space-y-0.5' : 'hidden'}`}>
                   {section.submenu?.map((item) => {
                     const isActive = matchesMenuPath(item.path, location.pathname, location.search);
                     return (
                       <Link
                         key={item.label}
                         to={item.path}
+                        onClick={() => setMobileNavOpen(false)}
                         aria-current={isActive ? 'page' : undefined}
                         className={`relative flex items-center gap-3 pl-3 pr-2.5 min-h-[38px] rounded-lg text-[14px] transition-colors cursor-pointer group focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 ${
                           isActive
@@ -245,11 +274,11 @@ export default function DashboardLayout() {
 
         {/* User Profile */}
         <div className="p-3 border-t border-slate-200 shrink-0">
-          <div className={`flex items-center gap-3 p-2 rounded-xl ${!sidebarOpen && 'justify-center'}`}>
+          <div className={`flex items-center gap-3 p-2 rounded-xl ${!expanded && 'justify-center'}`}>
             <div aria-hidden="true" className="w-8 h-8 bg-cyan-700 rounded-lg flex items-center justify-center text-white font-semibold text-sm shrink-0">
               {user?.email?.[0].toUpperCase() || 'U'}
             </div>
-            {sidebarOpen && (
+            {expanded && (
               <div className="flex-1 min-w-0">
                 <p className="text-[13px] font-medium text-slate-900 truncate leading-snug">
                   {user?.email?.split('@')[0] || 'Account'}
@@ -257,7 +286,7 @@ export default function DashboardLayout() {
                 <p className="text-xs text-slate-500 truncate leading-snug">{user?.email || 'Signed in'}</p>
               </div>
             )}
-            {sidebarOpen && (
+            {expanded && (
               <button
                 onClick={handleLogout}
                 className="text-slate-400 hover:text-red-600 transition-colors w-9 h-9 grid place-items-center rounded-lg hover:bg-red-50 cursor-pointer shrink-0"
@@ -275,14 +304,25 @@ export default function DashboardLayout() {
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Topbar — frosted glass */}
         <header className="bg-white/90 backdrop-blur border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between h-14 shrink-0 relative z-10">
-          <div className="flex items-center gap-3">
-            {currentItem && (
+          <div className="flex items-center gap-3 min-w-0">
+            {isCompact && (
+              <button
+                onClick={() => setMobileNavOpen(true)}
+                aria-label="Open menu"
+                aria-controls="workspace-sidebar"
+                aria-expanded={mobileNavOpen}
+                className="-ml-1 w-10 h-10 grid place-items-center rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer shrink-0"
+              >
+                <i aria-hidden="true" className="ri-menu-line text-xl"></i>
+              </button>
+            )}
+            {currentItem && !isCompact && (
               <div aria-hidden="true" className="w-8 h-8 rounded-lg bg-cyan-50 ring-1 ring-cyan-100 grid place-items-center shrink-0">
                 <i className={`${currentItem.icon} text-cyan-700 text-base`}></i>
               </div>
             )}
             <div>
-              <h1 className="text-[17px] font-semibold text-[#0B1F29] leading-tight tracking-[-0.01em]">
+              <h1 className="text-[17px] font-semibold text-[#0B1F29] leading-tight tracking-[-0.01em] truncate">
                 {currentItem?.label || 'Dashboard'}
               </h1>
               {isAIM && (
@@ -298,10 +338,11 @@ export default function DashboardLayout() {
             {/* Ask Sigma */}
             <button
               onClick={() => setShowAskSigma(true)}
+              aria-label="Ask Sigma"
               className="flex items-center gap-2 h-9 px-3.5 bg-cyan-700 hover:bg-cyan-800 text-white text-sm font-semibold rounded-full transition-colors cursor-pointer whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600"
             >
               <i aria-hidden="true" className="ri-sparkling-line text-base"></i>
-              <span>Ask Sigma</span>
+              <span className="hidden sm:inline">Ask Sigma</span>
             </button>
 
             {/* Notifications */}
