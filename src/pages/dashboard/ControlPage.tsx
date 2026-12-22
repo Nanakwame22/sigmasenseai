@@ -459,8 +459,8 @@ const ControlPage = () => {
             <div className="flex items-center justify-between mb-6">
               <div>
                 <div className="flex items-center gap-3 mb-2">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-indigo-600 flex items-center justify-center">
-                    <i className="ri-shield-check-line text-xl text-white"></i>
+                  <div className="w-10 h-10 rounded-xl bg-teal-100 flex items-center justify-center">
+                    <i className="ri-shield-check-line text-xl text-teal-700"></i>
                   </div>
                   <div>
                     <h1 className="text-2xl font-bold text-slate-900">Control Phase</h1>
@@ -1115,8 +1115,8 @@ const ControlPage = () => {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <button className="p-6 bg-white/80 backdrop-blur-sm rounded-2xl border-2 border-slate-200 hover:border-teal-300 hover:shadow-lg transition-all duration-300 text-left group">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-teal-500 to-indigo-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <i className="ri-file-pdf-line text-xl text-white"></i>
+                <div className="w-12 h-12 rounded-xl bg-teal-100 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <i className="ri-file-pdf-line text-xl text-teal-700"></i>
                 </div>
                 <div>
                   <div className="text-sm font-bold text-slate-900 mb-1">Export Control Report</div>
@@ -1127,8 +1127,8 @@ const ControlPage = () => {
 
             <button className="p-6 bg-white/80 backdrop-blur-sm rounded-2xl border-2 border-slate-200 hover:border-indigo-300 hover:shadow-lg transition-all duration-300 text-left group">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <i className="ri-notification-3-line text-xl text-white"></i>
+                <div className="w-12 h-12 rounded-xl bg-indigo-100 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <i className="ri-notification-3-line text-xl text-indigo-700"></i>
                 </div>
                 <div>
                   <div className="text-sm font-bold text-slate-900 mb-1">Configure Notifications</div>
@@ -1139,8 +1139,8 @@ const ControlPage = () => {
 
             <button className="p-6 bg-white/80 backdrop-blur-sm rounded-2xl border-2 border-slate-200 hover:border-amber-300 hover:shadow-lg transition-all duration-300 text-left group">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <i className="ri-lock-line text-xl text-white"></i>
+                <div className="w-12 h-12 rounded-xl bg-amber-100 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <i className="ri-lock-line text-xl text-amber-700"></i>
                 </div>
                 <div>
                   <div className="text-sm font-bold text-slate-900 mb-1">Lock Project Version</div>
@@ -1163,8 +1163,8 @@ const ControlPage = () => {
             <div className="p-6 border-b border-slate-200 bg-gradient-to-r from-teal-50 to-indigo-50">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-indigo-600 flex items-center justify-center">
-                    <i className="ri-sparkling-line text-xl text-white"></i>
+                  <div className="w-10 h-10 rounded-xl bg-teal-100 flex items-center justify-center">
+                    <i className="ri-sparkling-line text-xl text-teal-700"></i>
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-slate-900">Sigma AI</h3>

@@ -141,8 +141,8 @@ export default function PredictiveAlertsPanel() {
       <div className="bg-white rounded-premium-lg border border-border shadow-elevation-2 p-6">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 flex items-center justify-center bg-gradient-to-br from-red-500 to-orange-500 rounded-premium shadow-elevation-2">
-              <i className="ri-alarm-warning-line text-2xl text-white"></i>
+            <div className="w-12 h-12 flex items-center justify-center bg-red-100 rounded-premium shadow-elevation-2">
+              <i className="ri-alarm-warning-line text-2xl text-red-700"></i>
             </div>
             <div>
               <h2 className="text-xl font-bold text-brand-900 tracking-tight">Predictive Alerts</h2>

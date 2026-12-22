@@ -557,8 +557,8 @@ export default function DataMappingPage() {
       <div className="max-w-7xl mx-auto px-6 py-8">
         <div className="mb-8">
           <div className="flex items-center gap-3 mb-3">
-            <div className="w-12 h-12 bg-gradient-to-br from-teal-600 to-cyan-500 rounded-xl flex items-center justify-center shadow-sm">
-              <i className="ri-node-tree text-white text-2xl"></i>
+            <div className="w-12 h-12 bg-teal-100 rounded-xl flex items-center justify-center">
+              <i className="ri-node-tree text-teal-700 text-2xl"></i>
             </div>
             <div>
               <h1 className="text-3xl font-bold text-slate-900">Data Mapping</h1>
@@ -689,8 +689,8 @@ export default function DataMappingPage() {
                       >
                         <div className="flex items-start justify-between mb-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-lg flex items-center justify-center">
-                              <i className="ri-database-2-line text-white text-xl"></i>
+                            <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                              <i className="ri-database-2-line text-blue-700 text-xl"></i>
                             </div>
                             <div>
                               <h3 className="font-bold text-slate-900">{source.name}</h3>

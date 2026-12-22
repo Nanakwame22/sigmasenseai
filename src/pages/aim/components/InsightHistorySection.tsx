@@ -266,8 +266,8 @@ const InsightHistorySection: React.FC = () => {
       <div className="bg-white rounded-xl border border-brand-200 overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-brand-100 bg-gradient-to-r from-ai-50 to-ai-100">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-ai-500 to-ai-600 rounded-lg flex items-center justify-center">
-              <i className="ri-chat-voice-line text-xl text-white"></i>
+            <div className="w-10 h-10 bg-cyan-100 rounded-lg flex items-center justify-center">
+              <i className="ri-chat-voice-line text-xl text-cyan-700"></i>
             </div>
             <div>
               <h2 className="text-lg font-bold text-brand-900">Ask Sigma Query Feed</h2>
@@ -424,8 +424,8 @@ const InsightHistorySection: React.FC = () => {
       <div className="bg-white rounded-xl border border-brand-200 p-6">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-ai-500 to-ai-600 rounded-lg flex items-center justify-center">
-              <i className="ri-line-chart-line text-xl text-white"></i>
+            <div className="w-10 h-10 bg-cyan-100 rounded-lg flex items-center justify-center">
+              <i className="ri-line-chart-line text-xl text-cyan-700"></i>
             </div>
             <div>
               <h2 className="text-xl font-bold text-brand-900">AIM Accuracy Trend</h2>
@@ -519,8 +519,8 @@ const InsightHistorySection: React.FC = () => {
       {/* Previously Triggered Insights */}
       <div className="bg-white rounded-xl border border-brand-200 p-6">
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 bg-gradient-to-br from-sapphire-500 to-indigo-600 rounded-lg flex items-center justify-center">
-            <i className="ri-history-line text-xl text-white"></i>
+          <div className="w-10 h-10 bg-cyan-100 rounded-lg flex items-center justify-center">
+            <i className="ri-history-line text-xl text-cyan-700"></i>
           </div>
           <div>
             <h2 className="text-xl font-bold text-brand-900">Previously Triggered Insights</h2>
@@ -568,8 +568,8 @@ const InsightHistorySection: React.FC = () => {
       {resolvedAreas.length > 0 && (
         <div className="bg-white rounded-xl border border-brand-200 p-6">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-ai-600 rounded-lg flex items-center justify-center">
-              <i className="ri-checkbox-circle-line text-xl text-white"></i>
+            <div className="w-10 h-10 bg-emerald-100 rounded-lg flex items-center justify-center">
+              <i className="ri-checkbox-circle-line text-xl text-emerald-700"></i>
             </div>
             <div>
               <h2 className="text-xl font-bold text-brand-900">Resolved Improvement Areas</h2>

@@ -190,8 +190,8 @@ export default function CPIClinicalPanel() {
       {/* Header */}
       <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-teal-50 to-slate-50">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 bg-teal-600 rounded-lg flex items-center justify-center">
-            <i className="ri-heart-pulse-line text-white text-lg"></i>
+          <div className="w-9 h-9 bg-teal-100 rounded-lg flex items-center justify-center">
+            <i className="ri-heart-pulse-line text-teal-700 text-lg"></i>
           </div>
           <div>
             <h3 className="text-base font-bold text-gray-900">Clinical Intelligence</h3>

@@ -213,14 +213,23 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
       if (!selectedKPI) {
         const { data: metrics } = await supabase
           .from('metrics')
-          .select('id, name, target_value, current_value, unit')
+          .select('id, name, target_value, current_value, unit, lower_threshold, upper_threshold')
           .eq('organization_id', organization.id)
           .order('created_at', { ascending: false })
-          .limit(1);
+          .limit(25);
 
         if (metrics && metrics.length > 0) {
+          // Start on the newest metric with enough readings for capability (10+).
+          let pick = metrics[0];
+          for (const m of metrics) {
+            const { count } = await supabase
+              .from('metric_data')
+              .select('id', { count: 'exact', head: true })
+              .eq('metric_id', m.id);
+            if ((count ?? 0) >= 10) { pick = m; break; }
+          }
           setSelectedKPI({
-            ...metrics[0],
+            ...pick,
             type: 'metric',
           });
           return;
@@ -630,8 +639,8 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
                   onClick={() => setActivePanel('msa')}
                   className="p-6 bg-gradient-to-br from-purple-50 to-indigo-50 rounded-xl border-2 border-purple-200 hover:shadow-lg transition-all text-left"
                 >
-                  <div className="w-12 h-12 bg-purple-600 rounded-lg flex items-center justify-center mb-4">
-                    <i className="ri-ruler-line text-white text-2xl"></i>
+                  <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mb-4">
+                    <i className="ri-ruler-line text-purple-700 text-2xl"></i>
                   </div>
                   <h3 className="text-lg font-bold text-slate-900 mb-2">Run MSA Study</h3>
                   <p className="text-sm text-slate-600">Validate measurement system reliability</p>
@@ -641,8 +650,8 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
                   onClick={handleCalculateCapability}
                   className="p-6 bg-gradient-to-br from-teal-50 to-emerald-50 rounded-xl border-2 border-teal-200 hover:shadow-lg transition-all text-left"
                 >
-                  <div className="w-12 h-12 bg-teal-600 rounded-lg flex items-center justify-center mb-4">
-                    <i className="ri-bar-chart-box-line text-white text-2xl"></i>
+                  <div className="w-12 h-12 bg-teal-100 rounded-lg flex items-center justify-center mb-4">
+                    <i className="ri-bar-chart-box-line text-teal-700 text-2xl"></i>
                   </div>
                   <h3 className="text-lg font-bold text-slate-900 mb-2">Calculate Capability</h3>
                   <p className="text-sm text-slate-600">Assess process capability indices</p>
@@ -652,8 +661,8 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
                   onClick={handleRecalculateBaseline}
                   className="p-6 bg-gradient-to-br from-blue-50 to-cyan-50 rounded-xl border-2 border-blue-200 hover:shadow-lg transition-all text-left"
                 >
-                  <div className="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center mb-4">
-                    <i className="ri-refresh-line text-white text-2xl"></i>
+                  <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
+                    <i className="ri-refresh-line text-blue-700 text-2xl"></i>
                   </div>
                   <h3 className="text-lg font-bold text-slate-900 mb-2">Recalculate Baseline</h3>
                   <p className="text-sm text-slate-600">Update with latest measurements</p>
@@ -788,8 +797,8 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
               {/* AI Insight */}
               <div className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-xl border border-indigo-200 p-6">
                 <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 bg-indigo-600 rounded-lg flex items-center justify-center flex-shrink-0">
-                    <i className="ri-brain-line text-white text-2xl"></i>
+                  <div className="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <i className="ri-brain-line text-indigo-700 text-2xl"></i>
                   </div>
                   <div>
                     <h4 className="font-bold text-slate-900 mb-2">Sigma AI – Data Diagnostics</h4>
@@ -999,8 +1008,8 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
                   {/* AI Insight */}
                   <div className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-xl border border-indigo-200 p-6">
                     <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 bg-indigo-600 rounded-lg flex items-center justify-center flex-shrink-0">
-                        <i className="ri-brain-line text-white text-2xl"></i>
+                      <div className="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                        <i className="ri-brain-line text-indigo-700 text-2xl"></i>
                       </div>
                       <div>
                         <h4 className="font-bold text-slate-900 mb-2">Interpretation</h4>
@@ -1251,8 +1260,8 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
                   {/* AI Interpretation */}
                   <div className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-xl border border-indigo-200 p-6">
                     <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 bg-indigo-600 rounded-lg flex items-center justify-center flex-shrink-0">
-                        <i className="ri-brain-line text-white text-2xl"></i>
+                      <div className="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                        <i className="ri-brain-line text-indigo-700 text-2xl"></i>
                       </div>
                       <div>
                         <h4 className="font-bold text-slate-900 mb-2">Interpretation</h4>
@@ -1350,8 +1359,8 @@ export const MeasureIntelligenceHub: React.FC<MeasureIntelligenceHubProps> = ({ 
               {/* AI Insight */}
               <div className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-xl border border-indigo-200 p-6">
                 <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 bg-indigo-600 rounded-lg flex items-center justify-center flex-shrink-0">
-                    <i className="ri-brain-line text-white text-2xl"></i>
+                  <div className="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <i className="ri-brain-line text-indigo-700 text-2xl"></i>
                   </div>
                   <div>
                     <h4 className="font-bold text-slate-900 mb-2">Sigma AI – Variability Analysis</h4>

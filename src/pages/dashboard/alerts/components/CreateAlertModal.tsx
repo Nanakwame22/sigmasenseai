@@ -161,8 +161,8 @@ export default function CreateAlertModal({ onClose, onCreated }: CreateAlertModa
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-500 to-teal-600 flex items-center justify-center">
-              <i className="ri-alarm-warning-line text-white text-base"></i>
+            <div className="w-9 h-9 rounded-xl bg-teal-100 flex items-center justify-center">
+              <i className="ri-alarm-warning-line text-teal-700 text-base"></i>
             </div>
             <div>
               <h2 className="text-base font-bold text-gray-900">Create New Alert</h2>

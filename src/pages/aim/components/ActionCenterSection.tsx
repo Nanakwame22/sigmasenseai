@@ -857,8 +857,8 @@ const ActionCenterSection: React.FC = () => {
       {teamMembers.length > 0 && (
         <div className="bg-white rounded-xl border border-brand-200 p-6">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 bg-gradient-to-br from-ai-500 to-ai-600 rounded-lg flex items-center justify-center">
-              <i className="ri-team-line text-xl text-white"></i>
+            <div className="w-10 h-10 bg-cyan-100 rounded-lg flex items-center justify-center">
+              <i className="ri-team-line text-xl text-cyan-700"></i>
             </div>
             <div>
               <h2 className="text-xl font-bold text-brand-900">Team Workload</h2>

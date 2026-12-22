@@ -496,8 +496,8 @@ export default function AnomalyDetectionPage() {
       {/* Info Section */}
       <div className="bg-gradient-to-br from-red-50 to-orange-50 rounded-xl p-6 border border-red-100 mb-6">
         <div className="flex items-start gap-4">
-          <div className="w-12 h-12 bg-red-600 rounded-xl flex items-center justify-center flex-shrink-0">
-            <i className="ri-alert-line text-white text-2xl"></i>
+          <div className="w-12 h-12 bg-red-100 rounded-xl flex items-center justify-center flex-shrink-0">
+            <i className="ri-alert-line text-red-700 text-2xl"></i>
           </div>
           <div className="flex-1">
             <h3 className="text-lg font-semibold text-gray-900 mb-2">What is Anomaly Detection?</h3>

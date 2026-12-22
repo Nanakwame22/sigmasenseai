@@ -266,8 +266,8 @@ export default function DashboardHome() {
 
           <div className="relative z-10 flex flex-col h-full">
             <div className="flex items-center gap-3 mb-4">
-              <div aria-hidden="true" className="w-9 h-9 bg-cyan-700 rounded-xl flex items-center justify-center flex-shrink-0">
-                <i className="ri-sparkling-line text-white text-base"></i>
+              <div aria-hidden="true" className="w-9 h-9 bg-cyan-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                <i className="ri-sparkling-line text-cyan-700 text-base"></i>
               </div>
               <div>
                 <h2 className="text-base font-semibold text-white leading-tight">AI Alerts</h2>

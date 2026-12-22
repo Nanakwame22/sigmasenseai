@@ -2561,8 +2561,8 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
               <div className="bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl border border-indigo-200 p-6">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 bg-indigo-600 rounded-full flex items-center justify-center">
-                      <i className="ri-team-line text-white text-2xl"></i>
+                    <div className="w-14 h-14 bg-indigo-100 rounded-full flex items-center justify-center">
+                      <i className="ri-team-line text-indigo-700 text-2xl"></i>
                     </div>
                     <div>
                       <div className="text-3xl font-bold text-gray-900">{stakeholders.length}</div>
@@ -3203,8 +3203,8 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
                   <div className="grid grid-cols-4 gap-4">
                     <div className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-xl border border-indigo-200 p-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 bg-indigo-600 rounded-xl flex items-center justify-center">
-                          <i className="ri-node-tree text-white text-2xl"></i>
+                        <div className="w-12 h-12 bg-indigo-100 rounded-xl flex items-center justify-center">
+                          <i className="ri-node-tree text-indigo-700 text-2xl"></i>
                         </div>
                         <div>
                           <div className="text-2xl font-bold text-gray-900">
@@ -3217,8 +3217,8 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
 
                     <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl border border-green-200 p-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 bg-green-600 rounded-xl flex items-center justify-center">
-                          <i className="ri-checkbox-circle-line text-white text-2xl"></i>
+                        <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
+                          <i className="ri-checkbox-circle-line text-green-700 text-2xl"></i>
                         </div>
                         <div>
                           <div className="text-2xl font-bold text-gray-900">
@@ -3233,8 +3233,8 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
 
                     <div className="bg-gradient-to-br from-yellow-50 to-amber-50 rounded-xl border border-yellow-200 p-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 bg-yellow-600 rounded-xl flex items-center justify-center">
-                          <i className="ri-error-warning-line text-white text-2xl"></i>
+                        <div className="w-12 h-12 bg-yellow-100 rounded-xl flex items-center justify-center">
+                          <i className="ri-error-warning-line text-yellow-700 text-2xl"></i>
                         </div>
                         <div>
                           <div className="text-2xl font-bold text-gray-900">
@@ -3249,8 +3249,8 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
 
                     <div className="bg-gradient-to-br from-red-50 to-rose-50 rounded-xl border border-red-200 p-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 bg-red-600 rounded-xl flex items-center justify-center">
-                          <i className="ri-alert-line text-white text-2xl"></i>
+                        <div className="w-12 h-12 bg-red-100 rounded-xl flex items-center justify-center">
+                          <i className="ri-alert-line text-red-700 text-2xl"></i>
                         </div>
                         <div>
                           <div className="text-2xl font-bold text-gray-900">
@@ -4349,8 +4349,8 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
                   <div className="space-y-6">
                     <div className="bg-red-50 rounded-xl border-2 border-red-200 p-6">
                       <div className="flex items-start gap-4">
-                        <div className="w-12 h-12 bg-red-600 rounded-full flex items-center justify-center flex-shrink-0">
-                          <i className="ri-error-warning-line text-white text-2xl"></i>
+                        <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0">
+                          <i className="ri-error-warning-line text-red-700 text-2xl"></i>
                         </div>
                         <div className="flex-1">
                           <h3 className="text-lg font-bold text-red-900 mb-2">
@@ -4391,8 +4391,8 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
                     {/* Completion Summary */}
                     <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl border-2 border-green-200 p-6">
                       <div className="flex items-start gap-4">
-                        <div className="w-12 h-12 bg-green-600 rounded-full flex items-center justify-center flex-shrink-0">
-                          <i className="ri-checkbox-circle-line text-white text-2xl"></i>
+                        <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0">
+                          <i className="ri-checkbox-circle-line text-green-700 text-2xl"></i>
                         </div>
                         <div className="flex-1">
                           <h3 className="text-lg font-bold text-green-900 mb-2">

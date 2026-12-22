@@ -688,8 +688,8 @@ export default function AdvancedForecastingPage() {
       {/* Clinical Metrics Banner */}
       {clinicalMetricIds.size > 0 && (
         <div className="bg-teal-50 border border-teal-200 rounded-xl p-4 flex items-center gap-4">
-          <div className="w-9 h-9 bg-teal-600 rounded-lg flex items-center justify-center flex-shrink-0">
-            <i className="ri-heart-pulse-line text-white text-base"></i>
+          <div className="w-9 h-9 bg-teal-100 rounded-lg flex items-center justify-center flex-shrink-0">
+            <i className="ri-heart-pulse-line text-teal-700 text-base"></i>
           </div>
           <div className="flex-1">
             <p className="text-sm font-semibold text-teal-900">
@@ -799,8 +799,8 @@ export default function AdvancedForecastingPage() {
       {/* What is Forecasting? Info Section */}
       <div className="bg-gradient-to-br from-blue-50 to-teal-50 rounded-xl p-6 border border-blue-100">
         <div className="flex items-start gap-4">
-          <div className="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center flex-shrink-0">
-            <i className="ri-line-chart-line text-white text-2xl"></i>
+          <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center flex-shrink-0">
+            <i className="ri-line-chart-line text-blue-700 text-2xl"></i>
           </div>
           <div className="flex-1">
             <h3 className="text-lg font-semibold text-gray-900 mb-2">What is Forecasting?</h3>

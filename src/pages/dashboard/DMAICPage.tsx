@@ -4621,8 +4621,8 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
             <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
               <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
                 <div className="flex items-center space-x-3">
-                  <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
-                    <i className="ri-bar-chart-box-line text-white text-lg"></i>
+                  <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                    <i className="ri-bar-chart-box-line text-blue-700 text-lg"></i>
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-gray-900">Descriptive Statistics</h3>
@@ -5580,8 +5580,8 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
             <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
               <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
                 <div className="flex items-center space-x-3">
-                  <div className="w-10 h-10 bg-green-600 rounded-lg flex items-center justify-center">
-                    <i className="ri-flask-line text-white text-lg"></i>
+                  <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+                    <i className="ri-flask-line text-green-700 text-lg"></i>
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-gray-900">Hypothesis Testing</h3>
@@ -5861,8 +5861,8 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
             <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
               <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
                 <div className="flex items-center space-x-3">
-                  <div className="w-10 h-10 bg-purple-600 rounded-lg flex items-center justify-center">
-                    <i className="ri-function-line text-white text-lg"></i>
+                  <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
+                    <i className="ri-function-line text-purple-700 text-lg"></i>
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-gray-900">Regression Builder</h3>

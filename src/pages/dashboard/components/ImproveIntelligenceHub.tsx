@@ -567,8 +567,8 @@ export const ImproveIntelligenceHub: React.FC<{ projectId?: string; onSave?: () 
       {showAIPanel && (
         <div className="mb-6 bg-gradient-to-br from-indigo-50 via-purple-50 to-slate-50 rounded-xl border-2 border-indigo-200 p-6 animate-[fadeInDown_0.3s_ease-out]">
           <div className="flex items-start gap-4">
-            <div className="w-14 h-14 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg">
-              <i className="ri-brain-line text-white text-2xl"></i>
+            <div className="w-14 h-14 bg-indigo-100 rounded-xl flex items-center justify-center flex-shrink-0">
+              <i className="ri-brain-line text-indigo-700 text-2xl"></i>
             </div>
             <div className="flex-1">
               <div className="flex items-center justify-between mb-3">
@@ -648,8 +648,8 @@ export const ImproveIntelligenceHub: React.FC<{ projectId?: string; onSave?: () 
               <div className="grid grid-cols-2 gap-6">
                 <div className="bg-gradient-to-br from-rose-50 to-red-50 rounded-xl border-2 border-rose-200 p-6">
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 bg-rose-600 rounded-lg flex items-center justify-center">
-                      <i className="ri-arrow-left-line text-white text-xl"></i>
+                    <div className="w-10 h-10 bg-rose-100 rounded-lg flex items-center justify-center">
+                      <i className="ri-arrow-left-line text-rose-700 text-xl"></i>
                     </div>
                     <div>
                       <h3 className="text-lg font-bold text-slate-900">BEFORE (Baseline)</h3>
@@ -666,8 +666,8 @@ export const ImproveIntelligenceHub: React.FC<{ projectId?: string; onSave?: () 
 
                 <div className="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-xl border-2 border-emerald-200 p-6">
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 bg-emerald-600 rounded-lg flex items-center justify-center">
-                      <i className="ri-arrow-right-line text-white text-xl"></i>
+                    <div className="w-10 h-10 bg-emerald-100 rounded-lg flex items-center justify-center">
+                      <i className="ri-arrow-right-line text-emerald-700 text-xl"></i>
                     </div>
                     <div>
                       <h3 className="text-lg font-bold text-slate-900">AFTER (Projected)</h3>

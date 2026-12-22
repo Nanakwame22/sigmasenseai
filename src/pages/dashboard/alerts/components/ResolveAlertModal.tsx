@@ -77,8 +77,8 @@ export default function ResolveAlertModal({ alert, onClose, onResolved }: Resolv
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center">
-              <i className="ri-checkbox-circle-line text-white text-base"></i>
+            <div className="w-9 h-9 rounded-xl bg-emerald-100 flex items-center justify-center">
+              <i className="ri-checkbox-circle-line text-emerald-700 text-base"></i>
             </div>
             <div>
               <h2 className="text-base font-bold text-gray-900">Resolve Alert</h2>

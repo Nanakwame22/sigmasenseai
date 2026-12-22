@@ -396,8 +396,8 @@ export default function ClusteringPage() {
       {/* What is Clustering? Info Section */}
       <div className="bg-gradient-to-br from-purple-50 to-blue-50 rounded-xl p-6 border border-purple-100">
         <div className="flex items-start gap-4">
-          <div className="w-12 h-12 bg-purple-600 rounded-xl flex items-center justify-center flex-shrink-0">
-            <i className="ri-bubble-chart-line text-white text-2xl"></i>
+          <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center flex-shrink-0">
+            <i className="ri-bubble-chart-line text-purple-700 text-2xl"></i>
           </div>
           <div className="flex-1">
             <h3 className="text-lg font-semibold text-gray-900 mb-2">What is Clustering Analysis?</h3>
