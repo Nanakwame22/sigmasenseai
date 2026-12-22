@@ -1289,21 +1289,6 @@ export const ImproveIntelligenceHub: React.FC<{ projectId?: string; onSave?: () 
                 </div>
               </div>
 
-              {/* Compliance Tags */}
-              <div className="flex items-center gap-3">
-                <span className="px-4 py-2 bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold border border-emerald-300">
-                  <i className="ri-shield-check-line mr-1"></i>HIPAA Ready
-                </span>
-                <span className="px-4 py-2 bg-indigo-100 text-indigo-700 rounded-lg text-xs font-bold border border-indigo-300">
-                  <i className="ri-award-line mr-1"></i>ISO 13053 Compliant
-                </span>
-                <span className="px-4 py-2 bg-amber-100 text-amber-700 rounded-lg text-xs font-bold border border-amber-300">
-                  <i className="ri-file-shield-line mr-1"></i>SOX Audit Trail
-                </span>
-                <span className="px-4 py-2 bg-purple-100 text-purple-700 rounded-lg text-xs font-bold border border-purple-300">
-                  <i className="ri-database-2-line mr-1"></i>Data Lineage Verified
-                </span>
-              </div>
             </div>
           )}
         </div>

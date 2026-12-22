@@ -477,17 +477,17 @@ export default function UseCasesPage() {
               {
                 icon: 'ri-shield-check-line',
                 title: 'Security & Compliance',
-                specs: ['SOC 2 Type II Certified', 'HIPAA Compliant', 'GDPR Ready', 'ISO 27001', '256-bit Encryption']
+                specs: ['Per-organization row-level security', 'Encryption in transit and at rest', 'Field-level PHI encryption', 'PHI access and audit logs', '15-minute automatic logoff']
               },
               {
                 icon: 'ri-speed-line',
-                title: 'Performance',
-                specs: ['99.99% Uptime SLA', '<100ms Response Time', 'Auto-scaling Infrastructure', 'Global CDN', 'Real-time Processing']
+                title: 'Analytics',
+                specs: ['DMAIC project workspace', 'Regression and hypothesis testing', 'Control charts and forecasting', 'Root cause analysis', 'Real-time metric updates']
               },
               {
                 icon: 'ri-plug-line',
                 title: 'Integration',
-                specs: ['REST & GraphQL APIs', 'Webhook Support', 'SSO/SAML', 'Pre-built Connectors', 'Custom Integrations']
+                specs: ['REST API with API keys', 'Webhooks', 'File upload (CSV / Excel)', 'ETL pipelines', 'FHIR connector']
               }
             ].map((spec, index) => (
               <div
@@ -539,20 +539,6 @@ export default function UseCasesPage() {
             </Link>
           </div>
 
-          {/* Trust Indicators */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 pt-12 border-t border-[#e5e7eb]">
-            {[
-              { value: '500+', label: 'Enterprise Clients' },
-              { value: '2M+', label: 'Projects Completed' },
-              { value: '$1.2B', label: 'Cost Savings Generated' },
-              { value: '99.99%', label: 'Platform Uptime' }
-            ].map((stat, index) => (
-              <div key={index} className="text-center">
-                <div className="text-4xl font-bold text-[#111] mb-2">{stat.value}</div>
-                <div className="text-sm text-[#666] font-medium">{stat.label}</div>
-              </div>
-            ))}
-          </div>
         </div>
       </section>
 

@@ -127,7 +127,7 @@ export default function SessionTimeoutModal({ remainingTime, onStayLoggedIn }: S
               <i className="ri-shield-check-line text-emerald-500 text-base"></i>
             </div>
             <span className="text-xs text-slate-500 font-medium">
-              Protected by HIPAA Automatic Logoff Policy
+              Automatic logoff protects patient data
             </span>
           </div>
 

@@ -148,7 +148,7 @@ export default function SignupPage() {
                 <div>
                   <h3 className="text-white font-semibold mb-1">Enterprise-Grade Analytics</h3>
                   <p className="text-brand-300 text-sm leading-relaxed">
-                    Comprehensive dashboards, forecasting, and decision support tools trusted by Fortune 500 companies.
+                    Dashboards, forecasting, statistical analysis and decision support in one workspace.
                   </p>
                 </div>
               </div>
@@ -158,9 +158,9 @@ export default function SignupPage() {
                   <i className="ri-shield-check-line text-sapphire-400 text-xl"></i>
                 </div>
                 <div>
-                  <h3 className="text-white font-semibold mb-1">Secure & Compliant</h3>
+                  <h3 className="text-white font-semibold mb-1">Secure by Design</h3>
                   <p className="text-brand-300 text-sm leading-relaxed">
-                    Bank-level encryption, SOC 2 certified, and GDPR compliant infrastructure you can trust.
+                    Per-organization data isolation, encryption in transit and at rest, and audit logging.
                   </p>
                 </div>
               </div>
@@ -170,11 +170,11 @@ export default function SignupPage() {
 
         {/* Trust Indicators */}
         <div className="relative z-10">
-          <p className="text-brand-400 text-sm mb-3">Trusted by leading organizations</p>
+          <p className="text-brand-400 text-sm mb-3">Built for</p>
           <div className="flex items-center gap-8 opacity-60">
-            <div className="text-white font-semibold text-lg">Fortune 500</div>
             <div className="text-white font-semibold text-lg">Healthcare</div>
             <div className="text-white font-semibold text-lg">Manufacturing</div>
+            <div className="text-white font-semibold text-lg">Operations</div>
           </div>
         </div>
       </div>

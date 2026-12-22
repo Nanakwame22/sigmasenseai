@@ -158,8 +158,8 @@ export default function Hero() {
 
             <dl className="mt-12 grid max-w-lg grid-cols-3 divide-x divide-white/10 border-t border-white/10 pt-8">
               {[
-                { k: 'SOC 2', v: 'Type II controls' },
-                { k: 'HIPAA', v: 'PHI-ready' },
+                { k: 'Per-org', v: 'Data isolation' },
+                { k: 'PHI', v: 'Field encryption' },
                 { k: '14 days', v: 'Free, no card' },
               ].map((s) => (
                 <div key={s.k} className="px-4 first:pl-0">

@@ -86,16 +86,16 @@ export default function LoginPage() {
             {/* Stats */}
             <div className="grid grid-cols-3 gap-6">
               <div className="bg-white/5 backdrop-blur-sm rounded-premium p-4 border border-white/10">
-                <div className="text-3xl font-bold text-white mb-1">99.9%</div>
-                <div className="text-sm text-brand-300">Uptime SLA</div>
+                <div className="text-3xl font-bold text-white mb-1">DMAIC</div>
+                <div className="text-sm text-brand-300">Guided projects</div>
               </div>
               <div className="bg-white/5 backdrop-blur-sm rounded-premium p-4 border border-white/10">
-                <div className="text-3xl font-bold text-white mb-1">24/7</div>
-                <div className="text-sm text-brand-300">Support</div>
+                <div className="text-3xl font-bold text-white mb-1">Per-org</div>
+                <div className="text-sm text-brand-300">Data isolation</div>
               </div>
               <div className="bg-white/5 backdrop-blur-sm rounded-premium p-4 border border-white/10">
-                <div className="text-3xl font-bold text-white mb-1">SOC 2</div>
-                <div className="text-sm text-brand-300">Certified</div>
+                <div className="text-3xl font-bold text-white mb-1">PHI</div>
+                <div className="text-sm text-brand-300">Field encryption</div>
               </div>
             </div>
           </div>
@@ -103,11 +103,11 @@ export default function LoginPage() {
 
         {/* Trust Indicators */}
         <div className="relative z-10">
-          <p className="text-brand-400 text-sm mb-4">Trusted by leading organizations</p>
+          <p className="text-brand-400 text-sm mb-4">Built for</p>
           <div className="flex items-center gap-8 opacity-60">
-            <div className="text-white font-semibold text-lg">Fortune 500</div>
             <div className="text-white font-semibold text-lg">Healthcare</div>
             <div className="text-white font-semibold text-lg">Manufacturing</div>
+            <div className="text-white font-semibold text-lg">Operations</div>
           </div>
         </div>
       </div>

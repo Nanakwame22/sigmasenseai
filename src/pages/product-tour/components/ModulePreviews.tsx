@@ -126,8 +126,8 @@ export function CPIPreview() {
           <i className="ri-lock-2-line text-teal-400 text-sm"></i>
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-bold text-white">HIPAA Compliant — Field-Level Encryption Active</p>
-          <p className="text-xs text-white/50 mt-0.5">All PHI encrypted with AES-256 · Audit logs enabled · phi_access_logs active</p>
+          <p className="text-xs font-bold text-white">Field-Level Encryption Active</p>
+          <p className="text-xs text-white/50 mt-0.5">Sensitive patient fields encrypted · Access logging active</p>
         </div>
         <i className="ri-checkbox-circle-fill text-teal-400 text-xl flex-shrink-0"></i>
       </div>

@@ -40,9 +40,9 @@ export default function TourCTA() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 max-w-3xl mx-auto">
           {[
             { icon: 'ri-time-line', text: 'Up in 15 minutes' },
-            { icon: 'ri-lock-2-line', text: 'HIPAA compliant' },
-            { icon: 'ri-customer-service-2-line', text: '24/7 support' },
-            { icon: 'ri-shield-check-line', text: 'SOC 2 Type II' },
+            { icon: 'ri-lock-2-line', text: 'PHI field encryption' },
+            { icon: 'ri-building-2-line', text: 'Per-org data isolation' },
+            { icon: 'ri-shield-check-line', text: 'Audit logging' },
           ].map((item, i) => (
             <div key={i} className="flex items-center justify-center gap-2 text-white/50 text-sm">
               <i className={`${item.icon} text-teal-400`}></i>

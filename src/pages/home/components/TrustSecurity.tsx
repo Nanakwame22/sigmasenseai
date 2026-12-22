@@ -1,75 +1,73 @@
 import { useState } from 'react';
 
+// Only statements that describe what the product does today. No
+// certifications, audits, SLAs or contractual promises are claimed.
 const complianceBadges = [
-  { icon: 'ri-shield-check-fill', label: 'HIPAA Compliant', color: 'text-teal-600', bg: 'bg-teal-50 border-teal-100' },
-  { icon: 'ri-lock-2-fill', label: 'SOC 2 Type II', color: 'text-slate-700', bg: 'bg-slate-50 border-slate-200' },
-  { icon: 'ri-file-shield-2-fill', label: 'BAA Available', color: 'text-emerald-600', bg: 'bg-emerald-50 border-emerald-100' },
-  { icon: 'ri-eye-off-fill', label: 'PHI Encrypted', color: 'text-teal-700', bg: 'bg-teal-50 border-teal-100' },
-  { icon: 'ri-building-2-fill', label: 'HL7 / FHIR Ready', color: 'text-slate-700', bg: 'bg-slate-50 border-slate-200' },
-  { icon: 'ri-award-fill', label: 'GDPR Aligned', color: 'text-emerald-600', bg: 'bg-emerald-50 border-emerald-100' },
+  { icon: 'ri-building-2-fill', label: 'Per-organization data isolation' },
+  { icon: 'ri-eye-off-fill', label: 'Field-level PHI encryption' },
+  { icon: 'ri-file-list-3-fill', label: 'PHI access logging' },
+  { icon: 'ri-user-settings-fill', label: 'Role-based access' },
+  { icon: 'ri-time-fill', label: '15-minute auto logoff' },
+  { icon: 'ri-links-fill', label: 'FHIR connector' },
 ];
 
 const securityPillars = [
   {
-    icon: 'ri-shield-keyhole-fill',
-    title: 'End-to-End PHI Encryption',
+    icon: 'ri-building-2-fill',
+    title: 'Organization-level isolation',
     description:
-      'All Protected Health Information is AES-256 encrypted at rest and TLS 1.3 in transit. Field-level encryption ensures PHI is never exposed in logs, caches, or analytics pipelines.',
-    tag: 'HIPAA §164.312',
+      'Every table is protected by database row-level security, so each organization can only read and change its own records. Server functions check the signed-in user and their organization before acting.',
+    tag: 'Row-level security',
   },
   {
-    icon: 'ri-user-settings-fill',
-    title: 'Role-Based Access Control',
+    icon: 'ri-shield-keyhole-fill',
+    title: 'Encryption',
     description:
-      'Granular RBAC with least-privilege defaults. Clinicians, analysts, and executives each see only what\'s appropriate. Access matrices align to NIST 800-53 and Joint Commission standards.',
-    tag: 'Zero Trust Architecture',
+      'Data is encrypted in transit over HTTPS and at rest by the managed database. Sensitive patient fields can additionally be encrypted at the field level with pgcrypto.',
+    tag: 'In transit & at rest',
   },
   {
     icon: 'ri-file-list-3-fill',
-    title: 'Immutable Audit Logs',
+    title: 'Access and activity logs',
     description:
-      'Every data access, export, and configuration change is tamper-proof, time-stamped, and queryable. Ready for Joint Commission audits, OCR investigations, and internal compliance reviews.',
-    tag: 'HIPAA §164.312(b)',
+      'Access to encrypted patient fields is recorded, and key account and configuration activity is written to an audit log that administrators can review and filter.',
+    tag: 'Audit trail',
   },
   {
-    icon: 'ri-server-fill',
-    title: 'Healthcare-Grade Infrastructure',
+    icon: 'ri-user-settings-fill',
+    title: 'Role-based access',
     description:
-      'Hosted on HIPAA-eligible cloud infrastructure with dedicated tenancy options. 99.9% uptime SLA, multi-region failover, and automated daily backups with point-in-time recovery.',
-    tag: '99.9% Uptime SLA',
+      'Team members are invited with a role (admin, manager, analyst or viewer) that controls what they can see and change.',
+    tag: 'Least privilege',
   },
   {
-    icon: 'ri-team-fill',
-    title: 'Business Associate Agreement',
+    icon: 'ri-time-fill',
+    title: 'Automatic logoff',
     description:
-      'We sign BAAs with every healthcare customer — no exceptions. Our legal team works directly with your Compliance Officer to ensure the agreement meets your organization\'s specific requirements.',
-    tag: 'Sign BAA in &lt;24h',
+      'Idle sessions show a warning and sign out automatically after 15 minutes, and the timeout is recorded in the audit log.',
+    tag: 'Session control',
   },
   {
-    icon: 'ri-scan-fill',
-    title: 'Continuous Vulnerability Management',
+    icon: 'ri-links-fill',
+    title: 'Standards-based integration',
     description:
-      'Automated SAST/DAST scans on every deployment, quarterly third-party penetration testing, and a responsible disclosure program. Vulnerabilities are triaged within 4 hours.',
-    tag: 'Pen Tested Quarterly',
+      'A FHIR connector (tested against the Oracle Health sandbox), file uploads and API keys bring operational data in without manual re-entry.',
+    tag: 'FHIR',
   },
 ];
 
 const faqs = [
   {
-    q: 'Can SigmaSense sign a BAA with our organization?',
-    a: 'Yes — every healthcare customer receives a fully executed Business Associate Agreement before accessing the platform. Our legal and compliance teams turn around BAA signatures in under 24 hours.',
+    q: 'How is our data kept separate from other organizations?',
+    a: 'Every table uses database row-level security tied to organization membership, so queries only return your organization\'s records. Server-side functions verify the signed-in user and their organization before reading or writing.',
   },
   {
-    q: 'Where is PHI stored and processed?',
-    a: 'PHI is stored on HIPAA-eligible cloud infrastructure in the US by default, with EU and APAC region options for international health systems. Data never transits regions without your explicit configuration.',
+    q: 'Is patient data encrypted?',
+    a: 'Yes. Data is encrypted in transit (HTTPS) and at rest by the managed database, and sensitive patient fields can be encrypted at the field level with pgcrypto. Access to those fields is logged.',
   },
   {
-    q: 'How does SigmaSense handle de-identification?',
-    a: 'The platform supports both Safe Harbor and Expert Determination de-identification methods per HIPAA §164.514. Our PHI handler service can strip, tokenize, or pseudonymize identifiers automatically at the pipeline level.',
-  },
-  {
-    q: 'What happens if there\'s a data breach?',
-    a: 'Our incident response plan follows HHS guidelines with 60-day breach notification timelines. Customers receive direct notification from our Security Officer within 24 hours of any confirmed incident, well ahead of HIPAA\'s regulatory window.',
+    q: 'Do you have formal certifications such as SOC 2?',
+    a: 'Not at this stage. If your security review needs specific documentation or agreements, contact us and we will tell you exactly what is and is not in place.',
   },
 ];
 
@@ -84,13 +82,13 @@ export default function TrustSecurity() {
         <div className="text-center mb-14 max-w-3xl mx-auto" data-reveal>
           <div className="pm-eyebrow mb-6">
             <i aria-hidden="true" className="ri-shield-check-line text-sm"></i>
-            <span>Security &amp; compliance</span>
+            <span>Security</span>
           </div>
           <h2 className="pm-h2 mb-5">
-            Built for healthcare. <span className="pm-accent text-cyan-700">Secured for compliance.</span>
+            Built for healthcare. <span className="pm-accent text-cyan-700">Secured by design.</span>
           </h2>
           <p className="pm-lead max-w-2xl mx-auto">
-            Clinical organizations operate under strict regulatory obligations. SigmaSense was architected from day one with HIPAA, SOC 2, and HL7/FHIR requirements baked into every layer — not bolted on after the fact.
+            Clinical organizations handle sensitive data. These are the safeguards SigmaSense has in place today.
           </p>
         </div>
 
@@ -148,30 +146,20 @@ export default function TrustSecurity() {
               </div>
             </div>
             <div className="flex-1">
-              <blockquote className="text-lg text-white/90 leading-relaxed mb-4 italic">
-                &ldquo;SigmaSense was the only process improvement platform that came to the table with a pre-signed BAA and a clear data residency policy. Our CISO approved it in a single review cycle — that never happens.&rdquo;
-              </blockquote>
-              <div className="flex items-center gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-white">Director of Clinical Informatics</p>
-                  <p className="text-xs text-white/50">400-bed Academic Medical Center, Midwest</p>
-                </div>
-              </div>
+              <p className="text-lg text-white/90 leading-relaxed mb-2 font-semibold">
+                Running a security review?
+              </p>
+              <p className="text-sm text-white/60">
+                Contact us and we will walk your team through how SigmaSense handles data, access and logging.
+              </p>
             </div>
             <div className="flex-shrink-0 flex flex-col sm:flex-row gap-3">
               <a
                 href="#contact"
                 className="pm-btn pm-btn--light"
               >
-                <i aria-hidden="true" className="ri-file-shield-2-line"></i>
-                Request BAA
-              </a>
-              <a
-                href="#contact"
-                className="pm-btn pm-btn--ghost-dark"
-              >
-                <i aria-hidden="true" className="ri-download-line"></i>
-                Security Brief
+                <i aria-hidden="true" className="ri-mail-line"></i>
+                Contact us
               </a>
             </div>
           </div>
@@ -179,7 +167,7 @@ export default function TrustSecurity() {
 
         {/* FAQ */}
         <div className="max-w-3xl mx-auto">
-          <h3 className="text-2xl font-semibold tracking-[-0.01em] text-[#0B1F29] text-center mb-8">Common compliance questions</h3>
+          <h3 className="text-2xl font-semibold tracking-[-0.01em] text-[#0B1F29] text-center mb-8">Common security questions</h3>
           <div className="space-y-3">
             {faqs.map((faq, idx) => (
               <div

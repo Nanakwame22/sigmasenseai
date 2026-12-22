@@ -206,7 +206,7 @@ export default function PHIEncryptionStatus() {
         </div>
         <div className="flex items-center space-x-2">
           <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${allControlsPass ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
-            {allControlsPass ? 'Compliant' : 'Action Needed'}
+            {allControlsPass ? 'All controls on' : 'Action Needed'}
           </span>
           <button onClick={loadStatus} className="w-7 h-7 flex items-center justify-center rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer">
             <i className="ri-refresh-line text-slate-500 text-xs"></i>

@@ -36,7 +36,7 @@ export default function Pricing() {
         { text: 'Up to 25 team members', included: true },
         { text: 'Unlimited projects', included: true },
         { text: 'Advanced analytics & AI', included: true },
-        { text: 'Priority support (24/7)', included: true },
+        { text: 'Priority support', included: true },
         { text: 'All data integrations', included: true },
         { text: 'Custom workflows', included: true },
         { text: 'API access', included: true },
@@ -58,7 +58,6 @@ export default function Pricing() {
         { text: 'Dedicated support team', included: true },
         { text: 'Custom integrations', included: true },
         { text: 'White-label options', included: true },
-        { text: 'SLA guarantees', included: true },
         { text: 'On-premise deployment', included: true }
       ],
       cta: 'Contact Sales',
@@ -204,7 +203,7 @@ export default function Pricing() {
           {[
             { icon: 'ri-shield-check-line', text: 'Enterprise-grade security' },
             { icon: 'ri-refresh-line', text: 'Cancel anytime' },
-            { icon: 'ri-customer-service-2-line', text: '24/7 support included' },
+            { icon: 'ri-customer-service-2-line', text: 'Support included' },
             { icon: 'ri-money-dollar-circle-line', text: '30-day money back' },
           ].map((item) => (
             <div key={item.text} className="flex items-center gap-2 text-sm text-slate-500">

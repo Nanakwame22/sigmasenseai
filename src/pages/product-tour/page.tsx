@@ -67,16 +67,16 @@ const MODULES = [
     label: 'CPI — Clinical Intelligence',
     icon: 'ri-heart-pulse-line',
     color: 'bg-emerald-600',
-    badge: 'HIPAA Compliant',
+    badge: 'PHI Encrypted',
     badgeColor: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
     title: 'Clinical Performance Intelligence Built for Healthcare',
     description:
-      'The only HIPAA-compliant clinical analytics module with field-level PHI encryption, real-time EHR integration, and automated clinical trigger workflows.',
+      'Clinical operations analytics with field-level PHI encryption, integration receivers for clinical feeds, and automated clinical trigger workflows.',
     features: [
-      { icon: 'ri-lock-2-line', text: 'Field-level AES-256 encryption for all PHI data columns — at rest in Supabase' },
-      { icon: 'ri-link-m', text: 'Pre-built connectors for Epic, Cerner, HL7 FHIR, and LabCorp integrations' },
+      { icon: 'ri-lock-2-line', text: 'Field-level encryption for sensitive patient columns (pgcrypto), on top of encryption at rest' },
+      { icon: 'ri-link-m', text: 'API-key integration receivers for clinical feeds, plus a FHIR connector' },
       { icon: 'ri-robot-line', text: 'Auto-trigger workflows: ED surge, readmission risk, lab escalation' },
-      { icon: 'ri-file-shield-2-line', text: 'Complete phi_access_logs audit trail satisfying HIPAA §164.312' },
+      { icon: 'ri-file-shield-2-line', text: 'Every access to encrypted patient fields is recorded in an access log' },
     ],
     ctaLabel: 'Explore CPI Module',
     ctaLink: '/dashboard/cpi',
@@ -267,8 +267,8 @@ export default function ProductTourPage() {
     <div className="min-h-screen bg-white">
       <SEOHead
         title="Product Tour | SigmaSenseAI — Interactive Module Walkthrough"
-        description="Explore all 10 modules of SigmaSenseAI — from AI-powered clinical intelligence and HIPAA-compliant PHI encryption to DMAIC project management, anomaly detection, and advanced forecasting."
-        keywords="product tour, healthcare analytics demo, DMAIC software, clinical intelligence, HIPAA analytics platform"
+        description="Explore all 10 modules of SigmaSenseAI — from AI-powered clinical intelligence and field-level PHI encryption to DMAIC project management, anomaly detection, and advanced forecasting."
+        keywords="product tour, healthcare analytics demo, DMAIC software, clinical intelligence, PHI encryption"
         canonicalPath="/product-tour"
       />
       <Navigation />

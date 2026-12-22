@@ -24,7 +24,7 @@ const steps = [
 
 const featureHighlights = [
   { icon: 'ri-brain-line', text: 'AI-powered operational intelligence' },
-  { icon: 'ri-shield-check-line', text: 'HIPAA-compliant data handling' },
+  { icon: 'ri-shield-check-line', text: 'Encrypted, organization-isolated data' },
   { icon: 'ri-bar-chart-grouped-line', text: 'Real-time KPI monitoring' },
   { icon: 'ri-flow-chart', text: 'Six Sigma DMAIC methodology' },
 ];

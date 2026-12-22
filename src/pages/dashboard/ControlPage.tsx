@@ -1154,13 +1154,12 @@ const ControlPage = () => {
                     <i className="ri-shield-check-line text-teal-600"></i>
                   </div>
                   <div>
-                    <div className="text-sm font-bold text-slate-900">Compliance</div>
-                    <div className="text-xs text-slate-600">ISO 9001 / HIPAA</div>
+                    <div className="text-sm font-bold text-slate-900">Governance</div>
+                    <div className="text-xs text-slate-600">Changes recorded in the audit log</div>
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  <span className="px-2 py-1 bg-emerald-100 text-emerald-700 rounded text-xs font-semibold">ISO</span>
-                  <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold">HIPAA</span>
+                  <span className="px-2 py-1 bg-emerald-100 text-emerald-700 rounded text-xs font-semibold">Audit log</span>
                 </div>
               </div>
 

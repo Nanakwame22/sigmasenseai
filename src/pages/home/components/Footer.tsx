@@ -221,12 +221,11 @@ export default function Footer() {
         <div className="border-t border-white/10 py-6 mb-0">
           <div className="flex flex-wrap items-center justify-center gap-4">
             {[
-              { icon: 'ri-shield-check-fill', label: 'HIPAA Compliant' },
-              { icon: 'ri-lock-2-fill', label: 'SOC 2 Type II' },
-              { icon: 'ri-file-shield-2-fill', label: 'BAA Available' },
-              { icon: 'ri-eye-off-fill', label: 'PHI Encrypted' },
-              { icon: 'ri-database-2-fill', label: 'HL7 / FHIR Ready' },
-              { icon: 'ri-global-fill', label: 'GDPR Aligned' },
+              { icon: 'ri-building-2-fill', label: 'Per-organization isolation' },
+              { icon: 'ri-eye-off-fill', label: 'PHI field encryption' },
+              { icon: 'ri-file-list-3-fill', label: 'Access logging' },
+              { icon: 'ri-time-fill', label: 'Auto logoff' },
+              { icon: 'ri-database-2-fill', label: 'FHIR connector' },
             ].map((badge, idx) => (
               <div key={idx} className="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-full px-3.5 py-1.5">
                 <div className="w-4 h-4 flex items-center justify-center">

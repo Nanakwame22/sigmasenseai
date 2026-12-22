@@ -39,7 +39,7 @@ export default function TourHero({ totalModules, activeIndex }: TourHeroProps) {
           </h1>
           <p className="text-xl text-white/60 max-w-2xl mx-auto mb-10 leading-relaxed">
             Walk through all 10 powerful modules of SigmaSenseAI — from AI intelligence
-            to HIPAA-compliant clinical analytics. No login required.
+            to clinical analytics with encrypted patient fields. No login required.
           </p>
 
           <div className="flex items-center justify-center gap-4 flex-wrap">
@@ -63,8 +63,8 @@ export default function TourHero({ totalModules, activeIndex }: TourHeroProps) {
           {[
             { value: '10', label: 'Core Modules', icon: 'ri-grid-line' },
             { value: '50+', label: 'Analytics Tools', icon: 'ri-bar-chart-grouped-line' },
-            { value: '99.9%', label: 'Uptime SLA', icon: 'ri-shield-check-line' },
-            { value: 'HIPAA', label: 'Compliant', icon: 'ri-lock-2-line' },
+            { value: 'DMAIC', label: 'Guided Projects', icon: 'ri-flow-chart' },
+            { value: 'PHI', label: 'Field Encryption', icon: 'ri-lock-2-line' },
           ].map((stat, i) => (
             <div key={i} className="bg-white/5 border border-white/10 rounded-2xl px-6 py-5 text-center">
               <div className="w-10 h-10 flex items-center justify-center mx-auto mb-3 bg-teal-500/20 rounded-xl">

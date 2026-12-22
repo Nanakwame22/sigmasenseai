@@ -1065,7 +1065,7 @@ const ReportsSection: React.FC = () => {
               <h4 className="text-sm font-semibold text-brand-900 mb-1">Compliance Note</h4>
               <p className="text-sm text-brand-600">
                 All AIM reports include full audit trails, data source documentation, and methodology transparency. 
-                Reports meet ISO 9001 and Six Sigma documentation standards.
+                Reports follow the Six Sigma DMAIC structure.
               </p>
             </div>
           </div>
