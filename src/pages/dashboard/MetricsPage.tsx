@@ -1935,7 +1935,7 @@ export default function MetricsPage() {
                           <option value="">Select data source</option>
                           {dataSources.map(source => (
                             <option key={source.id} value={source.id}>
-                              {source.name} ({source.source_type})
+                              {source.name} ({source.type})
                             </option>
                           ))}
                         </select>

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import DashboardLayout from '../../components/layout/DashboardLayout';
 import InsightSummary from '../../components/common/InsightSummary';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
@@ -457,20 +456,20 @@ const ControlPage = () => {
 
   if (loading) {
     return (
-      <DashboardLayout>
+      <>
         <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-blue-50/30">
           <div className="flex flex-col items-center gap-3">
             <div className="w-12 h-12 rounded-full border-4 border-teal-100 border-t-teal-600 animate-spin"></div>
             <p className="text-sm font-medium text-slate-600">Loading live control metrics...</p>
           </div>
         </div>
-      </DashboardLayout>
+      </>
     );
   }
 
   if (error) {
     return (
-      <DashboardLayout>
+      <>
         <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-blue-50/30">
           <div className="bg-white rounded-2xl border border-red-200 p-8 text-center max-w-md shadow-sm">
             <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
@@ -480,12 +479,12 @@ const ControlPage = () => {
             <p className="text-sm text-slate-600">{error}</p>
           </div>
         </div>
-      </DashboardLayout>
+      </>
     );
   }
 
   return (
-    <DashboardLayout>
+    <>
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50/30">
         
         {/* Page Header */}
@@ -1542,7 +1541,7 @@ const ControlPage = () => {
           }
         }
       `}</style>
-    </DashboardLayout>
+    </>
   );
 };
 

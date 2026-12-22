@@ -12,7 +12,7 @@ import {
   Area,
   AreaChart,
 } from 'recharts';
-import { exportToPDF } from '../../../utils/exportUtils';
+import { exportElementToPDF } from '../../../utils/exportUtils';
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
 
 interface DefineStrategicHubProps {
@@ -1376,7 +1376,7 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
     tempDiv.style.left = '-9999px';
     document.body.appendChild(tempDiv);
     
-    await exportToPDF(
+    await exportElementToPDF(
       tempDiv,
       `Governance_Report_${new Date().toISOString().split('T')[0]}.pdf`
     );
@@ -1740,7 +1740,7 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
   };
 
   const exportRACIMatrixToPDF = async () => {
-    await exportToPDF(
+    await exportElementToPDF(
       'raci-matrix-table',
       `RACI_Matrix_${new Date().toISOString().split('T')[0]}.pdf`
     );
@@ -2149,7 +2149,7 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
                 <div className="flex items-center gap-3">
                   <button
                     onClick={async () => {
-                      await exportToPDF(
+                      await exportElementToPDF(
                         'sipoc-diagram',
                         `SIPOC_Diagram_${new Date().toISOString().split('T')[0]}.pdf`
                       );

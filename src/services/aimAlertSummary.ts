@@ -85,7 +85,7 @@ export const summarizeAIMAlerts = (alerts: Alert[]) => {
       if (alert.status === 'new') acc.new += 1;
       if (alert.status === 'acknowledged') acc.acknowledged += 1;
       if (alert.status === 'resolved') acc.resolved += 1;
-      if (alert.status === 'critical') acc.critical += 1;
+      if (alert.severity === 'critical') acc.critical += 1;
       if (alert.severity === 'high') acc.high += 1;
       if (alert.severity === 'medium') acc.medium += 1;
       if (alert.severity === 'low') acc.low += 1;

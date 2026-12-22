@@ -306,16 +306,15 @@ export const downloadTemplate = (
   XLSX.writeFile(wb, `${templateName}_template.xlsx`);
 };
 
-// Export chart as image
-export const exportChartAsImage = (chartId: string, filename: string) => {
-  const chartElement = document.getElementById(chartId);
+// Export chart as image (pass an element id or the element itself)
+export const exportChartAsImage = (chart: string | HTMLElement, filename: string) => {
+  const chartElement = typeof chart === 'string' ? document.getElementById(chart) : chart;
 
   if (!chartElement) {
     alert('Chart not found');
     return;
   }
 
-  // Use html2canvas or similar library
   import('html2canvas').then((html2canvas) => {
     html2canvas.default(chartElement).then((canvas) => {
       const link = document.createElement('a');
@@ -324,4 +323,32 @@ export const exportChartAsImage = (chartId: string, filename: string) => {
       link.click();
     });
   });
+};
+
+/**
+ * Render an on-page element (or one found by id) into a PDF, splitting tall
+ * content across A4 pages.
+ */
+export const exportElementToPDF = async (target: string | HTMLElement, filename: string) => {
+  const element = typeof target === 'string' ? document.getElementById(target) : target;
+  if (!element) throw new Error('Nothing to export: the section was not found on the page.');
+
+  const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
+  const canvas = await html2canvas(element, { scale: 2, backgroundColor: '#ffffff' });
+  const pdf = new jsPDF({ orientation: canvas.width > canvas.height ? 'landscape' : 'portrait', unit: 'pt', format: 'a4' });
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  const margin = 24;
+  const imgWidth = pageWidth - margin * 2;
+  const imgHeight = (canvas.height * imgWidth) / canvas.width;
+  const image = canvas.toDataURL('image/png');
+
+  let offset = 0;
+  const usable = pageHeight - margin * 2;
+  while (offset < imgHeight) {
+    if (offset > 0) pdf.addPage();
+    pdf.addImage(image, 'PNG', margin, margin - offset, imgWidth, imgHeight);
+    offset += usable;
+  }
+  pdf.save(filename.endsWith('.pdf') ? filename : `${filename}.pdf`);
 };

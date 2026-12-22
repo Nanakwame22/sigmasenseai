@@ -30,7 +30,7 @@ interface TrustAssessment {
 
 export default function AIInsightsPage() {
   const { organizationId } = useAuth();
-  const { stats: aimStats } = useAIMData();
+  const aimStats = useAIMData();
   const { intelligenceHealth: cpiIntelligenceHealth, loadingDomains, loadingFeed } = useCPIData();
   const [query, setQuery] = useState('');
   const [messages, setMessages] = useState<Message[]>([]);

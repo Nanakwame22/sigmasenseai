@@ -7,6 +7,10 @@ interface ConfirmDialogProps {
   confirmText?: string;
   cancelText?: string;
   confirmVariant?: 'danger' | 'primary' | 'warning';
+  /** Aliases used by several pages. */
+  confirmLabel?: string;
+  cancelLabel?: string;
+  variant?: 'danger' | 'primary' | 'warning' | string;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -15,12 +19,18 @@ export const ConfirmDialog = ({
   isOpen,
   title,
   message,
-  confirmText = 'Confirm',
-  cancelText = 'Cancel',
-  confirmVariant = 'primary',
+  confirmText,
+  cancelText,
+  confirmVariant,
+  confirmLabel,
+  cancelLabel,
+  variant,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) => {
+  confirmText = confirmText ?? confirmLabel ?? 'Confirm';
+  cancelText = cancelText ?? cancelLabel ?? 'Cancel';
+  confirmVariant = (confirmVariant ?? (variant === 'danger' || variant === 'warning' ? variant : 'primary')) as 'danger' | 'primary' | 'warning';
   const handleEscape = useCallback(
     (e: KeyboardEvent) => {
       if (e.key === 'Escape') {

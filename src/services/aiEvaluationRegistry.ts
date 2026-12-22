@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { assessDecisionAutonomy, type AutonomyLevel } from './intelligenceGovernance';
+import { assessDecisionAutonomy, assessIntelligenceModelGovernance, type AutonomyLevel } from './intelligenceGovernance';
 
 export type AIEvaluationSubjectType = 'recommendation' | 'forecast' | 'cpi_model' | 'aim_alert' | 'decision';
 export type AIEvaluationPhase = 'generated' | 'started' | 'outcome_positive' | 'outcome_negative' | 'backtest' | 'drift_check';
