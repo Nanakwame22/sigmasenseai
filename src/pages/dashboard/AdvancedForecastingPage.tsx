@@ -57,9 +57,9 @@ const getMetricLabel = (metricId: string | null, metrics: Metric[]) =>
 const getModelDisplayName = (modelType: string) => {
   switch (modelType) {
     case 'arima':
-      return 'ARIMA';
+      return 'Linear Trend';
     case 'prophet':
-      return 'Prophet';
+      return 'Trend + Weekday Pattern';
     case 'exponential':
       return 'Exponential Smoothing';
     default:
@@ -71,7 +71,7 @@ const getRecommendedModel = (historicalData: any[], metricName: string) => {
   if (!historicalData?.length) {
     return {
       model: 'arima',
-      label: 'ARIMA',
+      label: 'Linear Trend',
       reason: 'A steady trend model is the safest default until more history is available.',
     };
   }
@@ -83,7 +83,7 @@ const getRecommendedModel = (historicalData: any[], metricName: string) => {
   if (metricHint.includes('wait') || metricHint.includes('arrival') || metricHint.includes('discharge') || volatility > 0.28) {
     return {
       model: 'prophet',
-      label: 'Prophet',
+      label: 'Trend + Weekday Pattern',
       reason: 'This signal looks cyclical or operationally spiky, so a seasonal model is the best fit.',
     };
   }
@@ -98,7 +98,7 @@ const getRecommendedModel = (historicalData: any[], metricName: string) => {
 
   return {
     model: 'arima',
-    label: 'ARIMA',
+    label: 'Linear Trend',
     reason: 'The history looks stable enough that a trend-focused baseline model should perform well.',
   };
 };
@@ -552,7 +552,7 @@ export default function AdvancedForecastingPage() {
 
       if (successCount > 0) {
         showToast(
-          `Successfully generated ${successCount} forecast${successCount > 1 ? 's' : ''} with ARIMA model (30-day horizon, 95% confidence)`,
+          `Successfully generated ${successCount} forecast${successCount > 1 ? 's' : ''} with the linear trend model (30-day horizon, 95% confidence)`,
           'success'
         );
         await loadData();
@@ -651,7 +651,7 @@ export default function AdvancedForecastingPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Advanced Forecasting</h1>
-          <p className="text-sm text-gray-600 mt-1">ARIMA, Prophet, and Exponential Smoothing models</p>
+          <p className="text-sm text-gray-600 mt-1">Linear trend, trend + weekday pattern, and exponential smoothing models</p>
         </div>
         <div className="flex items-center gap-3">
           {metricsForAutoGenerate.length > 0 && (
@@ -714,11 +714,11 @@ export default function AdvancedForecastingPage() {
               <h3 className="text-sm font-semibold text-blue-900 mb-1">Ready to Generate Forecasts</h3>
               <p className="text-sm text-blue-800 mb-3">
                 You have <strong>{metricsForAutoGenerate.length} metric{metricsForAutoGenerate.length > 1 ? 's' : ''}</strong> with enough data to generate accurate forecasts. 
-                Click "Auto-Generate Forecasts" to create 30-day ARIMA forecasts for all eligible metrics at once.
+                Click "Auto-Generate Forecasts" to create 30-day linear-trend forecasts for all eligible metrics at once.
               </p>
               <div className="flex items-center gap-2 text-xs text-blue-700">
                 <i className="ri-information-line"></i>
-                <span>Each forecast will use ARIMA model with 30-day horizon and 95% confidence level</span>
+                <span>Each forecast will use the linear trend model with a 30-day horizon and 95% confidence level</span>
               </div>
             </div>
           </div>
@@ -847,9 +847,9 @@ export default function AdvancedForecastingPage() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-gray-700">
                 <div>
                   <div className="font-medium text-blue-600 mb-1 flex items-center gap-1">
-                    <i className="ri-line-chart-line"></i> ARIMA
+                    <i className="ri-line-chart-line"></i> Linear Trend
                   </div>
-                  <p className="mb-2">Best for data with clear trends and patterns</p>
+                  <p className="mb-2">A straight-line fit through the history, projected forward</p>
                   <div className="text-gray-500">
                     <strong>Use when:</strong> You have consistent historical trends<br/>
                     <strong>Example:</strong> Monthly sales with steady growth
@@ -857,12 +857,12 @@ export default function AdvancedForecastingPage() {
                 </div>
                 <div>
                   <div className="font-medium text-purple-600 mb-1 flex items-center gap-1">
-                    <i className="ri-flashlight-line"></i> Prophet
+                    <i className="ri-flashlight-line"></i> Trend + Weekday Pattern
                   </div>
-                  <p className="mb-2">Best for data with seasonal patterns and holidays</p>
+                  <p className="mb-2">The linear trend plus each weekday’s typical difference from the average</p>
                   <div className="text-gray-500">
-                    <strong>Use when:</strong> Your data has weekly/yearly cycles<br/>
-                    <strong>Example:</strong> Retail sales with holiday spikes
+                    <strong>Use when:</strong> Your data has a weekly cycle<br/>
+                    <strong>Example:</strong> ED arrivals that are higher on Mondays
                   </div>
                 </div>
                 <div>
@@ -1164,8 +1164,8 @@ export default function AdvancedForecastingPage() {
                   onChange={(e) => setFormData({ ...formData, model_type: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent text-sm"
                 >
-                  <option value="arima">ARIMA (Best for trends)</option>
-                  <option value="prophet">Prophet (Best for seasonality)</option>
+                  <option value="arima">Linear Trend (steady trends)</option>
+                  <option value="prophet">Trend + Weekday Pattern (weekly cycles)</option>
                   <option value="exponential">Exponential Smoothing</option>
                 </select>
               </div>
@@ -1399,19 +1399,19 @@ export default function AdvancedForecastingPage() {
                         {selectedForecast.model_type === 'arima' && (
                           <div>
                             <p><strong>Best for:</strong> Data with clear trends and patterns</p>
-                            <p className="text-xs mt-1 text-gray-500">ARIMA models excel at capturing linear trends and are reliable for short to medium-term forecasting.</p>
+                            <p className="text-xs mt-1 text-gray-500">Fits a straight line through the history by least squares and extends it. Reliable for short horizons when the trend is steady.</p>
                           </div>
                         )}
                         {selectedForecast.model_type === 'prophet' && (
                           <div>
                             <p><strong>Best for:</strong> Data with seasonal patterns and holidays</p>
-                            <p className="text-xs mt-1 text-gray-500">Prophet handles seasonality well and is robust to missing data and outliers.</p>
+                            <p className="text-xs mt-1 text-gray-500">Adds each weekday’s average difference from the overall mean to the linear trend, so weekly cycles carry into the forecast.</p>
                           </div>
                         )}
                         {selectedForecast.model_type === 'exponential' && (
                           <div>
-                            <p><strong>Best for:</strong> Data with exponential growth or decay</p>
-                            <p className="text-xs mt-1 text-gray-500">Exponential smoothing is excellent for data that changes at an increasing or decreasing rate.</p>
+                            <p><strong>Best for:</strong> Recent values that matter more than older ones</p>
+                            <p className="text-xs mt-1 text-gray-500">Weights recent values most (smoothing factor 0.35) and continues the recent week’s momentum.</p>
                           </div>
                         )}
                       </div>

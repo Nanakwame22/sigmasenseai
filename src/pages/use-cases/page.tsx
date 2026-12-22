@@ -76,7 +76,7 @@ const useCasesJsonLd = [
         '@type': 'ListItem',
         position: 3,
         name: 'Supply Chain Optimization',
-        description: 'Achieve supply chain resilience through predictive analytics, demand forecasting, and real-time optimization.',
+        description: 'Find the causes of delays and stockouts with forecasting, anomaly detection and structured improvement projects.',
         url: `${SITE_URL}/use-cases#supply-chain`,
       },
       {
@@ -117,11 +117,11 @@ const useCases: UseCase[] = [
       { label: 'Cost Savings', icon: 'ri-money-dollar-circle-line' }
     ],
     capabilities: [
-      'Real-time SPC monitoring with automated control charts',
-      'Predictive maintenance using machine learning algorithms',
-      'Root cause analysis with AI-powered correlation detection',
-      'DMAIC project automation and tracking',
-      'Multi-site benchmarking and best practice sharing'
+      'Control charts with ±3σ limits and out-of-control point counts',
+      'DMAIC project workspace with phase tracking',
+      'Driver analysis with multiple regression on your metrics',
+      'Fishbone and 5-whys root cause analysis',
+      'Comparison against benchmark figures you enter'
     ],
     image: 'https://readdy.ai/api/search-image?query=modern%20industrial%20manufacturing%20facility%20with%20robotic%20arms%20and%20automated%20assembly%20lines%20in%20a%20clean%20high-tech%20factory%20environment%20with%20blue%20lighting%20and%20precision%20machinery%20showing%20advanced%20automation%20technology&width=1400&height=900&seq=mfg001&orientation=landscape',
     gradient: 'from-slate-900 via-blue-900 to-slate-900'
@@ -138,11 +138,11 @@ const useCases: UseCase[] = [
       { label: 'Cost per Patient', icon: 'ri-funds-line' }
     ],
     capabilities: [
-      'ED flow optimization with predictive patient volume modeling',
-      'Surgical scheduling efficiency using constraint-based algorithms',
-      'Readmission risk prediction and intervention protocols',
-      'Supply chain optimization for medical inventory',
-      'Clinical pathway standardization and variance analysis'
+      'ED, lab and readmission threshold checks with response workflows',
+      'Clinical operations view built from your mapped metrics',
+      'Field-level encryption and access logging for patient data',
+      'Hypothesis tests to confirm whether a change made a difference',
+      'DMAIC projects for patient-flow improvement'
     ],
     image: 'https://readdy.ai/api/search-image?query=modern%20hospital%20emergency%20department%20with%20advanced%20medical%20technology%20digital%20displays%20and%20clean%20efficient%20layout%20showing%20healthcare%20professionals%20using%20data%20systems%20in%20a%20bright%20professional%20environment&width=1400&height=900&seq=hc001&orientation=landscape',
     gradient: 'from-cyan-900 via-teal-900 to-cyan-900'
@@ -151,7 +151,7 @@ const useCases: UseCase[] = [
     id: 'supply-chain',
     title: 'Supply Chain Optimization',
     subtitle: 'End-to-End Logistics Intelligence',
-    description: 'Achieve supply chain resilience through predictive analytics, demand forecasting, and real-time optimization of inventory, transportation, and warehouse operations.',
+    description: 'Find the causes of delays and stockouts with forecasting, anomaly detection and structured improvement projects on your supply chain metrics.',
     metrics: [
       { label: 'Inventory Turns', icon: 'ri-stack-line' },
       { label: 'On-Time Delivery', icon: 'ri-truck-line' },
@@ -159,11 +159,11 @@ const useCases: UseCase[] = [
       { label: 'Forecast Accuracy', icon: 'ri-bar-chart-box-line' }
     ],
     capabilities: [
-      'Multi-echelon inventory optimization with safety stock calculation',
-      'Demand sensing and forecasting using time-series ML models',
-      'Transportation route optimization and carrier selection',
-      'Warehouse layout optimization and pick-path efficiency',
-      'Supplier performance scorecards and risk assessment'
+      'Trend and exponential-smoothing forecasts with confidence bands',
+      'KPI scorecards for suppliers, sites or teams',
+      'Anomaly detection on metrics (z-score and IQR)',
+      'Data import from files, ETL pipelines and APIs',
+      'What-if scenarios to compare changes before making them'
     ],
     image: 'https://readdy.ai/api/search-image?query=massive%20automated%20warehouse%20with%20robotic%20systems%20conveyor%20belts%20and%20organized%20inventory%20racks%20in%20a%20modern%20logistics%20facility%20with%20blue%20accent%20lighting%20showing%20efficient%20supply%20chain%20operations&width=1400&height=900&seq=sc001&orientation=landscape',
     gradient: 'from-indigo-900 via-purple-900 to-indigo-900'
@@ -180,11 +180,11 @@ const useCases: UseCase[] = [
       { label: 'Cost Efficiency', icon: 'ri-line-chart-line' }
     ],
     capabilities: [
-      'Transaction anomaly detection using unsupervised learning',
-      'Loan processing automation with intelligent document extraction',
-      'Fraud pattern recognition and real-time alerting',
-      'Regulatory reporting automation and audit trail management',
-      'Customer onboarding optimization and KYC streamlining'
+      'Anomaly detection on operational metrics (z-score and IQR)',
+      'Audit log of account and configuration activity',
+      'Control charts to keep processing times and error rates stable',
+      'Alerts when metrics cross the thresholds you set',
+      'Role-based access for teams'
     ],
     image: 'https://readdy.ai/api/search-image?query=modern%20financial%20trading%20floor%20with%20multiple%20digital%20screens%20displaying%20data%20analytics%20and%20charts%20in%20a%20sleek%20professional%20environment%20with%20blue%20lighting%20showing%20advanced%20financial%20technology&width=1400&height=900&seq=fin001&orientation=landscape',
     gradient: 'from-blue-900 via-slate-900 to-blue-900'
@@ -201,11 +201,11 @@ const useCases: UseCase[] = [
       { label: 'Labor Efficiency', icon: 'ri-team-line' }
     ],
     capabilities: [
-      'Store layout optimization using customer flow analytics',
-      'Dynamic pricing and markdown optimization algorithms',
-      'Planogram compliance monitoring with computer vision',
-      'Labor scheduling optimization based on traffic patterns',
-      'Omnichannel inventory visibility and allocation'
+      'Forecasts of sales or demand metrics with confidence bands',
+      'KPI scorecards across stores or regions',
+      'Hypothesis tests to compare promotions or layouts (A/B)',
+      'Kaizen and action tracking for store improvements',
+      'Alerts when metrics move outside target'
     ],
     image: 'https://readdy.ai/api/search-image?query=modern%20retail%20store%20interior%20with%20clean%20minimalist%20design%20digital%20displays%20and%20organized%20product%20shelves%20in%20a%20bright%20contemporary%20shopping%20environment%20with%20advanced%20technology%20integration&width=1400&height=900&seq=ret001&orientation=landscape',
     gradient: 'from-emerald-900 via-teal-900 to-emerald-900'
@@ -222,11 +222,11 @@ const useCases: UseCase[] = [
       { label: 'Customer NPS', icon: 'ri-star-line' }
     ],
     capabilities: [
-      'CI/CD pipeline optimization and deployment automation',
-      'Application performance monitoring with anomaly detection',
-      'Customer churn prediction and intervention modeling',
-      'Feature usage analytics and A/B testing frameworks',
-      'Infrastructure cost optimization and resource allocation'
+      'Anomaly detection on performance metrics',
+      'Two-sample hypothesis tests for A/B comparisons',
+      'Control charts for latency and error-rate metrics',
+      'Classification models trained on your labeled data',
+      'Webhooks and API keys to connect your tools'
     ],
     image: 'https://readdy.ai/api/search-image?query=modern%20data%20center%20server%20room%20with%20rows%20of%20illuminated%20server%20racks%20and%20blue%20LED%20lighting%20in%20a%20clean%20high-tech%20facility%20showing%20advanced%20cloud%20computing%20infrastructure%20and%20network%20systems&width=1400&height=900&seq=tech001&orientation=landscape',
     gradient: 'from-violet-900 via-blue-900 to-violet-900'

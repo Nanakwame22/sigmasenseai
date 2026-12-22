@@ -516,11 +516,6 @@ const AnalyzePage = () => {
                 className="w-full px-4 py-3 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 transition-all duration-300"
               >
                 <option>Linear Regression</option>
-                <option>Logistic Regression</option>
-                <option>Poisson Regression</option>
-                <option>Time Series (ARIMA)</option>
-                <option>LASSO / Ridge</option>
-                <option>Stepwise Regression</option>
               </select>
             </div>
 

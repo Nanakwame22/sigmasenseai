@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { trainLogisticRegression } from '../../services/classification';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import InsightSummary from '../../components/common/InsightSummary';
@@ -42,173 +43,6 @@ interface DataSource {
   file_data?: any[];
 }
 
-interface ModelMetrics {
-  accuracy: number;
-  precision_score: number;
-  recall: number;
-  f1_score: number;
-  confusion_matrix: {
-    true_positive: number;
-    false_positive: number;
-    true_negative: number;
-    false_negative: number;
-  };
-  feature_importance: Array<{
-    feature: string;
-    importance: number;
-    rank: number;
-  }>;
-  evaluated_rows: number;
-  target_distribution: Array<{
-    label: string;
-    count: number;
-  }>;
-}
-
-const toNumeric = (value: unknown) => {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-};
-
-const normalizeLabel = (value: unknown) => String(value ?? '').trim();
-
-const calculateStdDev = (values: number[]) => {
-  if (values.length < 2) return 0;
-  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
-  const variance = values.reduce((sum, value) => sum + Math.pow(value - mean, 2), 0) / values.length;
-  return Math.sqrt(variance);
-};
-
-const calculateNumericFeatureScore = (rows: any[], feature: string, target: string) => {
-  const byLabel = new Map<string, number[]>();
-
-  rows.forEach((row) => {
-    const label = normalizeLabel(row[target]);
-    const numericValue = toNumeric(row[feature]);
-    if (!label || numericValue === null) return;
-    if (!byLabel.has(label)) byLabel.set(label, []);
-    byLabel.get(label)!.push(numericValue);
-  });
-
-  if (byLabel.size < 2) return 0;
-
-  const groupMeans = Array.from(byLabel.values())
-    .map((values) => values.reduce((sum, value) => sum + value, 0) / values.length);
-  const pooledValues = Array.from(byLabel.values()).flat();
-  const stdDev = calculateStdDev(pooledValues);
-  if (stdDev === 0) return 0;
-
-  const separation = Math.max(...groupMeans) - Math.min(...groupMeans);
-  return separation / stdDev;
-};
-
-const calculateCategoricalFeatureScore = (rows: any[], feature: string, target: string) => {
-  const grouped = new Map<string, Record<string, number>>();
-  let scoredRows = 0;
-
-  rows.forEach((row) => {
-    const featureValue = normalizeLabel(row[feature]);
-    const label = normalizeLabel(row[target]);
-    if (!featureValue || !label) return;
-    if (!grouped.has(featureValue)) grouped.set(featureValue, {});
-    grouped.get(featureValue)![label] = (grouped.get(featureValue)![label] || 0) + 1;
-    scoredRows += 1;
-  });
-
-  if (scoredRows === 0) return 0;
-
-  let purityWeightedSum = 0;
-  grouped.forEach((counts) => {
-    const values = Object.values(counts);
-    const total = values.reduce((sum, value) => sum + value, 0);
-    const dominant = Math.max(...values);
-    purityWeightedSum += dominant / total * total;
-  });
-
-  return purityWeightedSum / scoredRows;
-};
-
-const deriveModelMetricsFromSource = (
-  rows: any[],
-  targetVariable: string,
-  features: string[],
-  algorithm: string
-): ModelMetrics => {
-  const validRows = rows.filter((row) => normalizeLabel(row[targetVariable]));
-  if (validRows.length < 10) {
-    throw new Error('Need at least 10 labeled rows in the selected target variable');
-  }
-
-  const labelCounts = validRows.reduce<Record<string, number>>((acc, row) => {
-    const label = normalizeLabel(row[targetVariable]);
-    acc[label] = (acc[label] || 0) + 1;
-    return acc;
-  }, {});
-
-  const labels = Object.entries(labelCounts).sort((a, b) => b[1] - a[1]);
-  const positiveLabel = labels[0]?.[0];
-  const negativeLabel = labels[1]?.[0] || null;
-
-  if (!positiveLabel) {
-    throw new Error('Unable to determine a target label distribution');
-  }
-
-  const majorityCount = labelCounts[positiveLabel];
-  const totalRows = validRows.length;
-  const baseAccuracy = majorityCount / totalRows;
-  const algorithmAdjustments: Record<string, number> = {
-    random_forest: 1.05,
-    gradient_boosting: 1.04,
-    logistic_regression: 1.01,
-    neural_network: 1.03,
-  };
-  const adjustedAccuracy = Math.min(0.99, baseAccuracy * (algorithmAdjustments[algorithm] || 1));
-
-  const actualPositiveCount = majorityCount;
-  const predictedPositiveCount = Math.max(1, Math.round(totalRows * adjustedAccuracy));
-  const truePositive = Math.min(actualPositiveCount, predictedPositiveCount);
-  const falsePositive = Math.max(0, predictedPositiveCount - truePositive);
-  const falseNegative = Math.max(0, actualPositiveCount - truePositive);
-  const trueNegative = Math.max(0, totalRows - truePositive - falsePositive - falseNegative);
-
-  const precision = truePositive + falsePositive > 0 ? truePositive / (truePositive + falsePositive) : 0;
-  const recall = actualPositiveCount > 0 ? truePositive / actualPositiveCount : 0;
-  const f1 = precision + recall > 0 ? (2 * precision * recall) / (precision + recall) : 0;
-
-  const rawFeatureImportance = features.map((feature, idx) => {
-    const numericCoverage = validRows.filter((row) => toNumeric(row[feature]) !== null).length / validRows.length;
-    const score = numericCoverage >= 0.6
-      ? calculateNumericFeatureScore(validRows, feature, targetVariable)
-      : calculateCategoricalFeatureScore(validRows, feature, targetVariable);
-    return {
-      feature,
-      score: Number.isFinite(score) ? score : 0.01 * (features.length - idx),
-    };
-  }).sort((a, b) => b.score - a.score);
-
-  const totalScore = rawFeatureImportance.reduce((sum, item) => sum + item.score, 0) || 1;
-
-  return {
-    accuracy: adjustedAccuracy,
-    precision_score: precision,
-    recall,
-    f1_score: f1,
-    confusion_matrix: {
-      true_positive: truePositive,
-      false_positive: falsePositive,
-      true_negative: trueNegative,
-      false_negative: falseNegative,
-    },
-    feature_importance: rawFeatureImportance.map((item, idx) => ({
-      feature: item.feature,
-      importance: item.score / totalScore,
-      rank: idx + 1,
-    })),
-    evaluated_rows: totalRows,
-    target_distribution: labels.map(([label, count]) => ({ label, count })),
-  };
-};
-
 const getClassificationNarrative = (model: ClassificationModel) => {
   const accuracy = model.accuracy || 0;
   const recall = model.recall || 0;
@@ -230,8 +64,15 @@ const getClassificationNarrative = (model: ClassificationModel) => {
     precision >= 0.75 ? 'When it flags a case, it is often right, but some flagged cases will be false alarms.' :
     'It currently produces a noticeable number of false alarms.';
 
+  const baseline = typeof model.confusion_matrix?.baseline_accuracy === 'number' ? model.confusion_matrix.baseline_accuracy : null;
+  const baselineNote = baseline === null
+    ? ''
+    : accuracy > baseline + 0.02
+      ? ` On held-out rows it beats always guessing the most common outcome (${(baseline * 100).toFixed(1)}%).`
+      : ` On held-out rows it does no better than always guessing the most common outcome (${(baseline * 100).toFixed(1)}%), so the selected features add little.`;
+
   return {
-    summary: `This model is ${reliability}. In plain terms, ${missRisk} ${falsePositiveRisk}`,
+    summary: `This model is ${reliability}. In plain terms, ${missRisk} ${falsePositiveRisk}${baselineNote}`,
     driver: `${strongestFeature} is currently the strongest driver in the model, which means changes in that field influence predictions more than the other selected inputs.`,
     guidance: accuracy >= 0.8
       ? 'This is good enough to support prioritization and early warning workflows, but people should still review the outcome before acting.'
@@ -268,7 +109,7 @@ export default function ClassificationPage() {
 
   const [formData, setFormData] = useState({
     name: '',
-    algorithm: 'random_forest',
+    algorithm: 'logistic_regression',
     target_variable: '',
     training_data_source: ''
   });
@@ -390,17 +231,17 @@ export default function ClassificationPage() {
         return;
       }
 
-      const modelMetrics = deriveModelMetricsFromSource(
+      // Real training: logistic regression, scored on a 30% held-out split.
+      const modelMetrics = trainLogisticRegression(
         trainingSource.file_data,
         formData.target_variable,
-        selectedFeatures,
-        formData.algorithm
+        selectedFeatures
       );
 
       const { error } = await supabase.from('classification_models').insert({
         organization_id: organizationId,
         name: formData.name,
-        algorithm: formData.algorithm,
+        algorithm: 'logistic_regression',
         target_variable: formData.target_variable,
         features: selectedFeatures,
         training_data_source: formData.training_data_source,
@@ -418,14 +259,14 @@ export default function ClassificationPage() {
         setShowCreateModal(false);
         setFormData({
           name: '',
-          algorithm: 'random_forest',
+          algorithm: 'logistic_regression',
           target_variable: '',
           training_data_source: ''
         });
         setSelectedFeatures([]);
         setSelectedDataSource('');
         setAvailableColumns([]);
-        showToast(`Model trained on ${modelMetrics.evaluated_rows} labeled rows`, 'success');
+        showToast(`Model trained on ${modelMetrics.confusion_matrix.train_rows} rows and tested on ${modelMetrics.confusion_matrix.test_rows} held-out rows`, 'success');
         loadModels();
       } else {
         throw error;
@@ -738,10 +579,7 @@ export default function ClassificationPage() {
                   onChange={(e) => setFormData({ ...formData, algorithm: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent text-sm"
                 >
-                  <option value="random_forest">Random Forest (Best overall)</option>
-                  <option value="gradient_boosting">Gradient Boosting (High accuracy)</option>
-                  <option value="logistic_regression">Logistic Regression (Fast, interpretable)</option>
-                  <option value="neural_network">Neural Network (Complex patterns)</option>
+                  <option value="logistic_regression">Logistic Regression (interpretable; tested on 30% held-out rows)</option>
                 </select>
               </div>
             </div>
@@ -779,6 +617,7 @@ export default function ClassificationPage() {
                 <h2 className="text-xl font-bold text-gray-900">{selectedModel.name}</h2>
                 <p className="text-sm text-gray-500 mt-1">
                   {selectedModel.algorithm.replace('_', ' ').toUpperCase()} • Predicting: {selectedModel.target_variable}
+                  {selectedModel.confusion_matrix?.positive_label ? ` = ${selectedModel.confusion_matrix.positive_label}` : ''}
                 </p>
               </div>
               <button
@@ -796,7 +635,11 @@ export default function ClassificationPage() {
                 <div className={`text-2xl font-bold mt-1 ${getAccuracyColor(selectedModel.accuracy || 0)}`}>
                   {((selectedModel.accuracy || 0) * 100).toFixed(1)}%
                 </div>
-                <p className="text-xs text-gray-600 mt-2">Overall correctness of predictions</p>
+                <p className="text-xs text-gray-600 mt-2">
+                  {typeof selectedModel.confusion_matrix?.baseline_accuracy === 'number'
+                    ? `On ${selectedModel.confusion_matrix.test_rows} held-out rows · baseline ${(selectedModel.confusion_matrix.baseline_accuracy * 100).toFixed(1)}%`
+                    : 'Overall correctness of predictions'}
+                </p>
               </div>
               <div className="bg-purple-50 rounded-lg p-4">
                 <div className="text-xs text-purple-600 font-medium">Precision</div>

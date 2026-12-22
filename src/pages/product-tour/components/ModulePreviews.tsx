@@ -336,9 +336,9 @@ export function ForecastPreview() {
         <div className="bg-white rounded-xl p-3 border border-gray-100">
           <p className="text-xs text-gray-400 mb-1">Model Accuracy</p>
           {[
-            { model: 'ARIMA', accuracy: '91.2%' },
-            { model: 'Prophet', accuracy: '94.7%' },
-            { model: 'Ensemble', accuracy: '96.1%' },
+            { model: 'Trend', accuracy: '91.2%' },
+            { model: 'Weekday', accuracy: '94.7%' },
+            { model: 'Smoothing', accuracy: '89.6%' },
           ].map((m, i) => (
             <div key={i} className="flex items-center gap-2 mb-1.5">
               <span className="text-xs text-gray-500 w-16">{m.model}</span>

@@ -155,7 +155,7 @@ const MODULES = [
     badgeColor: 'bg-teal-50 text-teal-700 border border-teal-200',
     title: 'See 30 Days Ahead. Test Changes Before You Make Them.',
     description:
-      'Multi-model forecasting (ARIMA, Prophet, Ensemble) and What-If scenario simulations let you predict demand, model interventions, and validate changes risk-free.',
+      'Forecasting (linear trend, weekday pattern, exponential smoothing) and What-If scenario simulations let you predict demand, model interventions, and validate changes risk-free.',
     features: [
       { icon: 'ri-skip-forward-line', text: 'Up to 90-day patient volume, staffing, and resource demand forecasts' },
       { icon: 'ri-flask-line', text: 'What-If simulator: "If LOS drops 1 day, what happens to revenue and bed capacity?"' },

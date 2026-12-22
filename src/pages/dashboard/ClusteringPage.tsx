@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { kMeans } from '../../services/clustering';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import InsightSummary from '../../components/common/InsightSummary';
@@ -187,7 +188,7 @@ export default function ClusteringPage() {
 
   const generateClustersFromRealData = (
     dataSourceId: string,
-    algorithm: string,
+    _algorithm: string,
     numClusters: number,
     features: string[]
   ) => {
@@ -196,159 +197,71 @@ export default function ClusteringPage() {
       throw new Error('Selected data source does not contain usable row data');
     }
 
-    const rawData = selectedSource.file_data;
-    const dataPoints = [];
-    const clusters = [];
-
-    // Initialize clusters
-    for (let i = 0; i < numClusters; i++) {
-      clusters.push({
-        id: i,
-        name: `Cluster ${i + 1}`,
-        center: { x: 0, y: 0 },
-        size: 0,
-        color: COLORS[i % COLORS.length],
-        characteristics: []
-      });
-    }
-
-    // Extract numeric values for the selected features
-    const validDataPoints = rawData
-      .map((row, idx) => {
-        const x = parseFloat(row[features[0]]);
-        const y = parseFloat(row[features[1]]);
-        
-        if (isNaN(x) || isNaN(y)) return null;
-        
-        return { id: idx, x, y, rawData: row };
+    // Rows with a numeric value in every selected feature.
+    const rows = selectedSource.file_data
+      .map((row: any, idx: number) => {
+        const values = features.map((f) => Number.parseFloat(row[f]));
+        return values.every((v) => Number.isFinite(v)) ? { id: idx, values } : null;
       })
-      .filter(point => point !== null);
+      .filter((r: any): r is { id: number; values: number[] } => r !== null);
 
-    if (validDataPoints.length === 0) {
+    if (rows.length === 0) {
       throw new Error('Selected features do not contain enough numeric values to cluster');
     }
 
-    // Normalize data to 0-100 range for visualization
-    const xValues = validDataPoints.map(p => p!.x);
-    const yValues = validDataPoints.map(p => p!.y);
-    const xMin = Math.min(...xValues);
-    const xMax = Math.max(...xValues);
-    const yMin = Math.min(...yValues);
-    const yMax = Math.max(...yValues);
+    // Real k-means on all selected features (standardized), run until stable.
+    const result = kMeans(rows.map((r) => r.values), numClusters);
 
-    const normalize = (value: number, min: number, max: number) => {
-      if (max === min) return 50;
-      return ((value - min) / (max - min)) * 100;
+    // Scatter plot uses the first two features, scaled 0–100 for display.
+    const range = (j: number) => {
+      const vals = rows.map((r) => r.values[j]);
+      return { min: Math.min(...vals), max: Math.max(...vals) };
     };
+    const rx = range(0);
+    const ry = range(1);
+    const scale = (v: number, { min, max }: { min: number; max: number }) => (max === min ? 50 : ((v - min) / (max - min)) * 100);
 
-    const sortedByX = [...validDataPoints].sort((a, b) => a!.x - b!.x);
-    const clusterCenters = [];
-    for (let i = 0; i < numClusters; i++) {
-      const percentileIndex = Math.min(
-        sortedByX.length - 1,
-        Math.floor(((i + 0.5) / numClusters) * sortedByX.length)
-      );
-      const seedPoint = sortedByX[percentileIndex]!;
-      clusterCenters.push({
-        x: seedPoint.x,
-        y: seedPoint.y
-      });
-    }
+    const dataPoints = rows.map((r, i) => ({
+      id: r.id,
+      x: scale(r.values[0], rx),
+      y: scale(r.values[1], ry),
+      cluster: result.assignments[i],
+      features: Object.fromEntries(features.map((f, j) => [f, r.values[j]])),
+    }));
 
-    // Assign points to nearest cluster
-    validDataPoints.forEach(point => {
-      let minDist = Infinity;
-      let assignedCluster = 0;
-
-      clusterCenters.forEach((center, idx) => {
-        const dist = Math.sqrt(
-          Math.pow(point!.x - center.x, 2) + 
-          Math.pow(point!.y - center.y, 2)
-        );
-        if (dist < minDist) {
-          minDist = dist;
-          assignedCluster = idx;
-        }
-      });
-
-      const normalizedX = normalize(point!.x, xMin, xMax);
-      const normalizedY = normalize(point!.y, yMin, yMax);
-
-      dataPoints.push({
-        id: point!.id,
-        x: normalizedX,
-        y: normalizedY,
-        cluster: assignedCluster,
-        features: {
-          [features[0]]: point!.x,
-          [features[1]]: point!.y
-        }
-      });
-
-      clusters[assignedCluster].size++;
+    const clusters = result.centroids.map((centroid, j) => {
+      const members = dataPoints.filter((p) => p.cluster === j);
+      // Describe each cluster by the features where its average differs most
+      // from the overall average (in standard deviations).
+      const characteristics = centroid
+        .map((z, f) => ({ f, z }))
+        .filter(({ z }) => Math.abs(z) >= 0.5)
+        .sort((a, b) => Math.abs(b.z) - Math.abs(a.z))
+        .slice(0, 3)
+        .map(({ f, z }) => `${z > 0 ? 'High' : 'Low'} ${features[f]} (${z > 0 ? '+' : ''}${z.toFixed(1)} SD)`);
+      return {
+        id: j,
+        name: `Cluster ${j + 1}`,
+        center: {
+          x: members.length ? members.reduce((s, p) => s + p.x, 0) / members.length : 0,
+          y: members.length ? members.reduce((s, p) => s + p.y, 0) / members.length : 0,
+        },
+        size: result.sizes[j],
+        color: COLORS[j % COLORS.length],
+        characteristics: characteristics.length ? characteristics : ['Close to the overall average'],
+      };
     });
-
-    // Calculate cluster characteristics
-    clusters.forEach(cluster => {
-      const clusterPoints = dataPoints.filter(p => p.cluster === cluster.id);
-      if (clusterPoints.length === 0) return;
-
-      const avgX = clusterPoints.reduce((sum, p) => sum + p.x, 0) / clusterPoints.length;
-      const avgY = clusterPoints.reduce((sum, p) => sum + p.y, 0) / clusterPoints.length;
-
-      cluster.center = { x: avgX, y: avgY };
-
-      if (avgX > 66) {
-        cluster.characteristics.push(`High ${features[0]}`);
-      } else if (avgX < 33) {
-        cluster.characteristics.push(`Low ${features[0]}`);
-      } else {
-        cluster.characteristics.push(`Medium ${features[0]}`);
-      }
-
-      if (avgY > 66) {
-        cluster.characteristics.push(`High ${features[1]}`);
-      } else if (avgY < 33) {
-        cluster.characteristics.push(`Low ${features[1]}`);
-      } else {
-        cluster.characteristics.push(`Medium ${features[1]}`);
-      }
-    });
-
-    const averageDistanceToCenter = dataPoints.length > 0
-      ? dataPoints.reduce((sum, point) => {
-          const cluster = clusters[point.cluster];
-          return sum + Math.sqrt(Math.pow(point.x - cluster.center.x, 2) + Math.pow(point.y - cluster.center.y, 2));
-        }, 0) / dataPoints.length
-      : 0;
-    const centerDistances: number[] = [];
-    for (let i = 0; i < clusters.length; i++) {
-      for (let j = i + 1; j < clusters.length; j++) {
-        const a = clusters[i];
-        const b = clusters[j];
-        centerDistances.push(
-          Math.sqrt(Math.pow(a.center.x - b.center.x, 2) + Math.pow(a.center.y - b.center.y, 2))
-        );
-      }
-    }
-    const avgCenterDistance = centerDistances.length > 0
-      ? centerDistances.reduce((sum, value) => sum + value, 0) / centerDistances.length
-      : 1;
-    const silhouetteScore = Math.max(0, Math.min(1, avgCenterDistance / (avgCenterDistance + averageDistanceToCenter + 1)));
-    const daviesBouldinIndex = Number((averageDistanceToCenter / Math.max(avgCenterDistance, 1)).toFixed(3));
-    const inertia = dataPoints.reduce((sum, point) => {
-      const cluster = clusters[point.cluster];
-      return sum + Math.pow(point.x - cluster.center.x, 2) + Math.pow(point.y - cluster.center.y, 2);
-    }, 0);
 
     return {
       dataPoints,
       clusters,
       metrics: {
-        silhouette_score: silhouetteScore.toFixed(3),
-        davies_bouldin_index: daviesBouldinIndex.toFixed(3),
-        inertia: inertia.toFixed(2),
-        num_points: dataPoints.length
+        silhouette_score: result.silhouette.toFixed(3),
+        davies_bouldin_index: result.daviesBouldin.toFixed(3),
+        inertia: result.inertia.toFixed(2),
+        num_points: dataPoints.length,
+        iterations: result.iterations,
+        converged: result.converged,
       }
     };
   };
@@ -468,7 +381,7 @@ export default function ClusteringPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Clustering Analysis</h1>
-          <p className="text-sm text-gray-600 mt-1">Pattern grouping with K-Means, DBSCAN, and Hierarchical clustering</p>
+          <p className="text-sm text-gray-600 mt-1">Pattern grouping with K-Means clustering</p>
         </div>
         <button
           onClick={() => setShowCreateModal(true)}
@@ -534,10 +447,8 @@ export default function ClusteringPage() {
                   <p>Select a data source and pick 2+ numeric features that describe your items (e.g., age & income, or price & quantity)</p>
                 </div>
                 <div>
-                  <div className="font-medium text-purple-600 mb-1">2. Select Algorithm</div>
-                  <p><strong>K-Means:</strong> Fast, works best with spherical clusters<br/>
-                  <strong>DBSCAN:</strong> Finds arbitrary shapes, handles noise<br/>
-                  <strong>Hierarchical:</strong> Creates tree-like groupings</p>
+                  <div className="font-medium text-purple-600 mb-1">2. Choose the number of groups</div>
+                  <p><strong>K-Means</strong> groups rows using all selected features (standardized so each counts equally) and repeats until the groups stop changing. It works best when groups are roughly round and similar in size.</p>
                 </div>
                 <div>
                   <div className="font-medium text-teal-600 mb-1">3. Interpret Results</div>
@@ -770,9 +681,7 @@ export default function ClusteringPage() {
                   onChange={(e) => setFormData({ ...formData, algorithm: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent text-sm"
                 >
-                  <option value="kmeans">K-Means (Fast, spherical clusters)</option>
-                  <option value="dbscan">DBSCAN (Density-based, arbitrary shapes)</option>
-                  <option value="hierarchical">Hierarchical (Tree-based grouping)</option>
+                  <option value="kmeans">K-Means (uses all selected numeric features)</option>
                 </select>
               </div>
 

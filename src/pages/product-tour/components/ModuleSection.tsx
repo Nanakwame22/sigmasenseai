@@ -80,6 +80,9 @@ export default function ModuleSection({
               <div className="flex-1 mx-3 h-6 bg-gray-200 rounded-md text-xs text-gray-400 flex items-center px-3">
                 app.sigmasenseai.com{ctaLink}
               </div>
+              <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-0.5 whitespace-nowrap">
+                Sample data
+              </span>
             </div>
             <div className="bg-gray-50/40">
               {previewComponent}
