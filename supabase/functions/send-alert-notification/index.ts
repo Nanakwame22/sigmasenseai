@@ -9,7 +9,7 @@ const corsHeaders = {
 interface NotificationPayload {
   alertId: string;
   organizationId: string;
-  userId: string;
+  userId?: string;
 }
 
 interface AlertPreferences {
@@ -206,20 +206,41 @@ serve(async (req) => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+    // The caller is whoever the sign-in token says, never a user ID from the
+    // request body: notifications go only to the caller's own preferences.
+    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const { data: authData } = token ? await supabase.auth.getUser(token) : { data: { user: null } };
+    const caller = authData?.user;
+    if (!caller) return json({ error: "Sign in required." }, 401);
+
     const { alertId, organizationId, userId }: NotificationPayload = await req.json();
 
-    if (!alertId || !organizationId || !userId) {
-      return new Response(JSON.stringify({ error: "Missing required fields" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    if (!alertId || !organizationId) {
+      return json({ error: "Missing required fields" }, 400);
+    }
+    if (userId && userId !== caller.id) {
+      return json({ error: "You can only send notifications to yourself." }, 403);
     }
 
-    // Fetch the alert
+    // The caller must be an active member of the organization.
+    const { data: membership } = await supabase
+      .from("user_organizations")
+      .select("id")
+      .eq("user_id", caller.id)
+      .eq("organization_id", organizationId)
+      .eq("status", "active")
+      .maybeSingle();
+    if (!membership) return json({ error: "Not a member of this organization." }, 403);
+
+    // Fetch the alert (it must belong to that organization)
     const { data: alert, error: alertError } = await supabase
       .from("alerts")
       .select("*")
       .eq("id", alertId)
+      .eq("organization_id", organizationId)
       .maybeSingle();
 
     if (alertError || !alert) {
@@ -233,7 +254,7 @@ serve(async (req) => {
     const { data: prefs, error: prefsError } = await supabase
       .from("alert_preferences")
       .select("*")
-      .eq("user_id", userId)
+      .eq("user_id", caller.id)
       .eq("organization_id", organizationId)
       .maybeSingle();
 
@@ -284,7 +305,7 @@ serve(async (req) => {
     // Log delivery attempt in audit_logs
     await supabase.from("audit_logs").insert({
       organization_id: organizationId,
-      user_id: userId,
+      user_id: caller.id,
       action: "notification_sent",
       entity_type: "alert",
       resource_type: "alert",
