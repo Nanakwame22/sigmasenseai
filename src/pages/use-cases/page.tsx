@@ -9,9 +9,9 @@ interface UseCase {
   title: string;
   subtitle: string;
   description: string;
+  /** KPIs this kind of team typically tracks in SigmaSense (no outcome figures). */
   metrics: {
     label: string;
-    value: string;
     icon: string;
   }[];
   capabilities: string[];
@@ -111,10 +111,10 @@ const useCases: UseCase[] = [
     subtitle: 'Precision-Driven Quality Control',
     description: 'Deploy AI-powered Six Sigma methodologies to eliminate defects, optimize production lines, and achieve statistical process control across your manufacturing operations.',
     metrics: [
-      { label: 'Defect Reduction', value: '94%', icon: 'ri-shield-check-line' },
-      { label: 'Cycle Time', value: '-38%', icon: 'ri-time-line' },
-      { label: 'Yield Rate', value: '99.7%', icon: 'ri-line-chart-line' },
-      { label: 'Cost Savings', value: '$2.4M', icon: 'ri-money-dollar-circle-line' }
+      { label: 'Defect Reduction', icon: 'ri-shield-check-line' },
+      { label: 'Cycle Time', icon: 'ri-time-line' },
+      { label: 'Yield Rate', icon: 'ri-line-chart-line' },
+      { label: 'Cost Savings', icon: 'ri-money-dollar-circle-line' }
     ],
     capabilities: [
       'Real-time SPC monitoring with automated control charts',
@@ -132,10 +132,10 @@ const useCases: UseCase[] = [
     subtitle: 'Patient-Centric Process Optimization',
     description: 'Transform healthcare delivery with data-driven insights that reduce wait times, improve patient outcomes, and optimize resource allocation across your entire care continuum.',
     metrics: [
-      { label: 'Wait Time', value: '-42%', icon: 'ri-timer-line' },
-      { label: 'Patient Satisfaction', value: '96%', icon: 'ri-heart-pulse-line' },
-      { label: 'Bed Utilization', value: '+28%', icon: 'ri-hospital-line' },
-      { label: 'Cost per Patient', value: '-31%', icon: 'ri-funds-line' }
+      { label: 'Wait Time', icon: 'ri-timer-line' },
+      { label: 'Patient Satisfaction', icon: 'ri-heart-pulse-line' },
+      { label: 'Bed Utilization', icon: 'ri-hospital-line' },
+      { label: 'Cost per Patient', icon: 'ri-funds-line' }
     ],
     capabilities: [
       'ED flow optimization with predictive patient volume modeling',
@@ -153,10 +153,10 @@ const useCases: UseCase[] = [
     subtitle: 'End-to-End Logistics Intelligence',
     description: 'Achieve supply chain resilience through predictive analytics, demand forecasting, and real-time optimization of inventory, transportation, and warehouse operations.',
     metrics: [
-      { label: 'Inventory Turns', value: '+67%', icon: 'ri-stack-line' },
-      { label: 'On-Time Delivery', value: '98.2%', icon: 'ri-truck-line' },
-      { label: 'Carrying Costs', value: '-44%', icon: 'ri-price-tag-3-line' },
-      { label: 'Forecast Accuracy', value: '94%', icon: 'ri-bar-chart-box-line' }
+      { label: 'Inventory Turns', icon: 'ri-stack-line' },
+      { label: 'On-Time Delivery', icon: 'ri-truck-line' },
+      { label: 'Carrying Costs', icon: 'ri-price-tag-3-line' },
+      { label: 'Forecast Accuracy', icon: 'ri-bar-chart-box-line' }
     ],
     capabilities: [
       'Multi-echelon inventory optimization with safety stock calculation',
@@ -174,10 +174,10 @@ const useCases: UseCase[] = [
     subtitle: 'Risk-Aware Process Engineering',
     description: 'Enhance operational efficiency, reduce processing errors, and ensure regulatory compliance through systematic process improvement and advanced analytics.',
     metrics: [
-      { label: 'Processing Time', value: '-56%', icon: 'ri-speed-line' },
-      { label: 'Error Rate', value: '0.02%', icon: 'ri-error-warning-line' },
-      { label: 'Compliance Score', value: '99.8%', icon: 'ri-shield-check-line' },
-      { label: 'Cost Efficiency', value: '+48%', icon: 'ri-line-chart-line' }
+      { label: 'Processing Time', icon: 'ri-speed-line' },
+      { label: 'Error Rate', icon: 'ri-error-warning-line' },
+      { label: 'Compliance Score', icon: 'ri-shield-check-line' },
+      { label: 'Cost Efficiency', icon: 'ri-line-chart-line' }
     ],
     capabilities: [
       'Transaction anomaly detection using unsupervised learning',
@@ -195,10 +195,10 @@ const useCases: UseCase[] = [
     subtitle: 'Customer Experience Engineering',
     description: 'Optimize store operations, merchandising strategies, and customer journeys using data-driven insights that drive revenue growth and operational excellence.',
     metrics: [
-      { label: 'Conversion Rate', value: '+34%', icon: 'ri-shopping-cart-line' },
-      { label: 'Basket Size', value: '+29%', icon: 'ri-shopping-bag-line' },
-      { label: 'Stock Accuracy', value: '99.1%', icon: 'ri-checkbox-circle-line' },
-      { label: 'Labor Efficiency', value: '+41%', icon: 'ri-team-line' }
+      { label: 'Conversion Rate', icon: 'ri-shopping-cart-line' },
+      { label: 'Basket Size', icon: 'ri-shopping-bag-line' },
+      { label: 'Stock Accuracy', icon: 'ri-checkbox-circle-line' },
+      { label: 'Labor Efficiency', icon: 'ri-team-line' }
     ],
     capabilities: [
       'Store layout optimization using customer flow analytics',
@@ -216,10 +216,10 @@ const useCases: UseCase[] = [
     subtitle: 'Engineering-Grade Reliability',
     description: 'Build world-class software operations with systematic quality control, performance optimization, and data-driven product development methodologies.',
     metrics: [
-      { label: 'System Uptime', value: '99.99%', icon: 'ri-server-line' },
-      { label: 'Deploy Frequency', value: '12x/day', icon: 'ri-rocket-line' },
-      { label: 'MTTR', value: '-73%', icon: 'ri-tools-line' },
-      { label: 'Customer NPS', value: '+52pts', icon: 'ri-star-line' }
+      { label: 'System Uptime', icon: 'ri-server-line' },
+      { label: 'Deploy Frequency', icon: 'ri-rocket-line' },
+      { label: 'MTTR', icon: 'ri-tools-line' },
+      { label: 'Customer NPS', icon: 'ri-star-line' }
     ],
     capabilities: [
       'CI/CD pipeline optimization and deployment automation',
@@ -263,7 +263,7 @@ export default function UseCasesPage() {
     <div className="min-h-screen bg-[#fafafa]">
       <SEOHead
         title="SigmaSenseAI Industry Use Cases | Six Sigma Solutions by Sector"
-        description="Explore how SigmaSenseAI delivers AI-powered Six Sigma process improvement across manufacturing, healthcare, supply chain, financial services, retail, and technology. Real metrics, real results."
+        description="Explore how SigmaSenseAI delivers AI-powered Six Sigma process improvement across manufacturing, healthcare, supply chain, financial services, retail, and technology."
         keywords="Six Sigma use cases, manufacturing process improvement, healthcare analytics, supply chain optimization, DMAIC by industry"
         canonicalPath="/use-cases"
         jsonLd={useCasesJsonLd}
@@ -391,27 +391,18 @@ export default function UseCasesPage() {
                       {useCase.description}
                     </p>
 
-                    {/* Metrics Grid */}
-                    <div className="grid grid-cols-2 gap-4 mb-10">
+                    {/* KPIs tracked */}
+                    <p className="text-sm font-semibold text-[#111] mb-3">KPIs you can track</p>
+                    <div className="grid grid-cols-2 gap-3 mb-10">
                       {useCase.metrics.map((metric, idx) => (
                         <div
                           key={idx}
-                          className="p-6 bg-white rounded-xl border border-[#e5e7eb] hover:border-[#00aaff]/30 hover:shadow-lg transition-all duration-300 group cursor-pointer"
-                          style={{ animationDelay: `${idx * 0.1}s` }}
+                          className="flex items-center gap-3 p-4 bg-white rounded-xl border border-[#e5e7eb]"
                         >
-                          <div className="flex items-start gap-4">
-                            <div className="w-12 h-12 flex items-center justify-center bg-[#00aaff]/10 rounded-lg group-hover:bg-[#00aaff]/20 transition-colors duration-300">
-                              <i className={`${metric.icon} text-[#00aaff] text-2xl`}></i>
-                            </div>
-                            <div>
-                              <div className="text-3xl font-bold text-[#111] mb-1">
-                                {metric.value}
-                              </div>
-                              <div className="text-sm text-[#666] font-medium">
-                                {metric.label}
-                              </div>
-                            </div>
+                          <div className="w-10 h-10 flex-shrink-0 flex items-center justify-center bg-[#00aaff]/10 rounded-lg">
+                            <i className={`${metric.icon} text-[#00aaff] text-xl`} aria-hidden="true"></i>
                           </div>
+                          <div className="text-sm text-[#333] font-medium">{metric.label}</div>
                         </div>
                       ))}
                     </div>
