@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../hooks/useToast';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { PLANS, planInfo, priceLabel, type BillingPeriod, type PlanId } from '../../lib/plans';
+import { usePlan, type Entitlements } from '../../contexts/PlanContext';
 
 interface Subscription {
   plan: string;
@@ -82,9 +83,51 @@ function statusBadge(sub: Subscription) {
   }
 }
 
+function UsageRow({ label, used, limit }: { label: string; used: number; limit: number | null }) {
+  const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+  const full = limit !== null && used >= limit;
+  return (
+    <div>
+      <div className="flex items-baseline justify-between text-sm">
+        <span className="text-slate-600">{label}</span>
+        <span className={`tabular-nums ${full ? 'font-medium text-amber-800' : 'text-slate-900'}`}>
+          {used}
+          {limit === null ? <span className="text-slate-500"> · unlimited</span> : <> of {limit}</>}
+        </span>
+      </div>
+      {limit !== null && (
+        <div className="mt-1.5 h-1.5 rounded-full bg-slate-100" aria-hidden>
+          <div className={`h-1.5 rounded-full ${full ? 'bg-amber-500' : 'bg-cyan-600'}`} style={{ width: `${pct}%` }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function UsagePanel({ e }: { e: Entitlements }) {
+  if (e.read_only) return null;
+  return (
+    <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <h2 className="text-base font-semibold text-gray-900">Usage</h2>
+      <div className="mt-4 grid gap-5 sm:grid-cols-3">
+        <UsageRow label="Team members (incl. invitations)" used={e.seats_used} limit={e.seat_limit} />
+        <UsageRow label="Active projects" used={e.projects_active} limit={e.project_limit} />
+        <div className="text-sm">
+          <span className="text-slate-600">API keys and webhooks</span>
+          <p className={`mt-0.5 ${e.api_access ? 'text-slate-900' : 'text-slate-500'}`}>
+            {e.api_access ? 'Included' : 'Professional plan only'}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function BillingPage() {
   const { organizationId, organization, userRole } = useAuth();
   const { showToast } = useToast();
+  const planCtx = usePlan();
+  const ent = planCtx.entitlements;
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [loading, setLoading] = useState(true);
@@ -120,8 +163,10 @@ export default function BillingPage() {
     } else {
       setInvoices([]);
     }
+    planCtx.refresh();
     setLoading(false);
-  }, [organizationId, canManage, showToast]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [organizationId, canManage, showToast, planCtx.refresh]);
 
   useEffect(() => {
     load();
@@ -312,6 +357,8 @@ export default function BillingPage() {
             )}
           </section>
 
+          {ent && <UsagePanel e={ent} />}
+
           {/* Invoices */}
           {canManage && (
             <section className="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -364,16 +411,43 @@ export default function BillingPage() {
             </section>
           )}
         </>
+      ) : ent?.source === 'exempt' ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-gray-900">Unlimited access</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            This organization has full access without a subscription. Nothing to pay here.
+          </p>
+        </section>
       ) : (
         /* No live plan: choose one */
         <section>
+          {ent?.source === 'trial' && planCtx.trialDaysLeft !== null && (
+            <div className="mb-6 rounded-2xl border border-cyan-200 bg-cyan-50 px-5 py-4 text-sm text-cyan-900">
+              <p className="font-medium">
+                Free trial: {planCtx.trialDaysLeft === 0 ? 'ends today' : `${planCtx.trialDaysLeft} day${planCtx.trialDaysLeft === 1 ? '' : 's'} left`}
+              </p>
+              <p className="mt-0.5 text-cyan-800">
+                You have everything in Professional until {formatDate(ent.trial_ends_at)}. Choose a plan before then to keep making changes.
+              </p>
+            </div>
+          )}
+          {ent?.read_only && (
+            <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-900">
+              <p className="font-medium">Your workspace is read-only</p>
+              <p className="mt-0.5 text-red-800">
+                Your data is safe and you can still view everything. Choose a plan to start making changes again.
+              </p>
+            </div>
+          )}
           <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
             <div>
               <h2 className="text-lg font-semibold text-gray-900">
                 {subscription?.status === 'canceled' ? 'Your plan has ended. Choose a plan to continue.' : 'Choose a plan'}
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                {subscription ? 'Billing starts as soon as you confirm.' : 'Every plan starts with a 14-day free trial.'}
+                {subscription || ent?.source !== 'trial'
+                  ? 'Billing starts as soon as you confirm.'
+                  : 'No card needed until your trial ends.'}
               </p>
             </div>
             <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1" role="group" aria-label="Billing period">
@@ -421,7 +495,7 @@ export default function BillingPage() {
                   className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-cyan-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-cyan-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {busy === `checkout-${plan.id}` && <i className="ri-loader-4-line animate-spin" aria-hidden />}
-                  {subscription ? `Choose ${plan.name}` : 'Start free trial'}
+                  {`Choose ${plan.name}`}
                 </button>
               </div>
             ))}

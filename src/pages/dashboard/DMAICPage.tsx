@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
+import { usePlan, planLimitMessage } from '../../contexts/PlanContext';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from 'recharts';
 import ResponsiveContainer from '../../components/common/ChartContainer';
 import { exportToPDF, exportToCSV, exportToExcel } from '../../utils/exportUtils';
@@ -83,6 +84,10 @@ interface ControlMetricOption {
 
 export default function DMAICPage() {
   const { organization, user } = useAuth();
+  const plan = usePlan();
+  const projectHint = plan.readOnly
+    ? 'Your free trial has ended. Choose a plan on the Billing page to make changes.'
+    : `Your plan includes ${plan.entitlements?.project_limit} active projects. Complete or pause one, or upgrade on the Billing page.`;
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -478,6 +483,7 @@ export default function DMAICPage() {
   // Auto-save functionality - runs every 30 seconds
   useEffect(() => {
     if (!hasLoadedData) return; // Don't auto-save until initial data is loaded
+    if (plan.readOnly) return; // Trial over: nothing can be saved, so don't nag every 30 seconds
 
     const autoSave = async () => {
       setSaveStatus('saving');
@@ -536,6 +542,7 @@ export default function DMAICPage() {
     return () => clearInterval(interval);
   }, [
     hasLoadedData,
+    plan.readOnly,
     projectCharter,
     processMap,
     vocData,
@@ -1034,9 +1041,10 @@ export default function DMAICPage() {
       setShowNewProjectModal(false);
       setNewProjectName('');
       showToast('Project created successfully!', 'success');
+      plan.refresh();
     } catch (error) {
       console.error('Error creating project:', error);
-      showToast('Failed to create project', 'error');
+      showToast(planLimitMessage(error) ?? 'Failed to create project', 'error', 6000);
     }
   };
 
@@ -3199,10 +3207,13 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
               
               {/* New Project Button */}
               <button
-                onClick={() => setShowNewProjectModal(true)}
-                className="px-4 py-2 text-sm font-semibold rounded-lg transition-all hover:scale-102 whitespace-nowrap cursor-pointer flex items-center space-x-2 bg-cyan-700 hover:bg-cyan-800 text-white"
+                onClick={() => (plan.canAddProject ? setShowNewProjectModal(true) : showToast(projectHint, 'warning', 6000))}
+                title={plan.canAddProject ? undefined : projectHint}
+                className={`px-4 py-2 text-sm font-semibold rounded-lg transition-all hover:scale-102 whitespace-nowrap cursor-pointer flex items-center space-x-2 text-white ${
+                  plan.canAddProject ? 'bg-cyan-700 hover:bg-cyan-800' : 'bg-slate-400 hover:bg-slate-500'
+                }`}
               >
-                <i className="ri-add-line text-base"></i>
+                <i className={`${plan.canAddProject ? 'ri-add-line' : 'ri-lock-line'} text-base`}></i>
                 <span>New Project</span>
               </button>
               

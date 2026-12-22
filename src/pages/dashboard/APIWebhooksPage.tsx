@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
+import { Link } from 'react-router-dom';
+import { usePlan, planLimitMessage } from '../../contexts/PlanContext';
 import { addToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { fetchOrgMembership } from '../../lib/activeOrganization';
@@ -44,6 +46,8 @@ interface WebhookLog {
 
 export default function APIWebhooksPage() {
   const { user } = useAuth();
+  const plan = usePlan();
+  const apiLocked = !!plan.entitlements && (plan.readOnly || !plan.entitlements.api_access);
   const [activeTab, setActiveTab] = useState<'api' | 'webhooks'>('api');
   const [apiKeys, setApiKeys] = useState<APIKey[]>([]);
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
@@ -175,6 +179,7 @@ export default function APIWebhooksPage() {
       fetchData();
     } catch (error) {
       console.error('Error creating API key:', error);
+      addToast(planLimitMessage(error) ?? 'Could not create the API key', 'error', 6000);
     }
   };
 
@@ -208,6 +213,7 @@ export default function APIWebhooksPage() {
       fetchData();
     } catch (error) {
       console.error('Error creating webhook:', error);
+      addToast(planLimitMessage(error) ?? 'Could not create the webhook', 'error', 6000);
     }
   };
 
@@ -308,12 +314,27 @@ export default function APIWebhooksPage() {
         </div>
         <button
           onClick={() => activeTab === 'api' ? setShowAPIModal(true) : setShowWebhookModal(true)}
-          className="px-6 py-3 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors flex items-center gap-2 whitespace-nowrap"
+          disabled={apiLocked}
+          className="px-6 py-3 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors flex items-center gap-2 whitespace-nowrap disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed"
         >
-          <i className="ri-add-line"></i>
+          <i className={apiLocked ? 'ri-lock-line' : 'ri-add-line'}></i>
           {activeTab === 'api' ? 'Create API Key' : 'Create Webhook'}
         </button>
       </div>
+
+      {apiLocked && (
+        <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+          <i className="ri-lock-line" aria-hidden />
+          <span className="flex-1">
+            {plan.readOnly
+              ? 'Your free trial has ended. Choose a plan to create API keys and webhooks.'
+              : 'API keys and webhooks are part of the Professional plan.'}
+          </span>
+          <Link to="/dashboard/billing" className="font-medium text-cyan-700 hover:underline">
+            {plan.readOnly ? 'Choose a plan' : 'Upgrade'}
+          </Link>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex gap-2 mb-6 bg-white rounded-lg p-1 border border-gray-200 w-fit">

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
+import { usePlan, planLimitMessage } from '../../contexts/PlanContext';
 import { PieChart, Pie, Cell, Legend, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import ResponsiveContainer from '../../components/common/ChartContainer';
 import { exportToPDF, exportToCSV, exportToExcel, exportChartAsImage, downloadTemplate } from '../../utils/exportUtils';
@@ -61,6 +62,11 @@ interface InviteForm {
 
 const TeamPage: React.FC = () => {
   const { user, organizationId, userRole, userPermissions } = useAuth();
+  const plan = usePlan();
+  const seatBlocked = !plan.canAddSeat;
+  const seatHint = plan.readOnly
+    ? 'Your free trial has ended. Choose a plan on the Billing page to invite people.'
+    : `Your plan includes ${plan.entitlements?.seat_limit} team members and all are in use, including pending invitations. Upgrade on the Billing page to add more.`;
   const { showToast } = useToast();
   const access = buildAccessProfile(userRole, userPermissions);
   const [members, setMembers] = useState<TeamMember[]>([]);
@@ -197,6 +203,10 @@ const TeamPage: React.FC = () => {
       showToast('Only approved operational roles can invite team members.', 'error');
       return;
     }
+    if (seatBlocked) {
+      showToast(seatHint, 'warning', 6000);
+      return;
+    }
     try {
       const { error } = await supabase.from('organization_invitations').insert({
         organization_id: organizationId,
@@ -241,9 +251,15 @@ const TeamPage: React.FC = () => {
         message: '',
       });
       fetchTeamMembers();
+      plan.refresh();
       showToast('Invitation recorded successfully. The user can now sign up or sign in with that email to claim access.', 'success');
     } catch (error) {
       console.error('Error inviting member:', error);
+      const limit = planLimitMessage(error);
+      if (limit) {
+        showToast(limit, 'warning', 6000);
+        return;
+      }
       const errorMessage = error instanceof Error ? error.message : 'Unknown invitation error';
       showToast(`Failed to send invitation: ${errorMessage}`, 'error');
     }
@@ -506,17 +522,30 @@ const TeamPage: React.FC = () => {
               <span className="hidden sm:inline">Excel</span>
             </button>
             <button
-              onClick={() => access.canManageTeam && setShowInviteModal(true)}
+              onClick={() => {
+                if (!access.canManageTeam) return;
+                if (seatBlocked) {
+                  showToast(seatHint, 'warning', 6000);
+                  return;
+                }
+                setShowInviteModal(true);
+              }}
               disabled={!access.canManageTeam}
+              title={seatBlocked ? seatHint : undefined}
               className={`px-4 py-2 rounded-lg flex items-center gap-2 ${
-                access.canManageTeam
+                access.canManageTeam && !seatBlocked
                   ? 'bg-teal-600 text-white hover:bg-teal-700'
                   : 'cursor-not-allowed bg-slate-200 text-slate-500'
               }`}
             >
-              <i className="ri-user-add-line"></i>
+              <i className={seatBlocked ? 'ri-lock-line' : 'ri-user-add-line'}></i>
               Invite Member
             </button>
+            {plan.entitlements?.seat_limit != null && (
+              <span className="text-xs text-slate-500 whitespace-nowrap">
+                {plan.entitlements.seats_used} of {plan.entitlements.seat_limit} seats used
+              </span>
+            )}
           </div>
         </div>
       </div>

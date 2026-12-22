@@ -23,7 +23,13 @@ serve(async (req) => {
       throw new HttpError(409, 'This organization already has a subscription. Change the plan instead.');
     }
 
-    const { data: org } = await admin.from('organizations').select('name').eq('id', orgId).maybeSingle();
+    const { data: org } = await admin.from('organizations').select('name, trial_ends_at').eq('id', orgId).maybeSingle();
+
+    // The free trial starts when the organization is created, not at checkout.
+    // Carry over whatever is left of it (Stripe needs at least 48 hours);
+    // otherwise billing starts now.
+    const trialEndMs = org?.trial_ends_at ? new Date(org.trial_ends_at).getTime() : 0;
+    const carryTrial = !existing && trialEndMs > Date.now() + 48 * 60 * 60 * 1000;
 
     const stripe = new Stripe(stripeKey(), { apiVersion: '2023-10-16', httpClient: Stripe.createFetchHttpClient() });
 
@@ -43,14 +49,17 @@ serve(async (req) => {
       mode: 'subscription',
       line_items: [{ price: priceId, quantity: 1 }],
       subscription_data: {
-        // Only first-time subscribers get the trial. It needs no card up front
-        // (as the pricing page promises) and ends quietly if none is added.
-        ...(existing
-          ? {}
-          : { trial_period_days: 14, trial_settings: { end_behavior: { missing_payment_method: 'cancel' as const } } }),
+        // During the trial no card is needed up front (as the pricing page
+        // promises); the subscription ends quietly if none is added.
+        ...(carryTrial
+          ? {
+              trial_end: Math.floor(trialEndMs / 1000),
+              trial_settings: { end_behavior: { missing_payment_method: 'cancel' as const } },
+            }
+          : {}),
         metadata,
       },
-      ...(existing ? {} : { payment_method_collection: 'if_required' as const }),
+      ...(carryTrial ? { payment_method_collection: 'if_required' as const } : {}),
       client_reference_id: orgId,
       success_url: `${base}/dashboard/billing?payment=success`,
       cancel_url: `${base}/dashboard/billing?payment=cancelled`,

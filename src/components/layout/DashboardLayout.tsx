@@ -7,6 +7,8 @@ import NotificationDropdown from '../feature/NotificationDropdown';
 import PageLoader from '../common/PageLoader';
 import SessionTimeoutModal from '../common/SessionTimeoutModal';
 import { useSessionTimeout } from '../../hooks/useSessionTimeout';
+import { PlanProvider } from '../../contexts/PlanContext';
+import PlanBanner from '../feature/PlanBanner';
 
 interface Alert {
   id: string;
@@ -163,6 +165,7 @@ export default function DashboardLayout() {
   const isAIM = location.pathname === '/dashboard/aim' || location.pathname.startsWith('/aim');
 
   return (
+    <PlanProvider>
     <div className="flex h-screen bg-[#F8FAFC]">
       {/* ── Dark Premium Sidebar ── */}
       {isCompact && mobileNavOpen && (
@@ -406,6 +409,7 @@ export default function DashboardLayout() {
 
         {/* Page Content */}
         <main id="workspace-main" className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-[#F8FAFC]">
+          <PlanBanner />
           <Suspense fallback={<PageLoader />}>
             <Outlet />
           </Suspense>
@@ -423,5 +427,6 @@ export default function DashboardLayout() {
         />
       )}
     </div>
+    </PlanProvider>
   );
 }
