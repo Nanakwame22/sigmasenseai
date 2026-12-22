@@ -192,21 +192,23 @@ Deno.serve(async (req: Request) => {
     const apiKey = req.headers.get('x-api-key') ?? url.searchParams.get('api_key');
     const contentType = req.headers.get('content-type') ?? '';
 
-    // Validate API key and get org context
-    const { data: config } = await supabase
+    // Validate API key and get org context. Several organizations can set up
+    // the same integration, so the key identifies which organization's config
+    // this payload belongs to.
+    const { data: configs } = await supabase
       .from('cpi_integration_configs')
-      .select('api_key, status, organization_id')
-      .eq('integration_id', integrationId)
-      .maybeSingle();
+      .select('id, api_key, status, organization_id')
+      .eq('integration_id', integrationId);
 
-    if (!config) {
+    if (!configs || configs.length === 0) {
       return new Response(JSON.stringify({ error: 'Unknown integration ID' }), {
         status: 404,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
-    if (apiKey !== config.api_key) {
+    const config = apiKey ? configs.find((c) => c.api_key === apiKey) : undefined;
+    if (!config) {
       return new Response(JSON.stringify({ error: 'Invalid API key' }), {
         status: 401,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -277,7 +279,7 @@ Deno.serve(async (req: Request) => {
         last_test_result: result,
         updated_at: new Date().toISOString(),
       })
-      .eq('integration_id', integrationId);
+      .eq('id', config.id);
 
     return new Response(JSON.stringify(result), {
       status: 200,
