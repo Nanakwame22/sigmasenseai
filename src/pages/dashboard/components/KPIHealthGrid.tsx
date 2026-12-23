@@ -122,7 +122,7 @@ function KPICard({ item }: { item: KPIHealthItem }) {
             trendStable || improving === null ? 'text-gray-400' : improving ? 'text-emerald-600' : 'text-red-500'
           }`}>
             <i className={`${trendStable ? 'ri-subtract-line' : trendUp ? 'ri-arrow-up-line' : 'ri-arrow-down-line'} text-sm`}></i>
-            {trendStable ? 'Stable' : `${Math.abs(item.trendPct).toFixed(1)}%`}
+            {trendStable ? 'Stable' : `${Math.abs(item.trendPct).toFixed(1)}% vs previous`}
           </div>
         </div>
         <Sparkline values={item.sparkline} color={cfg.sparkColor} />

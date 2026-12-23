@@ -127,7 +127,7 @@ export default function SignupPage() {
                 </span>
               </h1>
               <p className="text-lg text-brand-300 leading-relaxed">
-                Join leading enterprises using AI-powered analytics to drive operational excellence and strategic growth.
+                Track the operational numbers that matter, get alerted when they drift, and run the improvement work in one place.
               </p>
             </div>
 
@@ -140,7 +140,7 @@ export default function SignupPage() {
                 <div>
                   <h3 className="text-white font-semibold mb-1">AI-Powered Insights</h3>
                   <p className="text-brand-300 text-sm leading-relaxed">
-                    Advanced machine learning analyzes your data in real-time, surfacing actionable insights automatically.
+                    Statistical checks run on every new reading and raise alerts, forecasts and suggested next steps.
                   </p>
                 </div>
               </div>
