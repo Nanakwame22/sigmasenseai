@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { lowerIsBetter } from '../services/aiEngine';
+import { metricHealthPct } from '../lib/metricHealth';
 import { useAuth } from '../contexts/AuthContext';
 import { readSmartConnectionResult } from '../services/oracleHealthSmart';
 import { buildOraclePlatformMetrics } from '../services/oraclePlatformMetrics';
@@ -13,6 +15,7 @@ export interface MetricTrendSeries {
   metricId: string;
   name: string;
   unit: string;
+  /** NaN when the metric has no target. */
   targetValue: number;
   color: string;
   data: Array<{ date: string; value: number }>;
@@ -23,10 +26,15 @@ export interface KPIHealthItem {
   name: string;
   unit: string;
   currentValue: number;
+  /** NaN when the metric has no target. */
   targetValue: number;
   trend: 'up' | 'down' | 'stable';
   trendPct: number;
-  status: 'on-track' | 'at-risk' | 'critical';
+  /** 0-100 attainment of the target, or null when there is no target or the better direction is unclear. */
+  healthPct: number | null;
+  /** From the metric name; null when unclear. */
+  lowerIsBetter: boolean | null;
+  status: 'on-track' | 'at-risk' | 'critical' | 'no-target';
   sparkline: number[];
   category: string;
   historyPoints: number;
@@ -102,21 +110,7 @@ function isCompositeCpiRiskMetric(metric: { name?: string | null; category?: str
   );
 }
 
-function getMetricHealthRatio(metricName: string, currentValue: number, targetValue: number) {
-  if (!Number.isFinite(currentValue)) return 0;
-  if (!Number.isFinite(targetValue) || targetValue <= 0) return 100;
-
-  const lowerIsBetterNames = ['ed wait time', 'readmission risk', 'los average hours', 'critical labs unacknowledged'];
-  const lowerIsBetter = lowerIsBetterNames.includes(normalizeMetricName(metricName));
-
-  if (lowerIsBetter) {
-    if (currentValue <= targetValue) return 100;
-    const overshoot = (currentValue - targetValue) / targetValue;
-    return Math.max(0, 100 - overshoot * 100);
-  }
-
-  return Math.max(0, (currentValue / targetValue) * 100);
-}
+const getMetricHealthRatio = (name: string, current: number, target: number | null) => metricHealthPct(name, current, target);
 
 export function useDashboardData() {
   const { user, organizationId } = useAuth();
@@ -320,10 +314,12 @@ export function useDashboardData() {
             const firstValue = values[0];
             const trendPct = firstValue !== 0 ? ((currentValue - firstValue) / Math.abs(firstValue)) * 100 : 0;
             const trend: 'up' | 'down' | 'stable' = Math.abs(trendPct) < 1 ? 'stable' : trendPct > 0 ? 'up' : 'down';
-            const target = Number(metric.target_value) || 85;
+            const target = metric.target_value !== null && metric.target_value !== undefined && Number(metric.target_value) !== 0
+              ? Number(metric.target_value)
+              : null;
             const pctOfTarget = getMetricHealthRatio(metric.name, currentValue, target);
-            const status: KPIHealthItem['status'] = pctOfTarget >= 90 ? 'on-track' : pctOfTarget >= 70 ? 'at-risk' : 'critical';
-            healthRatios.push(pctOfTarget);
+            const status: KPIHealthItem['status'] = pctOfTarget === null ? 'no-target' : pctOfTarget >= 90 ? 'on-track' : pctOfTarget >= 70 ? 'at-risk' : 'critical';
+            if (pctOfTarget !== null) healthRatios.push(pctOfTarget);
 
             // Only add to trend series if idx < 4
             if (idx < 4) {
@@ -331,7 +327,7 @@ export function useDashboardData() {
                 metricId: metric.id,
                 name: metric.name,
                 unit: metric.unit || '',
-                targetValue: target,
+                targetValue: target ?? NaN,
                 color: SERIES_COLORS[idx % SERIES_COLORS.length],
                 data: dedupedData,
               });
@@ -345,9 +341,11 @@ export function useDashboardData() {
               name: metric.name,
               unit: metric.unit || '',
               currentValue,
-              targetValue: target,
+              targetValue: target ?? NaN,
               trend,
               trendPct,
+              healthPct: pctOfTarget,
+              lowerIsBetter: lowerIsBetter(metric.name),
               status,
               sparkline: values.slice(-8),
               category: metric.category || 'General',
@@ -399,7 +397,9 @@ export function useDashboardData() {
                 targetValue: metric.targetValue,
                 trend: 'stable' as const,
                 trendPct: 0,
-                status: ratio >= 90 ? 'on-track' : ratio >= 70 ? 'at-risk' : 'critical',
+                healthPct: metric.targetValue > 0 ? Math.min(100, ratio) : null,
+                lowerIsBetter: lowerIsBetter(metric.name),
+                status: (metric.targetValue > 0 ? (ratio >= 90 ? 'on-track' : ratio >= 70 ? 'at-risk' : 'critical') : 'no-target') as KPIHealthItem['status'],
                 sparkline: [metric.currentValue],
                 category: metric.category,
                 historyPoints: 1,

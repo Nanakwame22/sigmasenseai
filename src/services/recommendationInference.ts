@@ -332,6 +332,13 @@ function appendLifecycleEvent(sourceData: Record<string, any> | undefined, event
   };
 }
 
+// Scores stored on recommendations. impact_score ranks urgency from the
+// pattern's severity; confidence_score reflects the evidence behind it
+// (number of readings, or a trend's p-value). Neither is a dollar amount.
+const SEVERITY_IMPACT: Record<string, number> = { critical: 90, high: 75, medium: 60, low: 40 };
+const confidenceFromReadings = (n: number) => Math.max(40, Math.min(95, Math.round(40 + n * 1.8)));
+const confidenceFromP = (p: number) => Math.max(50, Math.min(99, Math.round((1 - p) * 100)));
+
 function getOperationalMetricCopy(pattern: RecommendationPattern) {
   const metric = pattern.data?.metric;
   const metricName = metric?.name || '';
@@ -527,6 +534,8 @@ function createActionReadyRecommendation(pattern: RecommendationPattern, context
 
   switch (pattern.type) {
     case 'metric_below_target': {
+      const d = pattern.data;
+      const direction = d.lower === undefined || d.lower === null ? '' : ` (${d.lower ? 'lower' : 'higher'} is better)`;
       const operationalCopy = getOperationalMetricCopy(pattern);
       if (operationalCopy) {
         return {
@@ -535,33 +544,34 @@ function createActionReadyRecommendation(pattern: RecommendationPattern, context
           description: operationalCopy.description,
           category: 'performance',
           priority: pattern.severity,
-          impact_score: 85,
+          impact_score: SEVERITY_IMPACT[pattern.severity] ?? 60,
           effort_score: 60,
-          confidence_score: 90,
+          confidence_score: confidenceFromReadings(d.n ?? d.values?.length ?? 0),
           recommended_actions: operationalCopy.actions,
-          expected_impact: `Closing this ${pattern.data.gap}% gap should move ${pattern.data.metric.name} back toward its operating target and reduce downstream pressure.`,
+          expected_impact: `Bring ${d.metric.name} back to its target of ${d.target}.`,
         };
       }
       return {
         ...baseRecommendation,
-        title: isCompositeRiskMetric(pattern.data.metric.name) ? `Lift ${pattern.data.metric.name} back into range` : `Close ${pattern.data.metric.name} performance gap`,
-        description: `${pattern.data.metric.name} is currently ${pattern.data.gap}% below target. Current average: ${pattern.data.avg.toFixed(2)} ${pattern.data.metric.unit || ''}, Target: ${pattern.data.target} ${pattern.data.metric.unit || ''}. Closing this gap is critical for meeting performance goals.`,
-        category: isCompositeRiskMetric(pattern.data.metric.name) ? 'risk' : 'performance',
+        title: isCompositeRiskMetric(d.metric.name) ? `Bring ${d.metric.name} back into range` : `Close the ${d.metric.name} gap to target`,
+        description: `${d.metric.name} is ${d.gap}% worse than its target${direction}. Average over the last ${d.n ?? d.values?.length ?? 0} readings: ${Number(d.avg).toFixed(2)} ${d.metric.unit || ''}; target: ${d.target} ${d.metric.unit || ''}.`,
+        category: isCompositeRiskMetric(d.metric.name) ? 'risk' : 'performance',
         priority: pattern.severity,
-        impact_score: 85,
+        impact_score: SEVERITY_IMPACT[pattern.severity] ?? 60,
         effort_score: 60,
-        confidence_score: 90,
+        confidence_score: confidenceFromReadings(d.n ?? d.values?.length ?? 0),
         recommended_actions: [
-          'Conduct root cause analysis to identify performance bottlenecks',
-          'Review recent process changes that may have impacted results',
-          'Set up daily monitoring dashboard to track improvement progress',
-          'Create detailed action plan with specific milestones and owners',
-          'Implement quick wins to show immediate improvement'
+          'Find where the process most often misses the target',
+          'Review recent changes to the process, staffing or inputs',
+          'Agree a corrective action with an owner and a date',
+          'Track the metric daily until it is back on target'
         ],
-        expected_impact: `Closing this ${pattern.data.gap}% gap could bring ${pattern.data.metric.name} back to target levels, improving overall operational performance.`
+        expected_impact: `Bring ${d.metric.name} back to its target of ${d.target}.`
       };
     }
     case 'metric_declining': {
+      const d = pattern.data;
+      const detail = `worsened ${d.decline}% between the earlier and later halves of its last ${d.n ?? d.values?.length ?? 0} readings (from ${Number(d.firstAvg).toFixed(2)} to ${Number(d.secondAvg).toFixed(2)}${d.lower === undefined || d.lower === null ? '' : `; ${d.lower ? 'lower' : 'higher'} is better`})`;
       const operationalCopy = getOperationalMetricCopy(pattern);
       if (operationalCopy) {
         return {
@@ -570,33 +580,33 @@ function createActionReadyRecommendation(pattern: RecommendationPattern, context
           description: operationalCopy.description,
           category: 'performance',
           priority: 'high',
-          impact_score: 80,
+          impact_score: SEVERITY_IMPACT.high,
           effort_score: 50,
-          confidence_score: 85,
+          confidence_score: confidenceFromP(d.pValue ?? 1),
           recommended_actions: operationalCopy.actions,
-          expected_impact: 'Reversing this trend should recover recent performance loss before it becomes a broader operating issue.',
+          expected_impact: `Stop the trend and return ${d.metric.name} to its earlier level of ${Number(d.firstAvg).toFixed(2)}.`,
         };
       }
       return {
         ...baseRecommendation,
-        title: isCompositeRiskMetric(pattern.data.metric.name) ? `Stabilize decline in ${pattern.data.metric.name}` : `Reverse decline in ${pattern.data.metric.name}`,
-        description: `${pattern.data.metric.name} has declined ${pattern.data.decline}% in the recent period (from ${pattern.data.firstAvg.toFixed(2)} to ${pattern.data.secondAvg.toFixed(2)}). Early intervention can prevent further deterioration.`,
-        category: isCompositeRiskMetric(pattern.data.metric.name) ? 'risk' : 'performance',
+        title: `Reverse the worsening trend in ${d.metric.name}`,
+        description: `${d.metric.name} has ${detail}.${d.pValue !== undefined ? ` The trend is statistically significant (p = ${Number(d.pValue).toFixed(3)}).` : ''}`,
+        category: isCompositeRiskMetric(d.metric.name) ? 'risk' : 'performance',
         priority: 'high',
-        impact_score: 80,
+        impact_score: SEVERITY_IMPACT.high,
         effort_score: 50,
-        confidence_score: 85,
+        confidence_score: confidenceFromP(d.pValue ?? 1),
         recommended_actions: [
-          'Analyze what changed during the decline period (people, process, materials, equipment)',
-          'Compare current performance with historical benchmarks',
-          'Interview frontline staff about recent challenges or changes',
-          'Implement corrective actions to reverse the trend',
-          'Set up weekly reviews until performance stabilizes'
+          'Find when the trend started and what changed around then (people, process, equipment)',
+          'Ask the frontline team about recent problems or changes',
+          'Agree a corrective action with an owner and a date',
+          'Review weekly until the metric is stable again'
         ],
-        expected_impact: `Reversing this trend could recover ${pattern.data.decline}% performance loss and prevent further decline.`
+        expected_impact: `Stop the trend and return ${d.metric.name} to its earlier level of ${Number(d.firstAvg).toFixed(2)}.`
       };
     }
     case 'high_variability': {
+      const d = pattern.data;
       const operationalCopy = getOperationalMetricCopy(pattern);
       if (operationalCopy) {
         return {
@@ -605,88 +615,81 @@ function createActionReadyRecommendation(pattern: RecommendationPattern, context
           description: operationalCopy.description,
           category: 'quality',
           priority: pattern.severity,
-          impact_score: 75,
+          impact_score: SEVERITY_IMPACT[pattern.severity] ?? 60,
           effort_score: 65,
-          confidence_score: 88,
+          confidence_score: confidenceFromReadings(d.n ?? d.values?.length ?? 0),
           recommended_actions: operationalCopy.actions,
-          expected_impact: 'Reducing variability should make the operating signal more reliable and easier to manage shift-to-shift.',
+          expected_impact: `A steadier, more predictable ${d.metric.name}.`,
         };
       }
       return {
         ...baseRecommendation,
-        title: `Reduce operating volatility in ${pattern.data.metric.name}`,
-        description: `${pattern.data.metric.name} shows high variability (Coefficient of Variation: ${pattern.data.cv}%). High variability indicates an unstable process that produces inconsistent results.`,
-        category: isCompositeRiskMetric(pattern.data.metric.name) ? 'risk' : 'quality',
+        title: `Reduce variation in ${d.metric.name}`,
+        description: `${d.metric.name} varies by ${d.cv}% around its average over the last ${d.n ?? d.values?.length ?? 0} readings. Variation this large often means the work is not done the same way each time.`,
+        category: isCompositeRiskMetric(d.metric.name) ? 'risk' : 'quality',
         priority: pattern.severity,
-        impact_score: 75,
+        impact_score: SEVERITY_IMPACT[pattern.severity] ?? 60,
         effort_score: 65,
-        confidence_score: 88,
+        confidence_score: confidenceFromReadings(d.n ?? d.values?.length ?? 0),
         recommended_actions: [
-          'Identify and eliminate special causes of variation',
-          'Standardize work procedures to reduce process variation',
-          'Implement statistical process control (SPC) charts',
-          'Train operators on consistent execution methods',
-          'Review and update process documentation'
+          'Plot the metric on a control chart to separate special from common causes',
+          'Look at the highest and lowest readings and what was different then',
+          'Agree one standard way of working with the people who do the work',
+          'Check whether the swing narrows over the next 30 readings'
         ],
-        expected_impact: 'Reducing variability will improve process predictability, quality consistency, and customer satisfaction.'
+        expected_impact: `A steadier, more predictable ${d.metric.name}.`
       };
     }
     case 'recurring_anomalies':
       return {
         ...baseRecommendation,
-        title: `Fix Systemic Issue Causing ${pattern.data.metricName} Anomalies`,
-        description: `${pattern.data.metricName} has ${pattern.data.count} unresolved anomalies in the last 30 days. This pattern suggests an underlying systemic issue rather than random variation.`,
+        title: `Find the cause of repeated anomalies in ${pattern.data.metricName}`,
+        description: `${pattern.data.metricName} has ${pattern.data.count} unresolved anomalies in the last 30 days. Repeats like this usually share a cause rather than being random.`,
         category: 'quality',
         priority: pattern.severity,
-        impact_score: 90,
+        impact_score: SEVERITY_IMPACT[pattern.severity] ?? 75,
         effort_score: 70,
-        confidence_score: 95,
+        confidence_score: Math.min(95, 50 + Number(pattern.data.count) * 8),
         recommended_actions: [
-          'Map the end-to-end process flow for this metric',
-          'Identify common factors across all anomaly occurrences',
-          'Use fishbone diagram and 5 Whys to find root cause',
-          'Implement process controls to prevent recurrence',
-          'Document lessons learned and update SOPs'
+          'List what the anomalies have in common (time, shift, source, unit)',
+          'Use a fishbone diagram and 5 Whys on the most common factor',
+          'Put a check in place to catch it next time',
+          'Resolve the anomalies once the cause is fixed'
         ],
-        expected_impact: `Fixing the root cause could eliminate ${pattern.data.count}+ anomalies per month and improve process stability by 40-60%.`
+        expected_impact: `Fewer anomalies in ${pattern.data.metricName} (${pattern.data.count} open in the last 30 days).`
       };
     case 'negative_forecast':
       return {
         ...baseRecommendation,
-        title: `Prevent Predicted Decline in ${pattern.data.forecast.metric_name}`,
-        description: `Forecasts predict a ${pattern.data.decline}% decline in ${pattern.data.forecast.metric_name} over the next ${pattern.data.predictions.length} periods. Taking proactive action now can change this trajectory.`,
+        title: `Act on the forecast fall in ${pattern.data.forecast.metric_name}`,
+        description: `A forecast shows ${pattern.data.forecast.metric_name} falling ${pattern.data.decline}% over the next ${pattern.data.predictions.length} periods. Check the forecast's tested accuracy before acting.`,
         category: 'risk',
         priority: 'high',
-        impact_score: 85,
+        impact_score: SEVERITY_IMPACT.high,
         effort_score: 65,
-        confidence_score: 80,
+        confidence_score: 50,
         recommended_actions: [
-          'Develop contingency plan for predicted decline scenario',
-          'Identify leading indicators to monitor for early warning signs',
-          'Launch preventive initiatives immediately to change trajectory',
-          'Allocate additional resources to high-impact improvement areas',
-          'Review forecast weekly and adjust strategy based on actual results'
+          'Check the forecast against the latest actual readings',
+          'Identify what would cause the fall and who can act on it',
+          'Agree an early-warning threshold to watch'
         ],
-        expected_impact: `Proactive intervention could prevent ${pattern.data.decline}% decline and maintain or improve current performance levels.`
+        expected_impact: `Keep ${pattern.data.forecast.metric_name} from falling as forecast.`
       };
     case 'positive_forecast':
       return {
         ...baseRecommendation,
-        title: `Sustain Positive Momentum in ${pattern.data.forecast.metric_name}`,
-        description: `Forecasts predict ${pattern.data.growth}% growth in ${pattern.data.forecast.metric_name}. This is an opportunity to sustain and accelerate positive momentum.`,
+        title: `Hold on to gains in ${pattern.data.forecast.metric_name}`,
+        description: `A forecast shows ${pattern.data.forecast.metric_name} rising ${pattern.data.growth}%. Check the forecast's tested accuracy before planning around it.`,
         category: 'performance',
         priority: 'low',
-        impact_score: 70,
+        impact_score: SEVERITY_IMPACT.low,
         effort_score: 40,
-        confidence_score: 75,
+        confidence_score: 50,
         recommended_actions: [
-          'Document what is working well to replicate success',
-          'Share best practices across teams and departments',
-          'Invest in resources that are driving positive results',
-          'Set stretch goals to accelerate improvement',
-          'Recognize and reward teams contributing to success'
+          'Write down what changed so it can be repeated',
+          'Share it with teams running similar processes'
         ],
-        expected_impact: `Sustaining this momentum could achieve ${pattern.data.growth}%+ improvement and establish new performance baseline.`
+        expected_impact: `Hold on to the gains in ${pattern.data.forecast.metric_name}.`
       };
     case 'active_alert_pressure':
       return {

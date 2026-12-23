@@ -1,4 +1,6 @@
 import { supabase } from '../lib/supabase';
+import { olsRegression } from './regression';
+import { lowerIsBetter } from './aiEngine';
 import { summarizeAIMRecommendations } from './aimWorkSummary';
 import {
   curateRecommendationQueue,
@@ -503,6 +505,13 @@ function formatMetricValue(value: number, unit?: string) {
   if (unit === 'ratio') return `${safeValue.toFixed(1)} ratio`;
   return `${safeValue.toFixed(2)} ${unit}`;
 }
+
+// Scores stored on recommendations. impact_score ranks urgency from the
+// pattern's severity; confidence_score reflects the evidence behind it
+// (number of readings, or a trend's p-value). Neither is a dollar amount.
+const SEVERITY_IMPACT: Record<string, number> = { critical: 90, high: 75, medium: 60, low: 40 };
+const confidenceFromReadings = (n: number) => Math.max(40, Math.min(95, Math.round(40 + n * 1.8)));
+const confidenceFromP = (p: number) => Math.max(50, Math.min(99, Math.round((1 - p) * 100)));
 
 function getOperationalMetricCopy(pattern: DataPattern) {
   const metric = pattern.data?.metric;
@@ -1288,52 +1297,67 @@ export class RecommendationsEngine {
 
       if (!recentData || recentData.length < 5) continue;
 
-      const values = recentData.map((d: any) => d.value);
-      const avg = values.reduce((a: number, b: number) => a + b, 0) / values.length;
-      const target = metric.target_value;
+      // Oldest first, so "earlier" and "later" mean what they say.
+      const ordered = [...recentData].reverse();
+      const values = ordered.map((d: any) => Number(d.value));
+      const n = values.length;
+      const avg = values.reduce((a: number, b: number) => a + b, 0) / n;
+      // A target of 0 is the placeholder older imports wrote.
+      const target = metric.target_value !== null && metric.target_value !== undefined && Number(metric.target_value) !== 0
+        ? Number(metric.target_value)
+        : null;
+      const lower = lowerIsBetter(metric.name);
 
-      // Pattern 1: Metric below target
-      if (target && avg < target * 0.9) {
-        const gap = ((target - avg) / target * 100).toFixed(1);
-        patterns.push({
-          type: 'metric_below_target',
-          severity: avg < target * 0.7 ? 'critical' : avg < target * 0.8 ? 'high' : 'medium',
-          data: { metric, avg, target, gap, values: recentData },
-          insight: `${metric.name} is ${gap}% below target (${avg.toFixed(2)} vs ${target})`
-        });
-      }
-
-      // Pattern 2: Declining trend
-      if (values.length >= 10) {
-        const firstHalf = values.slice(0, Math.floor(values.length / 2));
-        const secondHalf = values.slice(Math.floor(values.length / 2));
-        const firstAvg = firstHalf.reduce((a: number, b: number) => a + b, 0) / firstHalf.length;
-        const secondAvg = secondHalf.reduce((a: number, b: number) => a + b, 0) / secondHalf.length;
-
-        if (secondAvg < firstAvg * 0.85) {
-          const decline = ((firstAvg - secondAvg) / firstAvg * 100).toFixed(1);
+      // Pattern 1: more than 10% the wrong side of target.
+      if (target !== null && lower !== null) {
+        const gapPct = ((avg - target) / Math.abs(target)) * 100 * (lower ? 1 : -1);
+        if (gapPct > 10) {
+          const gap = gapPct.toFixed(1);
           patterns.push({
-            type: 'metric_declining',
-            severity: 'high',
-            data: { metric, firstAvg, secondAvg, decline, values: recentData },
-            insight: `${metric.name} has declined ${decline}% in recent period`
+            type: 'metric_below_target',
+            severity: gapPct > 30 ? 'critical' : gapPct > 20 ? 'high' : 'medium',
+            data: { metric, avg, target, gap, lower, n, values: ordered },
+            insight: `${metric.name} is ${gap}% worse than target (average ${avg.toFixed(2)} vs ${target}; ${lower ? 'lower' : 'higher'} is better)`
           });
         }
       }
 
-      // Pattern 3: High variability
-      const mean = avg;
-      const variance = values.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / values.length;
-      const stdDev = Math.sqrt(variance);
-      const cv = (stdDev / mean) * 100; // Coefficient of variation
+      // Pattern 2: a statistically significant trend in the wrong direction.
+      if (n >= 10 && lower !== null) {
+        const fit = olsRegression(values, [values.map((_: number, k: number) => k)], ['reading']);
+        if (!('error' in fit)) {
+          const slope = fit.coefficients[1];
+          const worsening = lower ? slope.coefficient > 0 : slope.coefficient < 0;
+          const half = Math.floor(n / 2);
+          const firstAvg = values.slice(0, half).reduce((a: number, b: number) => a + b, 0) / half;
+          const secondAvg = values.slice(half).reduce((a: number, b: number) => a + b, 0) / (n - half);
+          const changePct = firstAvg !== 0 ? Math.abs((secondAvg - firstAvg) / firstAvg) * 100 : 0;
+          if (worsening && slope.pValue < 0.05 && changePct >= 10) {
+            const decline = changePct.toFixed(1);
+            patterns.push({
+              type: 'metric_declining',
+              severity: 'high',
+              data: { metric, firstAvg, secondAvg, decline, lower, n, pValue: slope.pValue, values: ordered },
+              insight: `${metric.name} has worsened ${decline}% between the earlier and later halves of its last ${n} readings (${lower ? 'lower' : 'higher'} is better; trend p = ${slope.pValue.toFixed(3)})`
+            });
+          }
+        }
+      }
 
-      if (cv > 30) {
-        patterns.push({
-          type: 'high_variability',
-          severity: cv > 50 ? 'high' : 'medium',
-          data: { metric, mean, stdDev, cv: cv.toFixed(1), values: recentData },
-          insight: `${metric.name} shows high variability (CV: ${cv.toFixed(1)}%) - process is unstable`
-        });
+      // Pattern 3: high variability (not for small whole-number counts,
+      // which swing a lot by nature).
+      const smallCounts = avg < 10 && values.every((v: number) => Number.isInteger(v));
+      if (avg > 0 && !smallCounts) {
+        const stdDev = Math.sqrt(values.reduce((sum: number, val: number) => sum + Math.pow(val - avg, 2), 0) / Math.max(n - 1, 1));
+        const cv = (stdDev / avg) * 100;
+        if (cv > 30) {
+          patterns.push({
+            type: 'high_variability',
+            severity: cv > 50 ? 'high' : 'medium',
+            data: { metric, mean: avg, stdDev, cv: cv.toFixed(1), n, values: ordered },
+            insight: `${metric.name} varies by ${cv.toFixed(1)}% around its average over ${n} readings`
+          });
+        }
       }
     }
 
@@ -1536,11 +1560,11 @@ export class RecommendationsEngine {
               description: operationalCopy.description,
               category: 'performance',
               priority: pattern.severity,
-              impact_score: 85,
+              impact_score: SEVERITY_IMPACT[pattern.severity] ?? 60,
               effort_score: 60,
-              confidence_score: 90,
+              confidence_score: confidenceFromReadings(pattern.data.n ?? 0),
               recommended_actions: operationalCopy.actions,
-              expected_impact: `Closing this ${pattern.data.gap}% gap should move ${pattern.data.metric.name} back toward its operating target and reduce downstream pressure.`,
+              expected_impact: `Bring ${pattern.data.metric.name} back to its target of ${pattern.data.target}.`,
             };
           }
         }
@@ -1550,12 +1574,12 @@ export class RecommendationsEngine {
           title: isCompositeRiskMetric(pattern.data.metric.name)
             ? `Lift ${pattern.data.metric.name} back into range`
             : `Close ${pattern.data.metric.name} performance gap`,
-          description: `${pattern.data.metric.name} is currently ${pattern.data.gap}% below target. Current average: ${pattern.data.avg.toFixed(2)} ${pattern.data.metric.unit || ''}, Target: ${pattern.data.target} ${pattern.data.metric.unit || ''}. Closing this gap is critical for meeting performance goals.`,
+          description: `${pattern.data.metric.name} is ${pattern.data.gap}% worse than its target (${pattern.data.lower ? 'lower' : 'higher'} is better). Average over the last ${pattern.data.n} readings: ${pattern.data.avg.toFixed(2)} ${pattern.data.metric.unit || ''}; target: ${pattern.data.target} ${pattern.data.metric.unit || ''}.`,
           category: isCompositeRiskMetric(pattern.data.metric.name) ? 'risk' : 'performance',
           priority: pattern.severity,
-          impact_score: 85,
+          impact_score: SEVERITY_IMPACT[pattern.severity] ?? 60,
           effort_score: 60,
-          confidence_score: 90,
+          confidence_score: confidenceFromReadings(pattern.data.n ?? 0),
           recommended_actions: [
             'Conduct root cause analysis to identify performance bottlenecks',
             'Review recent process changes that may have impacted results',
@@ -1563,7 +1587,7 @@ export class RecommendationsEngine {
             'Create detailed action plan with specific milestones and owners',
             'Implement quick wins to show immediate improvement'
           ],
-          expected_impact: `Closing this ${pattern.data.gap}% gap could bring ${pattern.data.metric.name} back to target levels, improving overall operational performance.`
+          expected_impact: `Bring ${pattern.data.metric.name} back to its target of ${pattern.data.target}.`
         };
 
       case 'metric_declining':
@@ -1577,11 +1601,11 @@ export class RecommendationsEngine {
               description: operationalCopy.description,
               category: 'performance',
               priority: 'high',
-              impact_score: 80,
+              impact_score: SEVERITY_IMPACT.high,
               effort_score: 50,
-              confidence_score: 85,
+              confidence_score: confidenceFromP(pattern.data.pValue ?? 1),
               recommended_actions: operationalCopy.actions,
-              expected_impact: `Reversing this trend should recover recent performance loss before it becomes a broader operating issue.`,
+              expected_impact: `Stop the trend and return ${pattern.data.metric.name} to its earlier level of ${pattern.data.firstAvg.toFixed(2)}.`,
             };
           }
         }
@@ -1589,14 +1613,14 @@ export class RecommendationsEngine {
           ...baseRecommendation,
           id: crypto.randomUUID(),
           title: isCompositeRiskMetric(pattern.data.metric.name)
-            ? `Stabilize decline in ${pattern.data.metric.name}`
-            : `Reverse decline in ${pattern.data.metric.name}`,
-          description: `${pattern.data.metric.name} has declined ${pattern.data.decline}% in the recent period (from ${pattern.data.firstAvg.toFixed(2)} to ${pattern.data.secondAvg.toFixed(2)}). Early intervention can prevent further deterioration.`,
+            ? `Stabilize ${pattern.data.metric.name}`
+            : `Reverse the worsening trend in ${pattern.data.metric.name}`,
+          description: `${pattern.data.metric.name} has worsened ${pattern.data.decline}% between the earlier and later halves of its last ${pattern.data.n} readings (from ${pattern.data.firstAvg.toFixed(2)} to ${pattern.data.secondAvg.toFixed(2)}; ${pattern.data.lower ? 'lower' : 'higher'} is better). The trend is statistically significant (p = ${(pattern.data.pValue ?? 1).toFixed(3)}).`,
           category: isCompositeRiskMetric(pattern.data.metric.name) ? 'risk' : 'performance',
           priority: 'high',
-          impact_score: 80,
+          impact_score: SEVERITY_IMPACT.high,
           effort_score: 50,
-          confidence_score: 85,
+          confidence_score: confidenceFromP(pattern.data.pValue ?? 1),
           recommended_actions: [
             'Analyze what changed during the decline period (people, process, materials, equipment)',
             'Compare current performance with historical benchmarks',
@@ -1604,7 +1628,7 @@ export class RecommendationsEngine {
             'Implement corrective actions to reverse the trend',
             'Set up weekly reviews until performance stabilizes'
           ],
-          expected_impact: `Reversing this trend could recover ${pattern.data.decline}% performance loss and prevent further decline.`
+          expected_impact: `Stop the trend and return ${pattern.data.metric.name} to its earlier level of ${pattern.data.firstAvg.toFixed(2)}.`
         };
 
       case 'high_variability':
@@ -1618,9 +1642,9 @@ export class RecommendationsEngine {
               description: operationalCopy.description,
               category: 'quality',
               priority: pattern.severity,
-              impact_score: 75,
+              impact_score: SEVERITY_IMPACT[pattern.severity] ?? 60,
               effort_score: 65,
-              confidence_score: 88,
+              confidence_score: confidenceFromReadings(pattern.data.n ?? 0),
               recommended_actions: operationalCopy.actions,
               expected_impact: 'Reducing variability should make the operating signal more reliable and easier to manage shift-to-shift.',
             };
@@ -1630,12 +1654,12 @@ export class RecommendationsEngine {
           ...baseRecommendation,
           id: crypto.randomUUID(),
           title: `Reduce operating volatility in ${pattern.data.metric.name}`,
-          description: `${pattern.data.metric.name} shows high variability (Coefficient of Variation: ${pattern.data.cv}%). High variability indicates an unstable process that produces inconsistent results.`,
+          description: `${pattern.data.metric.name} varies by ${pattern.data.cv}% around its average over the last ${pattern.data.n} readings. Variation this large often means the work is not done the same way each time.`,
           category: isCompositeRiskMetric(pattern.data.metric.name) ? 'risk' : 'quality',
           priority: pattern.severity,
-          impact_score: 75,
+          impact_score: SEVERITY_IMPACT[pattern.severity] ?? 60,
           effort_score: 65,
-          confidence_score: 88,
+          confidence_score: confidenceFromReadings(pattern.data.n ?? 0),
           recommended_actions: [
             'Identify and eliminate special causes of variation',
             'Standardize work procedures to reduce process variation',
@@ -1643,7 +1667,7 @@ export class RecommendationsEngine {
             'Train operators on consistent execution methods',
             'Review and update process documentation'
           ],
-          expected_impact: 'Reducing variability will improve process predictability, quality consistency, and customer satisfaction.'
+          expected_impact: `A steadier, more predictable ${pattern.data.metric.name}.`
         };
 
       case 'recurring_anomalies':
@@ -1654,9 +1678,9 @@ export class RecommendationsEngine {
           description: `${pattern.data.metricName} has ${pattern.data.count} unresolved anomalies in the last 30 days. This pattern suggests an underlying systemic issue rather than random variation.`,
           category: 'quality',
           priority: pattern.severity,
-          impact_score: 90,
+          impact_score: SEVERITY_IMPACT[pattern.severity] ?? 75,
           effort_score: 70,
-          confidence_score: 95,
+          confidence_score: Math.min(95, 50 + pattern.data.count * 8),
           recommended_actions: [
             'Map the end-to-end process flow for this metric',
             'Identify common factors across all anomaly occurrences',
@@ -1664,7 +1688,7 @@ export class RecommendationsEngine {
             'Implement process controls to prevent recurrence',
             'Document lessons learned and update SOPs'
           ],
-          expected_impact: `Fixing the root cause could eliminate ${pattern.data.count}+ anomalies per month and improve process stability by 40-60%.`
+          expected_impact: `Fewer anomalies in ${pattern.data.metricName} (${pattern.data.count} open in the last 30 days).`
         };
 
       case 'negative_forecast':
@@ -1675,9 +1699,9 @@ export class RecommendationsEngine {
           description: `Forecasts predict a ${pattern.data.decline}% decline in ${pattern.data.forecast.metric_name} over the next ${pattern.data.predictions.length} periods. Taking proactive action now can change this trajectory.`,
           category: 'risk',
           priority: 'high',
-          impact_score: 85,
+          impact_score: SEVERITY_IMPACT.high,
           effort_score: 65,
-          confidence_score: 80,
+          confidence_score: 50,
           recommended_actions: [
             'Develop contingency plan for predicted decline scenario',
             'Identify leading indicators to monitor for early warning signs',
@@ -1685,7 +1709,7 @@ export class RecommendationsEngine {
             'Allocate additional resources to high-impact improvement areas',
             'Review forecast weekly and adjust strategy based on actual results'
           ],
-          expected_impact: `Proactive intervention could prevent ${pattern.data.decline}% decline and maintain or improve current performance levels.`
+          expected_impact: `Keep ${pattern.data.forecast.metric_name} from falling as forecast.`
         };
 
       case 'positive_forecast':
@@ -1696,9 +1720,9 @@ export class RecommendationsEngine {
           description: `Forecasts predict ${pattern.data.growth}% growth in ${pattern.data.forecast.metric_name}. This is an opportunity to sustain and accelerate positive momentum.`,
           category: 'performance',
           priority: 'low',
-          impact_score: 70,
+          impact_score: SEVERITY_IMPACT.low,
           effort_score: 40,
-          confidence_score: 75,
+          confidence_score: 50,
           recommended_actions: [
             'Document what is working well to replicate success',
             'Share best practices across teams and departments',
@@ -1706,7 +1730,7 @@ export class RecommendationsEngine {
             'Set stretch goals to accelerate improvement',
             'Recognize and reward teams contributing to success'
           ],
-          expected_impact: `Sustaining this momentum could achieve ${pattern.data.growth}%+ improvement and establish new performance baseline.`
+          expected_impact: `Hold on to the gains in ${pattern.data.forecast.metric_name}.`
         };
 
       case 'active_alert_pressure':

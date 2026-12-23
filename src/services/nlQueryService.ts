@@ -1,3 +1,4 @@
+import { activeOrgHeaders } from '../lib/activeOrganization';
 import { supabase } from '../lib/supabase';
 import { fetchOrgMembership } from '../lib/activeOrganization';
 
@@ -141,6 +142,7 @@ async function tryEdgeFunction(sql: string, token: string): Promise<any[] | null
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
+        ...activeOrgHeaders(),
       },
       body: JSON.stringify({ sql }),
       signal: AbortSignal.timeout(8000),

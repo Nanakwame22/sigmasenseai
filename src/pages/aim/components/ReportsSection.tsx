@@ -130,7 +130,7 @@ const ReportsSection: React.FC = () => {
     },
     {
       title: 'Performance Narrative',
-      description: 'AI-generated insights and trend analysis',
+      description: 'Trends and changes in your metrics, in plain language',
       included: true,
       pages: 3
     },
@@ -142,19 +142,19 @@ const ReportsSection: React.FC = () => {
     },
     {
       title: 'Recommendations',
-      description: 'Ranked action opportunities with ROI analysis',
+      description: 'Open recommendations, ranked, with the evidence behind each',
       included: true,
       pages: 5
     },
     {
       title: 'Impact Forecasts',
-      description: 'Projected outcomes and KPI predictions',
+      description: 'Recorded savings and tested metric forecasts',
       included: true,
       pages: 4
     },
     {
       title: 'Decision Support',
-      description: 'Scenario comparison and justification',
+      description: 'What is waiting on a decision, most urgent first',
       included: true,
       pages: 6
     },
@@ -172,7 +172,7 @@ const ReportsSection: React.FC = () => {
     },
     {
       title: 'Historical Accuracy',
-      description: 'AIM performance and validation metrics',
+      description: 'How forecasts performed on readings they had not seen',
       included: false,
       pages: 2
     },
@@ -508,7 +508,8 @@ const ReportsSection: React.FC = () => {
         title: `${template.title} - ${new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`,
         type: template.type,
         date: new Date().toISOString().split('T')[0],
-        size: `${Math.max(1.4, (selectedSections.reduce((sum, section) => sum + section.pages, 0) / 6)).toFixed(1)} MB`,
+        // Section count, not an invented file size.
+        size: `${selectedSections.length} section${selectedSections.length === 1 ? '' : 's'}`,
         status: 'Ready',
         data: reportData
       };
@@ -946,7 +947,7 @@ const ReportsSection: React.FC = () => {
                 </div>
               </div>
               <div className="flex items-center justify-between text-xs text-brand-500">
-                <span>{section.pages} pages</span>
+
                 {section.included && (
                   <span className="px-2 py-1 bg-ai-100 text-ai-700 font-semibold rounded-full">
                     Included
@@ -964,7 +965,7 @@ const ReportsSection: React.FC = () => {
             </span>
             {' • '}
             <span>
-              Estimated {getSelectedSections().reduce((sum, s) => sum + s.pages, 0)} pages
+              {getSelectedSections().length} section{getSelectedSections().length === 1 ? '' : 's'} selected
             </span>
           </div>
           <button

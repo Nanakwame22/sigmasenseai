@@ -105,7 +105,7 @@ function CustomTooltip({ active, payload, label, chartData, seriesMeta, selected
           const currentValue = Number(entry.value);
           const previousValue = previousRow ? Number(previousRow[entry.name] ?? currentValue) : currentValue;
           const delta = currentValue - previousValue;
-          const targetValue = meta?.targetValue ?? 0;
+          const targetValue = meta?.targetValue ?? NaN;
           const isSelected = entry.name === selectedSeries;
 
           return (
@@ -144,15 +144,15 @@ export default function MetricTrendChart({ series }: MetricTrendChartProps) {
   const [selectedSeries, setSelectedSeries] = useState<string | null>(series[0]?.name ?? null);
 
   const chartData = buildChartData(series, RANGE_DAYS[range]);
-  const avgTarget = series.length
-    ? series.reduce((sum, item) => sum + item.targetValue, 0) / series.length
-    : 0;
   const seriesMeta = useMemo(() => new Map(series.map((item) => [item.name, item])), [series]);
   const visibleSeries = series.filter((item) => !hiddenSeries.has(item.name));
   const leadSeries = visibleSeries.find((item) => item.name === selectedSeries) ?? visibleSeries[0] ?? null;
   const leadLatestPoint = leadSeries?.data.at(-1)?.value ?? 0;
   const leadPreviousPoint = leadSeries && leadSeries.data.length > 1 ? leadSeries.data.at(-2)?.value ?? leadLatestPoint : leadLatestPoint;
   const leadDelta = leadLatestPoint - leadPreviousPoint;
+  // The target line belongs to the selected metric; averaging targets of
+  // different metrics (and units) gave a meaningless line.
+  const avgTarget = leadSeries?.targetValue ?? NaN;
   const yAxisDomain = useMemo(() => {
     const values = visibleSeries.flatMap((item) => item.data.map((point) => point.value));
     if (Number.isFinite(avgTarget)) values.push(avgTarget);
@@ -239,7 +239,7 @@ export default function MetricTrendChart({ series }: MetricTrendChartProps) {
               </div>
               <div className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2">
                 <div className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-600">Target Watch</div>
-                <div className="mt-1 text-sm font-semibold text-amber-700">{formatMetricValue(avgTarget, leadSeries.unit)}</div>
+                <div className="mt-1 text-sm font-semibold text-amber-700">{Number.isFinite(avgTarget) ? formatMetricValue(avgTarget, leadSeries.unit) : 'No target set'}</div>
               </div>
             </div>
           ) : null}
@@ -333,7 +333,7 @@ export default function MetricTrendChart({ series }: MetricTrendChartProps) {
                 />
               }
             />
-            <ReferenceLine y={avgTarget} stroke="#F59E0B" strokeDasharray="4 6" strokeWidth={1.5} />
+            {Number.isFinite(avgTarget) && <ReferenceLine y={avgTarget} stroke="#F59E0B" strokeDasharray="4 6" strokeWidth={1.5} />}
             {series.map((s) =>
               hiddenSeries.has(s.name) ? null : (
                 <Line

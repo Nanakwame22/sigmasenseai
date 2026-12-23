@@ -75,15 +75,24 @@ const STATUS_CONFIG = {
     iconColor: 'text-red-500',
     sparkColor: '#EF4444',
   },
+  'no-target': {
+    badge: 'bg-slate-50 text-slate-600 border-slate-200',
+    dot: 'bg-slate-400',
+    bar: 'bg-slate-300',
+    label: 'No target',
+    icon: 'ri-subtract-line',
+    iconColor: 'text-slate-400',
+    sparkColor: '#64748B',
+  },
 };
 
 function KPICard({ item }: { item: KPIHealthItem }) {
   const cfg = STATUS_CONFIG[item.status];
-  const pctOfTarget = item.targetValue > 0
-    ? Math.min(100, (item.currentValue / item.targetValue) * 100)
-    : 100;
+  const pctOfTarget = item.healthPct;
   const trendUp = item.trend === 'up';
   const trendStable = item.trend === 'stable';
+  // Green only when the move is an improvement for this metric.
+  const improving = item.lowerIsBetter === null ? null : item.lowerIsBetter ? !trendUp : trendUp;
   const freshness = formatRelativeTime(item.lastTimestamp);
 
   return (
@@ -110,7 +119,7 @@ function KPICard({ item }: { item: KPIHealthItem }) {
             {item.unit && <span className="text-xs text-gray-400 font-medium">{item.unit}</span>}
           </div>
           <div className={`flex items-center gap-1 mt-1 text-xs font-semibold ${
-            trendStable ? 'text-gray-400' : trendUp ? 'text-emerald-600' : 'text-red-500'
+            trendStable || improving === null ? 'text-gray-400' : improving ? 'text-emerald-600' : 'text-red-500'
           }`}>
             <i className={`${trendStable ? 'ri-subtract-line' : trendUp ? 'ri-arrow-up-line' : 'ri-arrow-down-line'} text-sm`}></i>
             {trendStable ? 'Stable' : `${Math.abs(item.trendPct).toFixed(1)}%`}
@@ -122,15 +131,21 @@ function KPICard({ item }: { item: KPIHealthItem }) {
       {/* Progress bar vs target */}
       <div>
         <div className="flex items-center justify-between mb-1">
-          <span className="text-xs text-gray-400">vs target {item.targetValue.toFixed(0)}{item.unit}</span>
-          <span className={`text-xs font-bold ${pctOfTarget >= 90 ? 'text-emerald-600' : pctOfTarget >= 70 ? 'text-amber-600' : 'text-red-500'}`}>
-            {pctOfTarget.toFixed(0)}%
+          <span className="text-xs text-gray-400">
+            {Number.isFinite(item.targetValue)
+              ? `vs target ${item.targetValue.toFixed(1)}${item.unit ? ` ${item.unit}` : ''}${item.lowerIsBetter === null ? '' : item.lowerIsBetter ? ' (lower is better)' : ' (higher is better)'}`
+              : 'No target set'}
           </span>
+          {pctOfTarget !== null && (
+            <span className={`text-xs font-bold ${pctOfTarget >= 90 ? 'text-emerald-600' : pctOfTarget >= 70 ? 'text-amber-600' : 'text-red-500'}`}>
+              {pctOfTarget.toFixed(0)}%
+            </span>
+          )}
         </div>
         <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
           <div
             className={`h-full rounded-full transition-all duration-500 ${cfg.bar}`}
-            style={{ width: `${pctOfTarget}%` }}
+            style={{ width: `${pctOfTarget ?? 0}%` }}
           ></div>
         </div>
       </div>
@@ -172,6 +187,7 @@ export default function KPIHealthGrid({ items }: KPIHealthGridProps) {
   const onTrack = items.filter((i) => i.status === 'on-track').length;
   const atRisk = items.filter((i) => i.status === 'at-risk').length;
   const critical = items.filter((i) => i.status === 'critical').length;
+  const noTarget = items.filter((i) => i.status === 'no-target').length;
 
   if (!items.length) {
     return (
@@ -209,6 +225,12 @@ export default function KPIHealthGrid({ items }: KPIHealthGridProps) {
           <div className="w-2.5 h-2.5 rounded-full bg-red-500"></div>
           <span className="text-xs font-semibold text-gray-600">{critical} Critical</span>
         </div>
+        {noTarget > 0 && (
+          <div className="flex items-center gap-1.5">
+            <div className="w-2.5 h-2.5 rounded-full bg-slate-400"></div>
+            <span className="text-xs font-semibold text-gray-600">{noTarget} No target</span>
+          </div>
+        )}
         <Link
           to="/dashboard/metrics"
           className="ml-auto text-xs font-semibold text-gray-400 hover:text-gray-700 transition-colors cursor-pointer whitespace-nowrap"

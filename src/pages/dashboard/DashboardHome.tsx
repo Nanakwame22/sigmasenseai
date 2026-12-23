@@ -138,7 +138,9 @@ export default function DashboardHome() {
     );
   }
 
-  const avgPctVsTarget = stats.avgMetricValue > 0 ? (stats.avgMetricValue - 85) : 0;
+  // Only metrics with a real target and a clear better direction are scored.
+  const scoredCount = stats.kpiHealthGrid.filter((item) => item.healthPct !== null).length;
+  const healthLabel = scoredCount > 0 ? `${stats.avgMetricValue.toFixed(0)}%` : '—';
 
   const dedupedRecentAlerts = stats.recentAlerts.reduce<Array<(typeof stats.recentAlerts[number]) & { repeatCount: number }>>((acc, alert) => {
     const key = `${alert.title.trim().toLowerCase()}::${alert.severity.toLowerCase()}::${alert.status.toLowerCase()}`;
@@ -195,7 +197,7 @@ export default function DashboardHome() {
               {[
                 { label: 'Metrics', value: stats.totalMetrics, icon: 'ri-line-chart-line', color: 'text-cyan-300' },
                 { label: 'Alerts', value: stats.activeAlerts, icon: 'ri-alarm-warning-line', color: stats.activeAlerts > 0 ? 'text-amber-300' : 'text-emerald-300' },
-                { label: 'Avg Health', value: `${stats.avgMetricValue.toFixed(0)}%`, icon: 'ri-heart-pulse-line', color: 'text-cyan-200' },
+                { label: 'Avg Health', value: healthLabel, icon: 'ri-heart-pulse-line', color: 'text-cyan-200' },
               ].map((stat) => (
                 <div key={stat.label} className="flex items-center gap-2 bg-white/[0.06] border border-white/10 rounded-full px-3.5 py-1.5">
                   <i aria-hidden="true" className={`${stat.icon} ${stat.color} text-sm`}></i>
@@ -248,13 +250,13 @@ export default function DashboardHome() {
             trend: null,
           },
           {
-            title: 'Avg KPI Health', value: `${stats.avgMetricValue.toFixed(1)}%`,
-            subtitle: 'Average attainment vs targets', icon: 'ri-speed-up-line',
+            title: 'Avg KPI Health', value: scoredCount > 0 ? `${stats.avgMetricValue.toFixed(1)}%` : '—',
+            subtitle: scoredCount > 0
+              ? `Attainment across ${scoredCount} metric${scoredCount === 1 ? '' : 's'} with targets`
+              : 'Set targets on metrics to score their health',
+            icon: 'ri-speed-up-line',
             iconBg: 'bg-teal-700', accent: 'bg-teal-600',
-            trend: stats.avgMetricValue > 0 ? {
-              value: `${avgPctVsTarget >= 0 ? '+' : ''}${avgPctVsTarget.toFixed(1)}% vs target`,
-              up: avgPctVsTarget >= 0,
-            } : null,
+            trend: null,
           },
           {
             title: 'Completed Actions', value: stats.completedActions,

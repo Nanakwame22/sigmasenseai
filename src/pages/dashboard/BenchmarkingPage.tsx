@@ -1,3 +1,4 @@
+import { lowerIsBetter } from '../../services/aiEngine';
 import { useState, useEffect, useMemo } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
@@ -50,26 +51,37 @@ const LOWER_IS_BETTER_KEYWORDS = [
 ];
 
 function isLowerBetter(name: string): boolean {
+  // Shared rule first (knows healthcare terms like wait, readmission, LOS),
+  // then the manufacturing terms above.
+  const shared = lowerIsBetter(name);
+  if (shared !== null) return shared;
   const lower = name.toLowerCase();
   return LOWER_IS_BETTER_KEYWORDS.some(k => lower.includes(k));
 }
 
+// Estimated percentile from the three reference points entered for the
+// benchmark: bottom quartile = 25th, average = 50th, top quartile = 75th,
+// straight-line in between and tapering towards 1st/99th outside them.
 function calcPercentile(b: Benchmark): number {
   const { your_value, industry_avg, top_quartile, bottom_quartile } = b;
   const lowerBetter = isLowerBetter(b.name);
-
-  if (lowerBetter) {
-    // Invert: lower value = higher percentile
-    if (your_value <= top_quartile) return 90;
-    if (your_value <= industry_avg) return 50 + ((industry_avg - your_value) / (industry_avg - top_quartile)) * 40;
-    if (your_value <= bottom_quartile) return 10 + ((bottom_quartile - your_value) / (bottom_quartile - industry_avg)) * 40;
-    return 10;
-  } else {
-    if (your_value >= top_quartile) return 90;
-    if (your_value >= industry_avg) return 50 + ((your_value - industry_avg) / (top_quartile - industry_avg)) * 40;
-    if (your_value >= bottom_quartile) return 10 + ((your_value - bottom_quartile) / (industry_avg - bottom_quartile)) * 40;
-    return 10;
+  // Express everything so that higher is better.
+  const v = lowerBetter ? -your_value : your_value;
+  const p25 = lowerBetter ? -bottom_quartile : bottom_quartile;
+  const p50 = lowerBetter ? -industry_avg : industry_avg;
+  const p75 = lowerBetter ? -top_quartile : top_quartile;
+  if (!(p25 < p50 && p50 < p75)) {
+    // Reference points out of order: fall back to above/below average.
+    return v >= p50 ? 60 : 40;
   }
+  if (v <= p25) {
+    const spread = p50 - p25;
+    return Math.max(1, 25 - ((p25 - v) / spread) * 25);
+  }
+  if (v <= p50) return 25 + ((v - p25) / (p50 - p25)) * 25;
+  if (v <= p75) return 50 + ((v - p50) / (p75 - p50)) * 25;
+  const spread = p75 - p50;
+  return Math.min(99, 75 + ((v - p75) / spread) * 25);
 }
 
 function calcGap(b: Benchmark): number {
@@ -213,7 +225,7 @@ export default function BenchmarkingPage() {
       unit: metric.unit || current.unit,
       category: CATEGORIES.includes(metric.category || '') ? (metric.category as string) : current.category,
       description: current.description || `Benchmark linked to live metric "${metric.name}"`,
-      data_source: current.data_source || 'Live SigmaSense metric',
+      // The source is where the industry figures come from, not this metric.
     }));
   };
 
@@ -311,7 +323,7 @@ export default function BenchmarkingPage() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Industry Benchmarking</h1>
           <p className="text-gray-500 mt-1 text-sm">
-            {enriched.length} benchmarks across {CATEGORIES.length} categories — general standards
+            {enriched.length} benchmark{enriched.length === 1 ? '' : 's'} compared with industry figures your team entered
           </p>
         </div>
         <button
@@ -736,7 +748,7 @@ export default function BenchmarkingPage() {
                   value={formData.data_source}
                   onChange={e => setFormData({ ...formData, data_source: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                  placeholder="e.g., ASQ Benchmark Report 2024"
+                  placeholder="Where the industry figures come from, e.g. a 2025 survey report"
                 />
               </div>
 

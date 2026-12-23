@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { metricHealthPct } from '../../../lib/metricHealth';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../contexts/AuthContext';
 import CPIClinicalPanel from './CPIClinicalPanel';
@@ -6,6 +7,7 @@ import { fetchOrgMembership, resolveOrganizationId } from '../../../lib/activeOr
 
 interface OverviewStats {
   overallPerformance: number;
+  scoredMetrics: number;
   activeOpportunities: number;
   predictedImpact: number;
   riskLevel: 'low' | 'medium' | 'high' | 'critical';
@@ -46,6 +48,7 @@ export default function OverviewSection() {
   const { user } = useAuth();
   const [stats, setStats] = useState<OverviewStats>({
     overallPerformance: 0,
+    scoredMetrics: 0,
     activeOpportunities: 0,
     predictedImpact: 0,
     riskLevel: 'low',
@@ -103,13 +106,13 @@ export default function OverviewSection() {
       const [kpisRes, metricsRes] = await Promise.all([
         supabase
           .from('kpis')
-          .select('last_value, target_value')
+          .select('name, last_value, target_value')
           .eq('organization_id', orgId)
           .not('last_value', 'is', null)
           .not('target_value', 'is', null),
         supabase
           .from('metrics')
-          .select('current_value, target_value')
+          .select('name, current_value, target_value')
           .eq('organization_id', orgId)
           .not('current_value', 'is', null)
           .not('target_value', 'is', null),
@@ -117,16 +120,16 @@ export default function OverviewSection() {
 
       const allPerformances: number[] = [];
 
+      // Same scoring as the dashboard: only real targets with a clear
+      // better direction count, and attainment is capped at 100%.
       kpisRes.data?.forEach((kpi) => {
-        if (kpi.target_value && kpi.target_value !== 0) {
-          allPerformances.push(Math.min((kpi.last_value / kpi.target_value) * 100, 150));
-        }
+        const pct = metricHealthPct(kpi.name ?? '', kpi.last_value, kpi.target_value);
+        if (pct !== null) allPerformances.push(pct);
       });
 
       metricsRes.data?.forEach((metric) => {
-        if (metric.target_value && metric.target_value !== 0) {
-          allPerformances.push(Math.min((metric.current_value / metric.target_value) * 100, 150));
-        }
+        const pct = metricHealthPct(metric.name ?? '', metric.current_value, metric.target_value);
+        if (pct !== null) allPerformances.push(pct);
       });
 
       const overallPerformance = allPerformances.length > 0
@@ -174,7 +177,7 @@ export default function OverviewSection() {
 
       const recommendationCount = allRecs || 0;
 
-      setStats({ overallPerformance, activeOpportunities, predictedImpact, riskLevel, alertCount, recommendationCount });
+      setStats({ overallPerformance, scoredMetrics: allPerformances.length, activeOpportunities, predictedImpact, riskLevel, alertCount, recommendationCount });
 
       const { data: topRecs } = await supabase
         .from('recommendations')
@@ -328,8 +331,8 @@ export default function OverviewSection() {
             </div>
           </div>
           <div className="flex items-baseline gap-2 mb-3">
-            <span className="text-kpi-medium text-brand-900">{stats.overallPerformance}%</span>
-            {stats.overallPerformance >= 90 && (
+            <span className="text-kpi-medium text-brand-900">{stats.scoredMetrics > 0 ? `${stats.overallPerformance}%` : '—'}</span>
+            {stats.scoredMetrics > 0 && stats.overallPerformance >= 90 && (
               <span className="text-xs text-emerald-600 font-semibold flex items-center gap-0.5">
                 <i className="ri-arrow-up-line text-xs"></i>Excellent
               </span>
@@ -341,7 +344,11 @@ export default function OverviewSection() {
               style={{ width: `${Math.min(stats.overallPerformance, 100)}%` }}
             />
           </div>
-          <p className="text-xs text-brand-400 mt-2">vs. target baseline</p>
+          <p className="text-xs text-brand-400 mt-2">
+            {stats.scoredMetrics > 0
+              ? `Target attainment across ${stats.scoredMetrics} metric${stats.scoredMetrics === 1 ? '' : 's'}`
+              : 'Set targets on metrics to score performance'}
+          </p>
         </div>
 
         {/* Active Opportunities */}

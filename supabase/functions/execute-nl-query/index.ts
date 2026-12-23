@@ -3,7 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-organization-id',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
@@ -34,14 +34,17 @@ const ORG_TABLES = [
   'data_cleaning_rules', 'data_cleaning_logs', 'etl_pipelines',
   'etl_pipeline_runs', 'classification_models', 'clustering_analyses',
   'what_if_scenarios', 'automation_rules', 'automation_executions',
-  'api_keys', 'webhooks', 'webhook_logs', 'audit_logs',
-  'alert_preferences', 'kpi_aggregation_jobs',
+  'kpi_aggregation_jobs',
 ];
+// Not queryable here: credentials and settings (api_keys, webhooks,
+// webhook_logs, alert_preferences), audit_logs, and anything about other
+// organizations or users (organizations, user_organizations, user_profiles,
+// locations). Those were open to any signed-in user through this function.
 
 // Tables that use user_id
 const USER_TABLES: string[] = [];
 
-const ALL_TABLES = [...ORG_TABLES, ...USER_TABLES, 'organizations', 'user_organizations', 'user_profiles', 'locations'];
+const ALL_TABLES = [...ORG_TABLES, ...USER_TABLES];
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -51,7 +54,6 @@ serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
-    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 
     if (!supabaseUrl || !supabaseAnonKey) {
       return new Response(
@@ -73,7 +75,10 @@ serve(async (req) => {
       global: { headers: { Authorization: authHeader } },
     });
 
-    const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
+    // Pass the token explicitly: with no argument getUser() looks for a stored
+    // session, which an edge function never has ("Auth session missing").
+    const jwt = authHeader.replace(/^Bearer\s+/i, '');
+    const { data: { user }, error: userError } = await supabaseClient.auth.getUser(jwt);
     if (userError || !user) {
       return new Response(
         JSON.stringify({ error: 'Unauthorized: ' + extractErrorMessage(userError) }),
@@ -81,18 +86,24 @@ serve(async (req) => {
       );
     }
 
-    // Resolve organization_id
-    const adminClient = serviceRoleKey
-      ? createClient(supabaseUrl, serviceRoleKey)
-      : supabaseClient;
-
-    const { data: userOrg } = await adminClient
+    // The workspace to search: the one the app has open (x-organization-id)
+    // if the user belongs to it, otherwise their first active membership.
+    const { data: memberships } = await supabaseClient
       .from('user_organizations')
-      .select('organization_id')
+      .select('organization_id, status, created_at')
       .eq('user_id', user.id)
-      .maybeSingle();
-
-    const orgId = userOrg?.organization_id ?? user.id;
+      .order('created_at');
+    const activeOrgs = (memberships ?? [])
+      .filter((m: { status: string | null }) => (m.status ?? 'active') === 'active')
+      .map((m: { organization_id: string }) => m.organization_id);
+    const requestedOrg = req.headers.get('x-organization-id');
+    const orgId = requestedOrg && activeOrgs.includes(requestedOrg) ? requestedOrg : activeOrgs[0];
+    if (!orgId) {
+      return new Response(
+        JSON.stringify({ error: 'You are not a member of an active workspace.' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     // Parse body
     let body: { sql?: string };
@@ -158,7 +169,9 @@ serve(async (req) => {
       selectColumns = '*';
     }
 
-    let query = adminClient.from(tableName).select(selectColumns);
+    // Runs as the signed-in user, so the database's row-level security and
+    // role rules apply on top of the workspace filter below.
+    let query = supabaseClient.from(tableName).select(selectColumns);
 
     // Apply org/user filter
     if (ORG_TABLES.includes(tableName)) {
