@@ -30,18 +30,16 @@ interface Webhook {
   retry_count: number;
   timeout: number;
   last_triggered_at: string | null;
-  success_count: number;
-  failure_count: number;
   created_at: string;
 }
 
 interface WebhookLog {
   id: string;
   webhook_id: string;
-  event: string;
-  response_status: number | null;
-  duration_ms: number | null;
-  success: boolean;
+  event_type: string;
+  status: string;
+  response_payload: { status?: number; body?: string } | null;
+  response_time_ms: number | null;
   error_message: string | null;
   created_at: string;
 }
@@ -80,7 +78,18 @@ export default function APIWebhooksPage() {
 
   // Only permission the API checks today: sending readings.
   const availablePermissions = ['write:metrics'];
-  const availableEvents = ['metric.created', 'metric.updated', 'alert.triggered', 'project.completed', 'data.synced'];
+  // Each of these is sent by the database when it happens (migration webhook_delivery).
+  const availableEvents = ['alert.triggered', 'data.synced', 'metric.created', 'metric.updated', 'project.completed'];
+  const EVENT_HELP: Record<string, string> = {
+    'alert.triggered': 'an alert is raised',
+    'data.synced': 'readings are saved (CSV, API or integration)',
+    'metric.created': 'a metric is added',
+    'metric.updated': "a metric's name, unit or target changes",
+    'project.completed': 'an improvement project is completed',
+  };
+  const [deliveryStats, setDeliveryStats] = useState<Record<string, { sent: number; failed: number; pending: number }>>({});
+  const [revealedSecret, setRevealedSecret] = useState<string | null>(null);
+  const [testingId, setTestingId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchData();
@@ -112,6 +121,20 @@ export default function APIWebhooksPage() {
 
         if (error) throw error;
         setWebhooks(data || []);
+        // Delivery results over the last 30 days, from the delivery queue.
+        const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+        const { data: deliveries } = await supabase
+          .from('webhook_deliveries')
+          .select('webhook_id, status')
+          .eq('organization_id', orgData.organization_id)
+          .gte('created_at', since)
+          .limit(5000);
+        const stats: Record<string, { sent: number; failed: number; pending: number }> = {};
+        for (const d of deliveries ?? []) {
+          const s = (stats[d.webhook_id] ??= { sent: 0, failed: 0, pending: 0 });
+          if (d.status === 'sent') s.sent++; else if (d.status === 'failed') s.failed++; else s.pending++;
+        }
+        setDeliveryStats(stats);
       }
     } catch (error) {
       console.error('Error fetching data:', error);
@@ -185,9 +208,30 @@ export default function APIWebhooksPage() {
     }
   };
 
+  const sendTestWebhook = async (id: string) => {
+    setTestingId(id);
+    const { error } = await supabase.rpc('ss_test_webhook', { p_webhook: id });
+    if (error) {
+      addToast(error.code === '42501' ? 'Only people who manage integrations can send tests.' : 'Could not send the test.', 'error');
+      setTestingId(null);
+      return;
+    }
+    addToast('Test sent. The result appears in Recent activity in a few seconds.', 'success');
+    setSelectedWebhook(id);
+    setTimeout(async () => { await fetchWebhookLogs(id); await fetchData(); setTestingId(null); }, 5000);
+  };
+
   const handleCreateWebhook = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
+    if (!/^https:\/\//i.test(webhookFormData.url.trim())) {
+      addToast('Webhook URLs must start with https://', 'warning');
+      return;
+    }
+    if (webhookFormData.events.length === 0) {
+      addToast('Choose at least one event.', 'warning');
+      return;
+    }
 
     try {
       const { data: orgData } = await fetchOrgMembership(user.id);
@@ -463,6 +507,21 @@ export default function APIWebhooksPage() {
       {/* Webhooks Tab */}
       {activeTab === 'webhooks' && (
         <div className="space-y-4">
+          <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-6 text-sm text-gray-700">
+            <h2 className="text-lg font-semibold text-gray-900">How webhooks are sent</h2>
+            <p className="mt-1">
+              SigmaSense POSTs JSON to your HTTPS address within about a minute of an event. Anything other than a 2xx reply is retried after
+              1, 5, 30, 120 and 360 minutes, up to the retry count you set. Each request carries
+              <code className="mx-1">X-SigmaSense-Event</code>, <code className="mx-1">X-SigmaSense-Delivery</code>,
+              <code className="mx-1">X-SigmaSense-Timestamp</code> and <code className="mx-1">X-SigmaSense-Signature</code>.
+            </p>
+            <p className="mt-2">To check a request came from SigmaSense, compute an HMAC-SHA256 of <code>timestamp + "." + raw body</code> with the webhook's signing secret and compare it with the signature:</p>
+            <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-900 p-4 text-xs leading-5 text-slate-100">{`// Node.js
+const crypto = require('crypto');
+const expected = 'v1=' + crypto.createHmac('sha256', SIGNING_SECRET)
+  .update(req.headers['x-sigmasense-timestamp'] + '.' + rawBody).digest('hex');
+const valid = crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(req.headers['x-sigmasense-signature']));`}</pre>
+          </div>
           {webhooks.map((webhook) => (
             <div key={webhook.id} className="bg-white rounded-xl p-6 border border-gray-200">
               <div className="flex justify-between items-start mb-4">
@@ -477,6 +536,16 @@ export default function APIWebhooksPage() {
                     {webhook.status}
                   </span>
                   <button
+                    onClick={() => sendTestWebhook(webhook.id)}
+                    disabled={testingId === webhook.id || webhook.status !== 'active'}
+                    title={webhook.status !== 'active' ? 'Resume the webhook to send a test' : 'Send a test event now'}
+                    className="px-3 h-8 flex items-center gap-1 text-sm font-medium text-teal-700 border border-teal-200 hover:bg-teal-50 rounded-lg transition-colors disabled:opacity-50"
+                  >
+                    <i className={testingId === webhook.id ? 'ri-loader-4-line animate-spin' : 'ri-send-plane-line'}></i>
+                    Send test
+                  </button>
+                  <button
+                    title="Recent activity"
                     onClick={() => {
                       setSelectedWebhook(webhook.id);
                       fetchWebhookLogs(webhook.id);
@@ -512,27 +581,36 @@ export default function APIWebhooksPage() {
                   </div>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-600">Success Rate</p>
+                  <p className="text-sm text-gray-600">Delivered (30 days)</p>
                   <p className="text-sm font-medium text-gray-900">
-                    {webhook.success_count + webhook.failure_count > 0
-                      ? `${Math.round((webhook.success_count / (webhook.success_count + webhook.failure_count)) * 100)}%`
-                      : 'N/A'}
+                    {(() => {
+                      const st = deliveryStats[webhook.id];
+                      if (!st || st.sent + st.failed === 0) return st?.pending ? `${st.pending} waiting` : 'None yet';
+                      return `${st.sent} of ${st.sent + st.failed} (${Math.round((st.sent / (st.sent + st.failed)) * 100)}%)${st.pending ? ` · ${st.pending} waiting` : ''}`;
+                    })()}
                   </p>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-600">Total Calls</p>
-                  <p className="text-sm font-medium text-gray-900">
-                    {webhook.success_count + webhook.failure_count}
-                  </p>
+                  <p className="text-sm text-gray-600">Signing secret</p>
+                  <div className="flex items-center gap-2 text-sm">
+                    <code className="font-mono text-gray-800">{revealedSecret === webhook.id ? webhook.secret : 'whsec_••••••••'}</code>
+                    <button onClick={() => setRevealedSecret(revealedSecret === webhook.id ? null : webhook.id)} className="text-teal-700 hover:underline">
+                      {revealedSecret === webhook.id ? 'Hide' : 'Show'}
+                    </button>
+                    {revealedSecret === webhook.id && <button onClick={() => copyToClipboard(webhook.secret)} className="text-teal-700 hover:underline">Copy</button>}
+                  </div>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-600">Last Triggered</p>
+                  <p className="text-sm text-gray-600">Last attempt</p>
                   <p className="text-sm font-medium text-gray-900">
-                    {webhook.last_triggered_at ? new Date(webhook.last_triggered_at).toLocaleDateString() : 'Never'}
+                    {webhook.last_triggered_at ? new Date(webhook.last_triggered_at).toLocaleString() : 'Never'}
                   </p>
                 </div>
               </div>
 
+              {selectedWebhook === webhook.id && webhookLogs.length === 0 && (
+                <p className="mt-4 pt-4 border-t border-gray-200 text-sm text-gray-500">No deliveries yet.</p>
+              )}
               {selectedWebhook === webhook.id && webhookLogs.length > 0 && (
                 <div className="mt-4 pt-4 border-t border-gray-200">
                   <h4 className="text-sm font-semibold text-gray-900 mb-3">Recent Activity</h4>
@@ -540,11 +618,14 @@ export default function APIWebhooksPage() {
                     {webhookLogs.map((log) => (
                       <div key={log.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                         <div className="flex items-center gap-3">
-                          <i className={`ri-${log.success ? 'checkbox-circle' : 'close-circle'}-line text-lg ${
-                            log.success ? 'text-emerald-600' : 'text-rose-600'
+                          <i className={`ri-${log.status === 'success' ? 'checkbox-circle' : 'close-circle'}-line text-lg ${
+                            log.status === 'success' ? 'text-emerald-600' : 'text-rose-600'
                           }`}></i>
                           <div>
-                            <p className="text-sm font-medium text-gray-900">{log.event}</p>
+                            <p className="text-sm font-medium text-gray-900">
+                              {log.event_type}
+                              {log.response_payload?.status !== undefined && <span className="ml-2 text-xs text-gray-500">HTTP {log.response_payload.status}</span>}
+                            </p>
                             {log.error_message && (
                               <p className="text-xs text-rose-600">{log.error_message}</p>
                             )}
@@ -554,8 +635,8 @@ export default function APIWebhooksPage() {
                           <p className="text-xs text-gray-600">
                             {new Date(log.created_at).toLocaleString()}
                           </p>
-                          {log.duration_ms && (
-                            <p className="text-xs text-gray-500">{log.duration_ms}ms</p>
+                          {log.response_time_ms != null && (
+                            <p className="text-xs text-gray-500">{log.response_time_ms} ms</p>
                           )}
                         </div>
                       </div>
@@ -697,7 +778,7 @@ export default function APIWebhooksPage() {
                   value={webhookFormData.url}
                   onChange={(e) => setWebhookFormData({ ...webhookFormData, url: e.target.value })}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent text-sm"
-                  placeholder="https://example.com/webhook"
+                  placeholder="https://example.com/sigmasense-webhook"
                 />
               </div>
 
@@ -718,7 +799,7 @@ export default function APIWebhooksPage() {
                         }}
                         className="rounded border-gray-300 text-teal-600 focus:ring-teal-500"
                       />
-                      <span className="text-sm text-gray-700">{event}</span>
+                      <span className="text-sm text-gray-700"><code>{event}</code> <span className="text-gray-500">— {EVENT_HELP[event]}</span></span>
                     </label>
                   ))}
                 </div>
