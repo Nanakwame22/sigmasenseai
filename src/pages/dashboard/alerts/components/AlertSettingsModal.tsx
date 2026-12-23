@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../../lib/supabase';
 import { addToast } from '../../../../hooks/useToast';
 import { useAuth } from '../../../../contexts/AuthContext';
+import { activeOrgHeaders } from '../../../../lib/activeOrganization';
 
 interface AlertPreferences {
   id?: string;
@@ -44,6 +45,23 @@ export default function AlertSettingsModal({ onClose }: AlertSettingsModalProps)
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [quietHoursEnabled, setQuietHoursEnabled] = useState(false);
+  const [preview, setPreview] = useState<{ subject: string; html: string } | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+
+  // Exactly what the summary email would contain right now (nothing is sent).
+  const openPreview = async () => {
+    setPreviewLoading(true);
+    const { data, error } = await supabase.functions.invoke('digest-preview', {
+      body: { period: prefs.frequency === 'daily' ? 'daily' : 'weekly' },
+      headers: activeOrgHeaders(),
+    });
+    setPreviewLoading(false);
+    if (error || !data?.html) {
+      addToast('Could not load the preview. Please try again.', 'error');
+      return;
+    }
+    setPreview({ subject: data.subject, html: data.html });
+  };
   const [activeTab, setActiveTab] = useState<'channels' | 'delivery' | 'schedule'>('channels');
   const [testing, setTesting] = useState<string | null>(null);
 
@@ -349,12 +367,12 @@ export default function AlertSettingsModal({ onClose }: AlertSettingsModalProps)
                   </div>
 
                   <div>
-                    <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Delivery Frequency</h3>
+                    <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Email Frequency</h3>
                     <div className="grid grid-cols-3 gap-2">
                       {[
-                        { value: 'realtime', label: 'Real-time', icon: 'ri-flashlight-line', desc: 'Instant' },
-                        { value: 'hourly', label: 'Hourly', icon: 'ri-time-line', desc: 'Digest' },
-                        { value: 'daily', label: 'Daily', icon: 'ri-calendar-line', desc: 'Summary' },
+                        { value: 'realtime', label: 'Real-time', icon: 'ri-flashlight-line', desc: 'Each alert' },
+                        { value: 'daily', label: 'Daily', icon: 'ri-calendar-line', desc: 'Morning summary' },
+                        { value: 'weekly', label: 'Weekly', icon: 'ri-calendar-2-line', desc: 'Monday summary' },
                       ].map(opt => (
                         <button
                           key={opt.value}
@@ -371,6 +389,24 @@ export default function AlertSettingsModal({ onClose }: AlertSettingsModalProps)
                         </button>
                       ))}
                     </div>
+                    {(prefs.frequency === 'daily' || prefs.frequency === 'weekly') && (
+                      <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-2 rounded-xl border border-gray-200 bg-gray-50/60 px-3 py-2.5">
+                        <p className="flex-1 text-xs text-gray-600 leading-relaxed">
+                          {prefs.email_enabled && prefs.notification_email
+                            ? `One email ${prefs.frequency === 'daily' ? 'each morning' : 'every Monday morning'} around 8am workspace time, to ${prefs.notification_email}. Critical alerts still arrive straight away if "Always notify" is on.`
+                            : 'Turn on email in Delivery Setup to receive summaries.'}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={openPreview}
+                          disabled={previewLoading}
+                          className="self-start sm:self-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+                        >
+                          <i className={previewLoading ? 'ri-loader-4-line animate-spin' : 'ri-eye-line'}></i>
+                          {previewLoading ? 'Loading…' : 'Preview'}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </>
               )}
@@ -614,6 +650,29 @@ export default function AlertSettingsModal({ onClose }: AlertSettingsModalProps)
           </button>
         </div>
       </div>
+
+      {preview && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50" role="dialog" aria-modal="true" aria-label="Summary email preview">
+          <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-gray-100">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-gray-500">Preview · nothing is sent</p>
+                <p className="text-sm font-semibold text-gray-900 mt-0.5 [overflow-wrap:anywhere]">{preview.subject}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreview(null)}
+                aria-label="Close preview"
+                className="w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-lg hover:bg-gray-100 cursor-pointer"
+              >
+                <i className="ri-close-line text-lg text-gray-500"></i>
+              </button>
+            </div>
+            {/* The email exactly as rendered by the server; no scripts allowed. */}
+            <iframe title="Summary email" sandbox="" srcDoc={preview.html} className="w-full flex-1 min-h-[60vh] border-0 bg-slate-100" />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

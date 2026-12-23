@@ -6,12 +6,14 @@
 //      organization's control plan,
 //   3. about once an hour, runs the CPI checks (ED surge, lab escalation,
 //      readmission) for every organization with mapped CPI metrics (cpi.ts)
-//      and flags metrics that stopped receiving data (freshness.ts),
+//      flags metrics that stopped receiving data (freshness.ts) and sends
+//      daily / weekly summary emails that are due (send-digests.ts),
 //   4. delivers new alerts to members who set notification preferences,
 // and records what it did in scheduler_runs.
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { CPI_INTERVAL_MINUTES, runCpiChecks } from "./cpi.ts";
 import { checkFreshness } from "./freshness.ts";
+import { sendDigests } from "./send-digests.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -327,9 +329,12 @@ async function deliver(db: SupabaseClient, alerts: Deliverable[]) {
 
   for (const alert of alerts) {
     for (const p of (prefs ?? []).filter((x) => x.organization_id === alert.organization_id && activeMember.has(`${x.organization_id}:${x.user_id}`))) {
-      if (p.frequency && p.frequency !== "immediate" && p.frequency !== "realtime") continue; // digests are not sent yet
-      result.recipients++;
+      // People on a daily / weekly summary get alerts in that email instead,
+      // except critical ones when they chose "always notify for critical".
       const critical = alert.severity === "critical";
+      const realtime = !p.frequency || p.frequency === "immediate" || p.frequency === "realtime";
+      if (!realtime && !(critical && p.critical_always)) continue;
+      result.recipients++;
       if (inQuietHours(p.quiet_hours_start, p.quiet_hours_end) && !(critical && p.critical_always)) { result.suppressed++; continue; }
       const subject = `[${alert.severity.toUpperCase()}] ${alert.title}`;
       const text = `${alert.description}\n\nOpen SigmaSense: ${site}/dashboard/alerts`;
@@ -429,6 +434,7 @@ Deno.serve(async (req) => {
       toDeliver.push(...created);
       return result;
     });
+    await step("digests", () => sendDigests(db));
   } else {
     summary.cpi = { ran: false, reason: "ran within the last hour" };
   }
