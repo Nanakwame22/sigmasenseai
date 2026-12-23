@@ -84,7 +84,7 @@ const workflows: Workflow[] = [
     timeSaved: '~2.1h daily',
   },
   {
-    id: 'ed-surge',
+    id: 'ed-surge-check',
     name: 'ED Surge Detection & Escalation',
     icon: 'ri-heart-pulse-line',
     category: 'Emergency',
@@ -339,7 +339,7 @@ function buildWorkflowSignals(metrics: MetricRecord[], metricPoints: MetricPoint
       readmission.latestAt,
       'Prioritize the highest-risk discharges for navigator outreach.'
     ),
-    'ed-surge': signalFor(
+    'ed-surge-check': signalFor(
       (wait.current || 0) > 45 ? 'critical' : (wait.current || 0) > 30 ? 'warning' : 'info',
       'ED surge watch',
       wait.current !== null
@@ -867,6 +867,19 @@ export default function CPIAutomationWorkflows() {
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">
                       Last workflow run: {ws?.loading ? '...' : ws?.lastRun}
+                      {/* The scheduler runs these three checks hourly (scheduler-tick/cpi.ts). */}
+                      {isLive && !ws?.loading && (
+                        <span className="block mt-0.5">
+                          {ws?.enabled ? (
+                            <>
+                              <i aria-hidden="true" className="ri-time-line mr-1"></i>
+                              Checks automatically every hour on readings from the last 24 hours
+                            </>
+                          ) : (
+                            'Paused: hourly checks are off'
+                          )}
+                        </span>
+                      )}
                     </span>
                     <div className="flex items-center space-x-2">
 

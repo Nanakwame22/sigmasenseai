@@ -4,9 +4,12 @@
 //   2. checks newly arrived metric readings against the metric's thresholds,
 //      its control chart (I-MR limits + the eight Nelson run rules) and the
 //      organization's control plan,
-//   3. delivers new alerts to members who set notification preferences,
+//   3. about once an hour, runs the CPI checks (ED surge, lab escalation,
+//      readmission) for every organization with mapped CPI metrics (cpi.ts),
+//   4. delivers new alerts to members who set notification preferences,
 // and records what it did in scheduler_runs.
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { CPI_INTERVAL_MINUTES, runCpiChecks } from "./cpi.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -302,7 +305,9 @@ function inQuietHours(start: string | null, end: string | null) {
   return s <= e ? cur >= s && cur <= e : cur >= s || cur <= e;
 }
 
-async function deliver(db: SupabaseClient, alerts: Array<NewAlert & { id: string }>) {
+type Deliverable = Pick<NewAlert, "organization_id" | "title" | "description" | "severity"> & { id: string };
+
+async function deliver(db: SupabaseClient, alerts: Deliverable[]) {
   const result = { alerts: alerts.length, recipients: 0, email: 0, slack: 0, sms: 0, suppressed: 0, not_configured: 0, errors: 0 };
   if (!alerts.length) return result;
   const resendKey = Deno.env.get("RESEND_API_KEY");
@@ -381,24 +386,46 @@ Deno.serve(async (req) => {
   // Readings that arrived since the last successful tick (first run: last 10 minutes).
   const since = last?.started_at ?? new Date(Date.now() - 10 * 60_000).toISOString();
 
+  // CPI checks run about once an hour; find when they last ran.
+  const { data: lastCpi } = await db
+    .from("scheduler_runs")
+    .select("started_at")
+    .eq("summary->cpi->>ran", "true")
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const cpiDue = !lastCpi || Date.now() - new Date(lastCpi.started_at).getTime() >= CPI_INTERVAL_MINUTES * 60_000;
+
   const { data: run } = await db.from("scheduler_runs").insert({ status: "running" }).select("id, started_at").single();
   const summary: Record<string, unknown> = { since };
   let status = "completed";
-  for (const [name, step] of [
-    ["etl", () => runDuePipelines(db)],
-    ["monitoring", async () => {
-      const { result, created } = await checkNewReadings(db, since);
-      summary.delivery = await deliver(db, created);
-      return result;
-    }],
-  ] as const) {
+  const toDeliver: Deliverable[] = [];
+
+  const step = async (name: string, fn: () => Promise<unknown>) => {
     try {
-      summary[name] = await step();
+      summary[name] = await fn();
     } catch (e) {
       status = "completed_with_errors";
       summary[name] = { error: String(e instanceof Error ? e.message : e) };
     }
+  };
+
+  await step("etl", () => runDuePipelines(db));
+  await step("monitoring", async () => {
+    const { result, created } = await checkNewReadings(db, since);
+    toDeliver.push(...created);
+    return result;
+  });
+  if (cpiDue) {
+    await step("cpi", async () => {
+      const { result, created } = await runCpiChecks(db);
+      toDeliver.push(...created);
+      return { ran: true, ...result };
+    });
+  } else {
+    summary.cpi = { ran: false, reason: "ran within the last hour" };
   }
+  await step("delivery", () => deliver(db, toDeliver));
 
   await db.from("scheduler_runs").update({ status, finished_at: new Date().toISOString(), summary }).eq("id", run!.id);
   return json({ ok: true, status, summary });

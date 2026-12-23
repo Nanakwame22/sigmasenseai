@@ -57,6 +57,29 @@ Deno.serve(async (req) => {
       return Number.isFinite(parsed) ? parsed : 0;
     };
 
+    // ── 0. Pause / resume ──────────────────────────────────────────────────
+    // Saved on the same row the hourly scheduler reads, so pausing here also
+    // stops the automatic checks. Manual checks still run either way.
+    const body = await req.json().catch(() => ({}));
+    const action = body?.action ?? "check";
+    if (action === "enable" || action === "disable") {
+      const { error: settingsErr } = await db("cpi_workflow_settings")
+        .update({ enabled: action === "enable", updated_at: new Date().toISOString() })
+        .eq("workflow_id", "ed-surge-check");
+      if (settingsErr) throw settingsErr;
+      if (action === "disable") {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            enabled: false,
+            alert_fired: false,
+            message: "ED surge workflow paused. Hourly checks are off until you resume it.",
+          }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    }
+
     // ── 1. Read live ED domain snapshot ────────────────────────────────────
     const { data: domain, error: domainErr } = await db("cpi_domain_snapshots")
       .select("risk_score, status, predictive_insight, metrics, alerts_count")
