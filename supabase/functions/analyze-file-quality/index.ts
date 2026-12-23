@@ -23,9 +23,21 @@ serve(async (req) => {
       }
     );
 
+    // Require a signed-in user. The client above forwards their token, so the
+    // file lookup and download below are also limited by row-level security
+    // to their own organization's files.
+    const { data: { user } } = await supabaseClient.auth.getUser(
+      (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, ''),
+    );
+    if (!user) {
+      return new Response(
+        JSON.stringify({ error: 'Sign in required' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     const { fileId, checkType, threshold = 95 } = await req.json();
 
-    console.log('Received request:', { fileId, checkType, threshold });
 
     if (!fileId) {
       return new Response(
@@ -41,33 +53,27 @@ serve(async (req) => {
       .eq('id', fileId)
       .single();
 
-    console.log('File data:', fileData);
-    console.log('File error:', fileError);
 
     if (fileError || !fileData) {
       return new Response(
-        JSON.stringify({ error: 'File not found', details: fileError?.message }),
+        JSON.stringify({ error: 'File not found' }),
         { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
     // Download file from storage
-    console.log('Downloading file from storage:', fileData.storage_path);
     
     const { data: fileBlob, error: downloadError } = await supabaseClient
       .storage
       .from('data-files')
       .download(fileData.storage_path);
 
-    console.log('Download error:', downloadError);
-    console.log('File blob size:', fileBlob?.size);
 
     if (downloadError || !fileBlob) {
       return new Response(
         JSON.stringify({ 
           error: 'Failed to download file', 
           details: downloadError?.message || 'File blob is null',
-          storage_path: fileData.storage_path 
         }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
@@ -80,23 +86,18 @@ serve(async (req) => {
     const fileType = fileData.file_type?.toLowerCase() || '';
     const fileName = fileData.file_name?.toLowerCase() || '';
 
-    console.log('File type:', fileType, 'File name:', fileName);
 
     if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls') || fileType.includes('spreadsheet') || fileType.includes('excel')) {
       try {
         // Parse Excel file
-        console.log('Parsing as Excel file...');
         const arrayBuffer = await fileBlob.arrayBuffer();
-        console.log('Array buffer size:', arrayBuffer.byteLength);
         
         const workbook = read(arrayBuffer, { type: 'array' });
-        console.log('Workbook sheets:', workbook.SheetNames);
         
         const firstSheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[firstSheetName];
         const jsonData = utils.sheet_to_json(worksheet, { header: 1 });
         
-        console.log('Rows parsed:', jsonData.length);
         
         if (jsonData.length > 0) {
           headers = (jsonData[0] as any[]).map(h => String(h || '').trim());
@@ -108,15 +109,12 @@ serve(async (req) => {
             return row;
           });
         }
-        console.log('Headers:', headers);
-        console.log('Data rows:', rows.length);
       } catch (parseError: any) {
         console.error('Excel parsing error:', parseError);
         return new Response(
           JSON.stringify({ 
-            error: 'Failed to parse Excel file', 
+            error: 'Failed to parse Excel file',
             details: parseError.message,
-            stack: parseError.stack 
           }),
           { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
@@ -124,7 +122,6 @@ serve(async (req) => {
     } else if (fileName.endsWith('.csv') || fileType.includes('csv')) {
       try {
         // Parse CSV file
-        console.log('Parsing as CSV file...');
         const fileContent = await fileBlob.text();
         const lines = fileContent.split('\n').filter(line => line.trim());
         
@@ -139,8 +136,6 @@ serve(async (req) => {
             return row;
           });
         }
-        console.log('Headers:', headers);
-        console.log('Data rows:', rows.length);
       } catch (parseError: any) {
         console.error('CSV parsing error:', parseError);
         return new Response(
@@ -154,7 +149,6 @@ serve(async (req) => {
     } else if (fileName.endsWith('.json') || fileType.includes('json')) {
       try {
         // Parse JSON file
-        console.log('Parsing as JSON file...');
         const fileContent = await fileBlob.text();
         const jsonData = JSON.parse(fileContent);
         rows = Array.isArray(jsonData) ? jsonData : [jsonData];
@@ -162,8 +156,6 @@ serve(async (req) => {
         if (rows.length > 0) {
           headers = Object.keys(rows[0]);
         }
-        console.log('Headers:', headers);
-        console.log('Data rows:', rows.length);
       } catch (parseError: any) {
         console.error('JSON parsing error:', parseError);
         return new Response(
@@ -188,7 +180,6 @@ serve(async (req) => {
       );
     }
 
-    console.log('Starting quality analysis...');
 
     // Perform quality analysis based on check type
     const totalRecords = rows.length;
@@ -399,7 +390,6 @@ serve(async (req) => {
     const qualityScore = totalRecords > 0 ? (passedRecords / totalRecords) * 100 : 0;
     const status = qualityScore >= threshold ? 'passed' : qualityScore >= 80 ? 'warning' : 'failed';
 
-    console.log('Analysis complete:', { totalRecords, passedRecords, failedRecords, qualityScore });
 
     return new Response(
       JSON.stringify({
@@ -422,11 +412,7 @@ serve(async (req) => {
   } catch (error: any) {
     console.error('Error:', error);
     return new Response(
-      JSON.stringify({ 
-        error: error.message || 'Internal server error', 
-        details: error.toString(),
-        stack: error.stack 
-      }),
+      JSON.stringify({ error: 'Quality check failed. Please try again.' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
