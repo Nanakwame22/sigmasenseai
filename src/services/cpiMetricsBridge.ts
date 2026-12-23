@@ -554,16 +554,17 @@ export class CPIMetricsBridge {
 
       const severity = domain.status === 'critical' ? 'critical' : 'warning';
 
-      // Check for recent duplicate alert (within last 2 hours)
-      const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+      // Raise it again only when the last one is closed and over 24 hours
+      // old (as the hourly CPI checks do). Checking only the last 2 hours
+      // re-raised the same open alert on every visit to the CPI page.
+      const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
       const { data: recent, error: recentError } = await supabase
         .from('alerts')
         .select('id')
         .eq('organization_id', this.orgId)
         .eq('category', 'clinical')
-        .eq('severity', severity)
         .ilike('title', `%${def.name}%`)
-        .gte('created_at', twoHoursAgo)
+        .or(`status.in.(new,acknowledged),created_at.gte.${dayAgo}`)
         .limit(1);
 
       // Same trap as KPIs: maybeSingle() errored on 2+ recent alerts and

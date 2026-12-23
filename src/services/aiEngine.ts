@@ -563,6 +563,9 @@ export async function generateRecommendations(organizationId: string): Promise<R
       const n = values.length;
       const avg = values.reduce((a, b) => a + b, 0) / n;
       if (avg <= 0) continue;
+      // Small whole-number counts (e.g. 0-3 a day) swing a lot by nature;
+      // a high percentage there is not a process problem.
+      if (avg < 10 && values.every((v) => Number.isInteger(v))) continue;
       const sd = Math.sqrt(values.reduce((s, v) => s + (v - avg) ** 2, 0) / (n - 1));
       const cv = (sd / avg) * 100;
       if (cv <= 15) continue;
@@ -668,7 +671,8 @@ export async function generatePredictiveAlerts(organizationId: string): Promise<
       .limit(20);
 
     for (const metric of metrics ?? []) {
-      const target = metric.target_value === null || metric.target_value === undefined ? null : Number(metric.target_value);
+      // A target of 0 is the placeholder older imports wrote; treat it as unset.
+      const target = metric.target_value === null || metric.target_value === undefined || Number(metric.target_value) === 0 ? null : Number(metric.target_value);
       const lower = lowerIsBetter(metric.name);
       if (target === null || lower === null) continue;
 

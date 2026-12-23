@@ -749,7 +749,7 @@ export default function AIInsightsPage() {
                         <div className="flex items-center gap-4 text-xs">
                           <span>
                             <i className="ri-calendar-line mr-1"></i>
-                            {alert.daysUntil} days until predicted event
+                            {alert.daysUntil > 0 ? `About ${alert.daysUntil} day${alert.daysUntil === 1 ? '' : 's'} until it crosses the target` : 'Already past the target'}
                           </span>
                           <span>
                             <i className="ri-price-tag-3-line mr-1"></i>

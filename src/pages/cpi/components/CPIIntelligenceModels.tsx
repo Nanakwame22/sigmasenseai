@@ -141,6 +141,13 @@ const autonomyConfig: Record<IntelligenceModelGovernanceAssessment['autonomyLeve
   },
 };
 
+// The CPI Workflows switch that the hourly scheduler reads for each check.
+const WORKFLOW_FOR_MODEL: Record<string, string> = {
+  'ed-surge': 'ed-surge-check',
+  'lab-escalation': 'lab-escalation',
+  readmission: 'readmission-nav',
+};
+
 // What each built-in entry actually is (see migration honest_cpi_models).
 const RULE_INFO: Record<string, string> = {
   'ed-surge': 'Hourly rule · alerts at risk index 60+',
@@ -836,7 +843,7 @@ export default function CPIIntelligenceModels() {
       // per workflow, and the monitors are refreshed with the domain snapshots.
       if (organizationId) {
         const [{ data: wf }, { data: snaps }] = await Promise.all([
-          supabase.from('cpi_workflow_settings').select('workflow_id, last_run_at').eq('organization_id', organizationId),
+          supabase.from('cpi_workflow_settings').select('workflow_id, last_run_at, enabled').eq('organization_id', organizationId),
           supabase.from('cpi_domain_snapshots').select('domain_id, updated_at').eq('organization_id', organizationId),
         ]);
         const wfRun = new Map((wf ?? []).map((w) => [w.workflow_id as string, w.last_run_at as string | null]));
@@ -850,7 +857,14 @@ export default function CPIIntelligenceModels() {
         };
         const latest = (a: string | null | undefined, b: string | null | undefined) =>
           !a ? b ?? null : !b ? a : new Date(a) > new Date(b) ? a : b;
-        rows = rows.map((m) => (m.model_key in source ? { ...m, last_run_at: latest(source[m.model_key], m.last_run_at) } : m));
+        // The hourly scheduler obeys the workflow switch, so the card shows it.
+        const wfEnabled = new Map((wf ?? []).map((w) => [w.workflow_id as string, w.enabled as boolean | null]));
+        rows = rows.map((m) => {
+          if (!(m.model_key in source)) return m;
+          const workflow = WORKFLOW_FOR_MODEL[m.model_key];
+          const switchedOff = workflow ? wfEnabled.get(workflow) === false : false;
+          return { ...m, last_run_at: latest(source[m.model_key], m.last_run_at), status: switchedOff ? 'paused' : m.status };
+        });
       }
 
       if (organizationId) {
@@ -1075,8 +1089,17 @@ export default function CPIIntelligenceModels() {
       status: newStatus,
       updated_at: new Date().toISOString(),
     }).eq('id', model.id);
+    // Hourly checks also follow the workflow switch the scheduler reads.
+    const workflow = WORKFLOW_FOR_MODEL[model.model_key];
+    if (workflow && organizationId) {
+      await supabase.from('cpi_workflow_settings')
+        .update({ enabled: newStatus !== 'paused', updated_at: new Date().toISOString() })
+        .eq('organization_id', organizationId)
+        .eq('workflow_id', workflow);
+    }
     setActingId(null);
-  }, []);
+    await fetchModels();
+  }, [organizationId, fetchModels]);
 
   // ── Save edit ────────────────────────────────────────────────────────────
   const handleSaveEdit = useCallback(async (id: string, updates: ModelEditFields) => {

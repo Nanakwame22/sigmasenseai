@@ -5,6 +5,7 @@ import { useDataFreshness, timeAgo, cadenceLabel } from '../../hooks/useDataFres
 import { useAuth } from '../../contexts/AuthContext';
 import { addToast } from '../../hooks/useToast';
 import { planLimitMessage } from '../../contexts/PlanContext';
+import ImportReadingsModal from './components/ImportReadingsModal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { LineChart, Line } from 'recharts';
 import ResponsiveContainer from '../../components/common/ChartContainer';
@@ -180,6 +181,8 @@ export default function MetricsPage() {
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [showReadingsImport, setShowReadingsImport] = useState(false);
+  const readingsImportedRef = React.useRef(false);
   const [showDataModal, setShowDataModal] = useState(false);
   const [showDataSourceModal, setShowDataSourceModal] = useState(false);
   const [selectedMetric, setSelectedMetric] = useState<Metric | null>(null);
@@ -1187,11 +1190,11 @@ export default function MetricsPage() {
             </button>
           )}
           <button
-            onClick={() => setShowImportModal(true)}
+            onClick={() => setShowReadingsImport(true)}
             className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer"
           >
             <i className="ri-upload-2-line"></i>
-            Import CSV
+            Import readings
           </button>
           {metrics.length > 0 && (
             <button
@@ -1250,10 +1253,10 @@ export default function MetricsPage() {
           <p className="text-gray-600 mb-4">Get started by importing real metrics or adding your first metric manually. Or add sample data below to explore first.</p>
           <div className="flex gap-3 justify-center">
             <button
-              onClick={() => setShowImportModal(true)}
+              onClick={() => setShowReadingsImport(true)}
               className="px-4 py-2 bg-teal-600 border border-teal-600 text-white rounded-lg hover:bg-teal-700 whitespace-nowrap cursor-pointer"
             >
-              Import CSV
+              Import readings
             </button>
             <button
               onClick={() => setShowAddModal(true)}
@@ -1489,6 +1492,24 @@ export default function MetricsPage() {
             </form>
           </div>
         </div>
+      )}
+
+      {showReadingsImport && organizationId && (
+        <ImportReadingsModal
+          organizationId={organizationId}
+          metricNames={metrics.map((m) => m.name)}
+          // Refresh after closing: refreshing while open swaps the page for its
+          // loading state and would remove the result summary.
+          onClose={() => {
+            setShowReadingsImport(false);
+            if (readingsImportedRef.current) {
+              readingsImportedRef.current = false;
+              fetchMetrics();
+              refreshFreshness();
+            }
+          }}
+          onImported={() => { readingsImportedRef.current = true; }}
+        />
       )}
 
       {/* Import CSV Modal */}
