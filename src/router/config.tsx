@@ -7,6 +7,8 @@ const HomePage = lazy(() => import('../pages/home/page'));
 const ProductTourPage = lazy(() => import('../pages/product-tour/page'));
 const UseCasesPage = lazy(() => import('../pages/use-cases/page'));
 const CaseStudiesPage = lazy(() => import('../pages/case-studies/page'));
+const PrivacyPage = lazy(() => import('../pages/legal/PrivacyPage'));
+const TermsPage = lazy(() => import('../pages/legal/TermsPage'));
 const NotFound = lazy(() => import('../pages/NotFound'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
 const SignupPage = lazy(() => import('../pages/auth/SignupPage'));
@@ -71,6 +73,14 @@ const routes: RouteObject[] = [
   {
     path: '/case-studies',
     element: <CaseStudiesPage />,
+  },
+  {
+    path: '/privacy',
+    element: <PrivacyPage />,
+  },
+  {
+    path: '/terms',
+    element: <TermsPage />,
   },
   {
     path: '/auth/login',

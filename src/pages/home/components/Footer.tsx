@@ -204,8 +204,16 @@ export default function Footer() {
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-              <a 
-                href="/#security" 
+              <Link to="/privacy" className="text-sm text-white/80 hover:text-white transition-colors cursor-pointer">
+                Privacy
+              </Link>
+              <span className="w-1 h-1 bg-white/40 rounded-full"></span>
+              <Link to="/terms" className="text-sm text-white/80 hover:text-white transition-colors cursor-pointer">
+                Terms
+              </Link>
+              <span className="w-1 h-1 bg-white/40 rounded-full"></span>
+              <a
+                href="/#security"
                 className="text-sm text-white/80 hover:text-white transition-colors cursor-pointer"
               >
                 Security
