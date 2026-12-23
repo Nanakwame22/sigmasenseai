@@ -1,0 +1,88 @@
+# Uptime check, run by GitHub every 5 minutes, outside Vercel and Supabase,
+# so it still works when either of them is down.
+#
+# It checks:
+#   1. the website loads (www.sigmasenseai.com, and the sign-in page);
+#   2. the ops-health endpoint returns 200, which means the database is up, the
+#      scheduler ran in the last 12 minutes, no run is stuck, recent runs are
+#      not all failing, background calls succeed and no cron job failed.
+#
+# Each check is retried 3 times, 20 seconds apart, so a single blip does not
+# alert. If a check still fails, the run fails and GitHub emails the account
+# that last changed this file's schedule (Settings > Notifications > Actions
+# controls this; "Failed workflows only" is the default).
+#
+# Run it by hand from the Actions tab ("Uptime check" > Run workflow). Tick
+# "simulate_failure" to check that the failure email arrives.
+#
+# Note: GitHub pauses scheduled workflows in a repository with no commits for
+# 60 days; it emails a warning first, and any commit re-enables it.
+name: Uptime check
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      simulate_failure:
+        description: 'Check a page that does not exist, to test the failure email'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE_URL: https://www.sigmasenseai.com
+      HEALTH_URL: https://znhfwyawhjdsxnluvbfc.supabase.co/functions/v1/ops-health
+    steps:
+      - name: Website, sign-in page and backend health
+        env:
+          SIMULATE: ${{ inputs.simulate_failure && 'true' || 'false' }}
+        run: |
+          set -u
+          failures=0
+
+          # check NAME URL [TEXT_THAT_MUST_APPEAR]
+          check() {
+            name="$1"; url="$2"; must="${3:-}"
+            for attempt in 1 2 3; do
+              : > body.txt
+              code=$(curl -sS -o body.txt -w '%{http_code}' --max-time 20 "$url") || true
+              code="${code:-000}"
+              if [ "$code" = "200" ] && { [ -z "$must" ] || grep -q -- "$must" body.txt; }; then
+                echo "✅ $name: HTTP $code"
+                echo "| $name | ✅ HTTP $code |" >> "$GITHUB_STEP_SUMMARY"
+                return 0
+              fi
+              echo "… $name attempt $attempt: HTTP $code"
+              [ "$attempt" -lt 3 ] && sleep 20
+            done
+            detail=$(head -c 600 body.txt | tr '\n' ' ')
+            echo "::error title=$name is down::HTTP $code from $url — $detail"
+            echo "| $name | ❌ HTTP $code — \`$detail\` |" >> "$GITHUB_STEP_SUMMARY"
+            failures=$((failures + 1))
+          }
+
+          echo "| Check | Result |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+
+          check "Website" "$SITE_URL/" '<div id="root">'
+          check "Sign-in page" "$SITE_URL/auth/login" '<div id="root">'
+          check "Backend health (database, scheduler, background jobs)" "$HEALTH_URL" '"ok":true'
+          if [ "$SIMULATE" = "true" ]; then
+            check "Simulated failure (test run)" "$HEALTH_URL-does-not-exist"
+          fi
+
+          if [ "$failures" -gt 0 ]; then
+            echo "$failures check(s) failed."
+            exit 1
+          fi
