@@ -10,6 +10,7 @@ const SERVICES: Array<[string, string, string]> = [
   ['Stripe', 'Payments and invoices; card details go to Stripe, not to us', 'United States and global'],
   ['Resend', 'Alert emails and daily or weekly summaries', 'United States'],
   ['Twilio', 'Text-message alerts, only if your workspace turns them on', 'United States'],
+  ['OpenAI', 'AI features: explaining alerts and answering questions about your data. Receives metric names, numbers, dates and alert or project titles, not patient records', 'United States'],
 ];
 
 export default function PrivacyPage() {
@@ -44,6 +45,13 @@ export default function PrivacyPage() {
           <li>To bill your organization and send account messages, such as invoices and changes to these terms.</li>
         </ul>
         <p>We do not sell personal information, and we do not use your workspace data to train AI models.</p>
+        <p>
+          <strong>AI features.</strong> When someone in your workspace asks SigmaSense to explain an alert or answer a question, our server sends
+          the relevant metric names, numbers, dates and alert or project titles to OpenAI and shows the answer, marked as AI-generated. We ask
+          OpenAI not to store these requests as application state. [To be confirmed with counsel: OpenAI's retention for abuse monitoring and
+          its commitment not to train on API data.] AI answers are decision support and can be wrong; check them before acting. We can turn AI
+          off for your workspace on request.
+        </p>
       </LegalSection>
 
       <LegalSection title="Services that process information for us">
@@ -62,8 +70,7 @@ export default function PrivacyPage() {
         </div>
         <p>
           Some features send data to services your organization chooses and sets up itself: Slack (alert messages), webhooks (event data sent to
-          addresses you enter), Oracle Health (if you connect it), and Ask AIM, which sends your questions directly from your browser to the AI provider
-          whose API key you enter. Those services' own terms apply.
+          addresses you enter), and Oracle Health (if you connect it). Those services' own terms apply.
         </p>
       </LegalSection>
 

@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../../contexts/AuthContext';
 import { nlQueryService } from '../../../services/nlQueryService';
 import type { QueryResult, QueryHistory } from '../../../services/nlQueryService';
-import { addToast } from '../../../hooks/useToast';
 import { AIMEmptyState, AIMPanel, AIMSectionIntro } from './AIMSectionSystem';
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import ResponsiveContainer from '../../../components/common/ChartContainer';
@@ -29,10 +28,6 @@ export default function EnhancedQueryEngine({ compact = false }: Props) {
   const [query, setQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [result, setResult] = useState<QueryResult | null>(null);
-  const [showApiKeyModal, setShowApiKeyModal] = useState(false);
-  const [apiKey, setApiKey] = useState('');
-  const [provider, setProvider] = useState<'openai' | 'anthropic'>('openai');
-  const [hasApiKey, setHasApiKey] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [history, setHistory] = useState<QueryHistory[]>([]);
   const [showHistory, setShowHistory] = useState(false);
@@ -40,12 +35,6 @@ export default function EnhancedQueryEngine({ compact = false }: Props) {
   const [savedToFeed, setSavedToFeed] = useState(false);
 
   useEffect(() => {
-    const key = nlQueryService.getApiKey();
-    setHasApiKey(!!key);
-    const savedProvider = localStorage.getItem('nl_query_provider');
-    if (savedProvider === 'openai' || savedProvider === 'anthropic') {
-      setProvider(savedProvider);
-    }
     loadSuggestions();
     loadHistory();
   }, []);
@@ -61,31 +50,6 @@ export default function EnhancedQueryEngine({ compact = false }: Props) {
 
   const loadHistory = () => {
     setHistory(nlQueryService.getQueryHistory());
-  };
-
-  const handleSaveApiKey = () => {
-    const normalizedKey = apiKey.trim();
-    if (normalizedKey) {
-      if (provider === 'openai' && !normalizedKey.startsWith('sk-')) {
-        addToast('OpenAI keys usually start with "sk-". Please double-check the key.', 'warning');
-        return;
-      }
-      if (provider === 'anthropic' && !normalizedKey.startsWith('sk-ant-')) {
-        addToast('Anthropic keys usually start with "sk-ant-". Please double-check the key.', 'warning');
-        return;
-      }
-      nlQueryService.setApiKey(normalizedKey, provider);
-      setHasApiKey(true);
-      setShowApiKeyModal(false);
-      setApiKey('');
-      addToast(`${provider === 'openai' ? 'OpenAI' : 'Anthropic'} connected for richer AIM query output`, 'success');
-    }
-  };
-
-  const handleRemoveApiKey = () => {
-    nlQueryService.clearApiKey();
-    setHasApiKey(false);
-    addToast('AI provider disconnected. Ask AIM will still work in direct query mode.', 'info');
   };
 
   const resolveOrgId = async (): Promise<string> => {
@@ -252,14 +216,6 @@ export default function EnhancedQueryEngine({ compact = false }: Props) {
   if (compact) {
     return (
       <div className="space-y-4">
-        {!hasApiKey && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5">
-            <i className="ri-information-line text-amber-500 mt-0.5 flex-shrink-0"></i>
-            <p className="text-xs text-amber-800 leading-relaxed">
-              Works now in direct mode. Add an API key for richer AI summaries.
-            </p>
-          </div>
-        )}
 
         {/* Input */}
         <div className="relative">
@@ -341,31 +297,11 @@ export default function EnhancedQueryEngine({ compact = false }: Props) {
       <AIMSectionIntro
         eyebrow="Natural Language Query"
         title="Ask AIM"
-        description="Query SigmaSense in plain English, review the underlying SQL when needed, and save useful answers directly into Insight History."
+        description="Ask about your metrics, alerts and projects in plain English. Answers come from your organization's data and save to Insight History."
         actions={
-          <div className="flex items-center gap-3">
-            {hasApiKey ? (
-              <>
-                <div className="flex items-center gap-2 px-4 py-2 bg-ai-50 border border-ai-200 text-ai-700 rounded-premium text-sm font-medium">
-                  <i className="ri-shield-check-line text-ai-500"></i>
-                  <span>{provider === 'openai' ? 'OpenAI' : 'Anthropic'} connected</span>
-                </div>
-                <button
-                  onClick={handleRemoveApiKey}
-                  className="px-4 py-2 text-sm text-brand-500 hover:text-brand-800 transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  Change key
-                </button>
-              </>
-            ) : (
-              <button
-                onClick={() => setShowApiKeyModal(true)}
-                className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-ai-500 to-ai-600 text-white text-sm font-semibold rounded-premium hover:from-ai-600 hover:to-ai-700 transition-all shadow-glow-sm whitespace-nowrap cursor-pointer"
-              >
-                <i className="ri-key-2-line"></i>
-                Connect AI
-              </button>
-            )}
+          <div className="flex items-center gap-2 rounded-premium border border-ai-200 bg-ai-50 px-4 py-2 text-sm font-medium text-ai-700">
+            <i aria-hidden="true" className="ri-sparkling-2-line text-ai-500"></i>
+            <span>Built-in AI</span>
           </div>
         }
       />
@@ -377,21 +313,6 @@ export default function EnhancedQueryEngine({ compact = false }: Props) {
         icon="ri-chat-voice-line"
         accentClass="from-ai-500 to-ai-600"
       >
-        {!hasApiKey && (
-          <div className="mb-5 flex items-start gap-3 rounded-premium-xl border border-amber-200 bg-amber-50 px-4 py-3">
-            <i className="ri-information-line text-amber-500 text-lg mt-0.5 flex-shrink-0"></i>
-            <div>
-              <p className="text-sm font-semibold text-amber-800">Running in direct query mode</p>
-              <p className="text-xs text-amber-700 mt-0.5">Add an OpenAI or Anthropic key for richer AI summaries and stronger language interpretation.</p>
-            </div>
-            <button
-              onClick={() => setShowApiKeyModal(true)}
-              className="ml-auto flex-shrink-0 text-xs font-semibold text-amber-700 hover:text-amber-900 underline underline-offset-2 whitespace-nowrap cursor-pointer"
-            >
-              Connect AI →
-            </button>
-          </div>
-        )}
 
         <div className="grid gap-5 lg:grid-cols-[1.4fr_0.6fr]">
           {/* Input area */}
@@ -406,10 +327,7 @@ export default function EnhancedQueryEngine({ compact = false }: Props) {
                     handleExecuteQuery();
                   }
                 }}
-                placeholder={hasApiKey
-                  ? 'Ask anything about your data… results auto-save to Insight History'
-                  : 'Ask anything about your operations…'
-                }
+                placeholder={'Ask anything about your data… results auto-save to Insight History'}
                 className="w-full min-h-[140px] px-5 py-4 bg-white border border-border rounded-premium-xl focus:outline-none focus:ring-2 focus:ring-ai-300/50 focus:border-ai-300 resize-none text-sm text-brand-800 placeholder:text-brand-300 transition-all shadow-elevation-1 leading-relaxed"
                 rows={5}
               />
@@ -509,15 +427,26 @@ export default function EnhancedQueryEngine({ compact = false }: Props) {
                       <i className="ri-lightbulb-flash-line text-white text-base"></i>
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-ai-700 uppercase tracking-wide mb-1.5">AIM Summary</p>
-                      <p className="text-sm text-brand-800 leading-relaxed">{result.summary}</p>
+                      <p className="text-xs font-bold text-ai-700 uppercase tracking-wide mb-1.5">{result.aiGenerated ? 'AI answer' : 'AIM Summary'}</p>
+                      <p className="text-sm text-brand-800 leading-relaxed whitespace-pre-wrap">{result.summary}</p>
+                      {result.aiGenerated && (
+                        <p className="mt-2 text-xs text-brand-500">
+                          AI-generated from your data. Check before acting.
+                          {result.dataUsed && result.dataUsed.length > 0 && (
+                            <> Looked up: {Array.from(new Set(result.dataUsed.map((d) => {
+                              const name = typeof d.args?.metric_name === 'string' ? ` (${d.args.metric_name})` : '';
+                              return d.tool.replace(/_/g, ' ') + name;
+                            }))).join(', ')}.</>
+                          )}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>
               )}
 
               {/* Visualization */}
-              <div className="rounded-premium-xl border border-border bg-white p-5 shadow-elevation-1">
+              {!result.aiGenerated && (<div className="rounded-premium-xl border border-border bg-white p-5 shadow-elevation-1">
                 <div className="flex items-center gap-2 mb-5">
                   <span className="px-2.5 py-1 bg-brand-100 text-brand-600 text-xs font-bold uppercase tracking-wide rounded-full">
                     {result.visualization || 'table'}
@@ -529,7 +458,7 @@ export default function EnhancedQueryEngine({ compact = false }: Props) {
                   )}
                 </div>
                 {renderVisualization()}
-              </div>
+              </div>)}
 
               {/* SQL trace */}
               {result.sql && (
@@ -606,79 +535,6 @@ export default function EnhancedQueryEngine({ compact = false }: Props) {
         </AIMPanel>
       )}
 
-      {/* API Key Modal */}
-      {showApiKeyModal && (
-        <div className="fixed inset-0 bg-brand-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-premium-xl shadow-elevation-5 max-w-md w-full p-7 border border-border">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 flex items-center justify-center bg-gradient-to-br from-ai-500 to-ai-600 rounded-xl shadow-glow-sm">
-                  <i className="ri-key-2-line text-white text-lg"></i>
-                </div>
-                <h3 className="text-lg font-bold text-brand-900">Connect AI Provider</h3>
-              </div>
-              <button
-                onClick={() => setShowApiKeyModal(false)}
-                className="w-8 h-8 flex items-center justify-center text-brand-400 hover:text-brand-700 hover:bg-brand-100 rounded-lg transition-colors cursor-pointer"
-              >
-                <i className="ri-close-line text-lg"></i>
-              </button>
-            </div>
-            <p className="text-sm text-brand-500 mb-6 ml-13">
-              Add an API key from OpenAI or Anthropic for richer AI-generated summaries and stronger natural language interpretation.
-            </p>
-
-            <div className="space-y-5">
-              <div>
-                <label className="block text-xs font-bold text-brand-600 uppercase tracking-wide mb-2">AI Provider</label>
-                <div className="grid grid-cols-2 gap-3">
-                  {(['openai', 'anthropic'] as const).map((p) => (
-                    <button
-                      key={p}
-                      onClick={() => setProvider(p)}
-                      className={`px-4 py-3 rounded-premium border-2 text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                        provider === p
-                          ? 'border-ai-500 bg-ai-50 text-ai-700 shadow-glow-sm'
-                          : 'border-border text-brand-600 hover:border-brand-300 hover:bg-brand-50'
-                      }`}
-                    >
-                      {p === 'openai' ? 'OpenAI' : 'Anthropic'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-brand-600 uppercase tracking-wide mb-2">API Key</label>
-                <input
-                  type="password"
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSaveApiKey()}
-                  placeholder={provider === 'openai' ? 'sk-…' : 'sk-ant-…'}
-                  className="w-full px-4 py-3 border border-border rounded-premium focus:outline-none focus:ring-2 focus:ring-ai-300/50 focus:border-ai-300 text-sm text-brand-800 placeholder:text-brand-300 transition-all"
-                />
-              </div>
-
-              <div className="flex gap-3 pt-1">
-                <button
-                  onClick={() => setShowApiKeyModal(false)}
-                  className="flex-1 px-4 py-2.5 border border-border text-brand-600 rounded-premium hover:bg-brand-50 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSaveApiKey}
-                  disabled={!apiKey.trim()}
-                  className="flex-1 px-4 py-2.5 bg-gradient-to-r from-ai-500 to-ai-600 text-white rounded-premium hover:from-ai-600 hover:to-ai-700 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-bold transition-all shadow-glow-sm whitespace-nowrap cursor-pointer"
-                >
-                  Save & Connect
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

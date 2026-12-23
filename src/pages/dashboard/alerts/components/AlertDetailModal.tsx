@@ -2,6 +2,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../../lib/supabase';
 import { addToast } from '../../../../hooks/useToast';
+import AlertAIExplanation from '../../../../components/ai/AlertAIExplanation';
+import type { AlertExplanation } from '../../../../services/aiAssist';
 
 interface AlertItem {
   id: string;
@@ -20,6 +22,8 @@ interface AlertItem {
   snoozed_until?: string;
   confidence?: number;
   metric_id?: string;
+  ai_explanation?: AlertExplanation | null;
+  ai_explained_at?: string | null;
 }
 
 interface AlertDetailModalProps {
@@ -170,6 +174,9 @@ export default function AlertDetailModal({ alert, onClose, onUpdated, onResolveC
               <p className="text-sm text-gray-600 leading-relaxed">{alert.description}</p>
             </div>
           )}
+
+          {/* AI explanation */}
+          <AlertAIExplanation alertId={alert.id} savedExplanation={alert.ai_explanation} savedAt={alert.ai_explained_at} />
 
           {/* Metadata Grid */}
           <div className="grid grid-cols-2 gap-3">

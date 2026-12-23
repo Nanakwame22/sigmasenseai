@@ -23,9 +23,11 @@ interface Message {
   visualization?: 'table' | 'line' | 'bar' | 'pie' | 'metric';
   sql?: string;
   isError?: boolean;
+  aiGenerated?: boolean;
+  dataUsed?: Array<{ tool: string; args: Record<string, unknown> }>;
 }
 
-type ActiveTab = 'chat' | 'alerts' | 'recommendations' | 'settings';
+type ActiveTab = 'chat' | 'alerts' | 'recommendations';
 
 const COLORS = ['#14B8A6', '#06B6D4', '#8B5CF6', '#EC4899', '#F59E0B', '#10B981'];
 
@@ -53,23 +55,6 @@ export default function AskSigmaModal({ isOpen, onClose }: AskSigmaModalProps) {
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [insightsLoading, setInsightsLoading] = useState(false);
 
-  // API key settings state
-  const [apiKey, setApiKey] = useState('');
-  const [provider, setProvider] = useState<'openai' | 'anthropic'>('openai');
-  const [showApiKey, setShowApiKey] = useState(false);
-  const [keySaved, setKeySaved] = useState(false);
-  const [keyError, setKeyError] = useState('');
-
-  // Load saved key on mount
-  useEffect(() => {
-    const savedKey = nlQueryService.getApiKey();
-    const savedProvider = localStorage.getItem('nl_query_provider') as 'openai' | 'anthropic' | null;
-    if (savedKey) {
-      setApiKey(savedKey);
-      setKeySaved(true);
-    }
-    if (savedProvider) setProvider(savedProvider);
-  }, []);
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -101,50 +86,11 @@ export default function AskSigmaModal({ isOpen, onClose }: AskSigmaModalProps) {
     }
   };
 
-  const handleSaveApiKey = () => {
-    setKeyError('');
-    const trimmed = apiKey.trim();
-    if (!trimmed) {
-      setKeyError('Please enter an API key.');
-      return;
-    }
-    if (provider === 'openai' && !trimmed.startsWith('sk-')) {
-      setKeyError('OpenAI keys start with "sk-". Please check your key.');
-      return;
-    }
-    if (provider === 'anthropic' && !trimmed.startsWith('sk-ant-')) {
-      setKeyError('Anthropic keys start with "sk-ant-". Please check your key.');
-      return;
-    }
-    nlQueryService.setApiKey(trimmed, provider);
-    setKeySaved(true);
-    setKeyError('');
-  };
-
-  const handleClearApiKey = () => {
-    nlQueryService.clearApiKey();
-    setApiKey('');
-    setKeySaved(false);
-    setKeyError('');
-  };
-
   const handleSubmit = useCallback(async (e?: React.FormEvent, overrideQuery?: string) => {
     e?.preventDefault();
     const text = (overrideQuery ?? query).trim();
     if (!text || isProcessing) return;
 
-    const hasKey = !!nlQueryService.getApiKey();
-    if (!hasKey) {
-      setActiveTab('settings');
-      setMessages(prev => [...prev, {
-        type: 'ai',
-        text: '⚙️ No AI API key configured yet. Please go to the Settings tab to add your OpenAI or Anthropic key — then come back and ask anything!',
-        timestamp: new Date(),
-        isError: true,
-      }]);
-      setQuery('');
-      return;
-    }
 
     setQuery('');
     setIsProcessing(true);
@@ -163,6 +109,8 @@ export default function AskSigmaModal({ isOpen, onClose }: AskSigmaModalProps) {
           data: result.data,
           visualization: result.visualization,
           sql: result.sql,
+          aiGenerated: result.aiGenerated,
+          dataUsed: result.dataUsed,
         };
         setMessages(prev => [...prev, aiMsg]);
         await nlQueryService.saveQueryHistory(text, result);
@@ -309,7 +257,6 @@ export default function AskSigmaModal({ isOpen, onClose }: AskSigmaModalProps) {
 
   if (!isOpen) return null;
 
-  const hasKey = keySaved && !!nlQueryService.getApiKey();
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
@@ -324,22 +271,11 @@ export default function AskSigmaModal({ isOpen, onClose }: AskSigmaModalProps) {
             <div>
               <h2 className="text-lg font-bold text-gray-900">Ask Sigma AI</h2>
               <p className="text-xs text-gray-500">
-                {hasKey
-                  ? `Connected · ${provider === 'openai' ? 'OpenAI GPT-4o mini' : 'Claude 3.5 Sonnet'}`
-                  : 'Add an API key in Settings to enable AI'}
+                Built-in AI · answers come from your organization's data
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {!hasKey && (
-              <button
-                onClick={() => setActiveTab('settings')}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 border border-amber-200 text-amber-700 rounded-lg text-xs font-medium hover:bg-amber-100 transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <i className="ri-key-2-line"></i>
-                Add API Key
-              </button>
-            )}
             <button onClick={onClose} className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors cursor-pointer">
               <i className="ri-close-line text-xl"></i>
             </button>
@@ -348,7 +284,7 @@ export default function AskSigmaModal({ isOpen, onClose }: AskSigmaModalProps) {
 
         {/* ── Tabs ── */}
         <div className="flex border-b border-gray-200 px-6">
-          {(['chat', 'alerts', 'recommendations', 'settings'] as ActiveTab[]).map(tab => (
+          {(['chat', 'alerts', 'recommendations'] as ActiveTab[]).map(tab => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -368,9 +304,6 @@ export default function AskSigmaModal({ isOpen, onClose }: AskSigmaModalProps) {
               )}
               {tab === 'recommendations' && recommendations.length > 0 && (
                 <span className="ml-1.5 px-1.5 py-0.5 bg-teal-100 text-teal-700 text-xs rounded-full">{recommendations.length}</span>
-              )}
-              {tab === 'settings' && !hasKey && (
-                <span className="ml-1.5 w-2 h-2 bg-amber-400 rounded-full inline-block"></span>
               )}
               {activeTab === tab && (
                 <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-teal-600 rounded-t"></div>
@@ -393,9 +326,7 @@ export default function AskSigmaModal({ isOpen, onClose }: AskSigmaModalProps) {
                     </div>
                     <h3 className="text-base font-semibold text-gray-800 mb-1">Ask anything about your data</h3>
                     <p className="text-sm text-gray-500 mb-6 max-w-sm">
-                      {hasKey
-                        ? 'Sigma uses AI to translate your question into a database query and summarise the results.'
-                        : 'Add your OpenAI or Anthropic key in Settings to unlock full AI-powered queries.'}
+                      Sigma looks up your metrics, alerts and projects and answers in plain language, showing which data it used.
                     </p>
                     <div className="grid grid-cols-2 gap-2 w-full max-w-lg">
                       {SUGGESTIONS.map((s, i) => (
@@ -427,6 +358,17 @@ export default function AskSigmaModal({ isOpen, onClose }: AskSigmaModalProps) {
                           : 'bg-gray-100 text-gray-900'
                     }`}>
                       <p className="text-sm whitespace-pre-wrap leading-relaxed">{msg.text}</p>
+                      {msg.aiGenerated && (
+                        <p className="mt-2 text-xs text-gray-500">
+                          AI-generated from your data. Check before acting.
+                          {msg.dataUsed && msg.dataUsed.length > 0 && (
+                            <> Looked up: {Array.from(new Set(msg.dataUsed.map(d => {
+                              const name = typeof d.args?.metric_name === 'string' ? ` (${d.args.metric_name})` : '';
+                              return d.tool.replace(/_/g, ' ') + name;
+                            }))).join(', ')}.</>
+                          )}
+                        </p>
+                      )}
                       {msg.type === 'ai' && !msg.isError && renderVisualization(msg)}
                       {msg.sql && (
                         <details className="mt-2">
@@ -466,7 +408,7 @@ export default function AskSigmaModal({ isOpen, onClose }: AskSigmaModalProps) {
                     type="text"
                     value={query}
                     onChange={e => setQuery(e.target.value)}
-                    placeholder={hasKey ? 'Ask about metrics, alerts, projects, trends…' : 'Add an API key in Settings first…'}
+                    placeholder="Ask about metrics, alerts, projects, trends…"
                     className="flex-1 px-4 py-2.5 rounded-xl border border-gray-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none text-sm transition-all"
                     disabled={isProcessing}
                   />
@@ -588,123 +530,6 @@ export default function AskSigmaModal({ isOpen, onClose }: AskSigmaModalProps) {
             </div>
           )}
 
-          {/* Settings Tab */}
-          {activeTab === 'settings' && (
-            <div className="p-6 max-w-xl">
-              <h3 className="text-base font-semibold text-gray-900 mb-1">AI Engine Configuration</h3>
-              <p className="text-sm text-gray-500 mb-6">
-                Ask Sigma uses your own API key to generate SQL from natural language and summarise results.
-                Your key is stored locally in your browser and never sent to our servers.
-              </p>
-
-              {/* Provider selector */}
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-2">AI Provider</label>
-                <div className="flex gap-3">
-                  {(['openai', 'anthropic'] as const).map(p => (
-                    <button
-                      key={p}
-                      onClick={() => { setProvider(p); setKeySaved(false); setKeyError(''); }}
-                      className={`flex-1 py-2.5 px-4 rounded-lg border text-sm font-medium transition-all cursor-pointer ${
-                        provider === p
-                          ? 'border-teal-500 bg-teal-50 text-teal-700'
-                          : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
-                      }`}
-                    >
-                      {p === 'openai' ? '🤖 OpenAI' : '🧠 Anthropic'}
-                      <span className="block text-xs font-normal mt-0.5 opacity-70">
-                        {p === 'openai' ? 'GPT-4o mini' : 'Claude 3.5 Sonnet'}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* API Key input */}
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  {provider === 'openai' ? 'OpenAI API Key' : 'Anthropic API Key'}
-                </label>
-                <div className="relative">
-                  <input
-                    type={showApiKey ? 'text' : 'password'}
-                    value={apiKey}
-                    onChange={e => { setApiKey(e.target.value); setKeySaved(false); setKeyError(''); }}
-                    placeholder={provider === 'openai' ? 'sk-...' : 'sk-ant-...'}
-                    className={`w-full px-4 py-2.5 pr-10 rounded-lg border text-sm outline-none transition-all font-mono ${
-                      keyError ? 'border-red-400 focus:ring-2 focus:ring-red-200' :
-                      keySaved ? 'border-teal-400 focus:ring-2 focus:ring-teal-200' :
-                      'border-gray-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-200'
-                    }`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowApiKey(v => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
-                  >
-                    <i className={showApiKey ? 'ri-eye-off-line' : 'ri-eye-line'}></i>
-                  </button>
-                </div>
-                {keyError && <p className="mt-1.5 text-xs text-red-600"><i className="ri-error-warning-line mr-1"></i>{keyError}</p>}
-                {keySaved && !keyError && (
-                  <p className="mt-1.5 text-xs text-teal-600"><i className="ri-checkbox-circle-line mr-1"></i>Key saved — Ask Sigma is ready to use.</p>
-                )}
-              </div>
-
-              <div className="flex gap-2">
-                <button
-                  onClick={handleSaveApiKey}
-                  disabled={!apiKey.trim()}
-                  className="flex-1 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <i className="ri-save-line mr-1.5"></i>Save Key
-                </button>
-                {keySaved && (
-                  <button
-                    onClick={handleClearApiKey}
-                    className="px-4 py-2.5 border border-red-200 text-red-600 hover:bg-red-50 rounded-lg text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <i className="ri-delete-bin-line mr-1"></i>Remove
-                  </button>
-                )}
-              </div>
-
-              {/* How it works */}
-              <div className="mt-6 p-4 bg-gray-50 rounded-xl border border-gray-200">
-                <p className="text-xs font-semibold text-gray-700 mb-2">How it works</p>
-                <ol className="space-y-1.5 text-xs text-gray-600 list-decimal list-inside">
-                  <li>You type a question in plain English</li>
-                  <li>Sigma sends it to {provider === 'openai' ? 'OpenAI' : 'Anthropic'} to generate a SQL query</li>
-                  <li>The SQL runs securely against your Supabase database via an Edge Function</li>
-                  <li>The AI summarises the results in plain language</li>
-                </ol>
-                <p className="mt-3 text-xs text-gray-500">
-                  <i className="ri-lock-line mr-1"></i>
-                  Your API key is stored only in your browser's local storage. It is sent directly to {provider === 'openai' ? 'OpenAI' : 'Anthropic'} — never to our servers.
-                </p>
-              </div>
-
-              {/* Get key links */}
-              <div className="mt-4 flex gap-3">
-                <a
-                  href="https://platform.openai.com/api-keys"
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="flex items-center gap-1.5 text-xs text-teal-600 hover:text-teal-800 transition-colors"
-                >
-                  <i className="ri-external-link-line"></i>Get OpenAI key
-                </a>
-                <a
-                  href="https://console.anthropic.com/settings/keys"
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="flex items-center gap-1.5 text-xs text-teal-600 hover:text-teal-800 transition-colors"
-                >
-                  <i className="ri-external-link-line"></i>Get Anthropic key
-                </a>
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>
