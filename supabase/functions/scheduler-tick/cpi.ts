@@ -212,10 +212,20 @@ const RULES: Rule[] = [
     icon: "ri-hospital-line", action: "Activate ED surge protocol", metricName: "ED Wait Time",
     build: (d) => {
       const m = d.metrics as Record<string, string>;
+      const known = (v: string | undefined) => (v && v !== "—" ? v : null);
+      const census = known(m.current_patients);
+      const lwbs = known(m.lwbs);
+      const wait = known(m.avg_wait_time);
+      const facts = [
+        census && `Current census: ${census} patients.`,
+        lwbs && `LWBS rate: ${lwbs}.`,
+        wait && `Average wait: ${wait}.`,
+      ].filter(Boolean).join(" ");
       return {
-        title: `ED Surge Alert: ${m.current_patients ?? "—"} Patients — Risk ${d.risk_score}/100`,
-        body: `ED surge check (hourly) triggered. ${d.predictive_insight} Current census: ${m.current_patients ?? "—"} patients. ` +
-          `LWBS rate: ${m.lwbs ?? "—"}. Average wait: ${m.avg_wait_time ?? "—"}. Recommend activating surge protocol and notifying charge nurse.`,
+        title: census
+          ? `ED Surge Alert: ${census} Patients — Risk ${d.risk_score}/100`
+          : `ED Surge Alert: ${wait ? `Wait ${wait}` : "High ED load"} — Risk ${d.risk_score}/100`,
+        body: `ED surge check (hourly) triggered. ${d.predictive_insight} ${facts} Recommend activating surge protocol and notifying charge nurse.`,
       };
     },
   },

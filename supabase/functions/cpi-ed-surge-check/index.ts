@@ -204,11 +204,18 @@ Deno.serve(async (req) => {
 
     // ── 7. Fire the surge alert ────────────────────────────────────────────
     const severity = riskScore >= 75 ? "critical" : "warning";
-    const alertTitle = `ED Surge Alert: ${currentPatients} Patients — Risk ${riskScore}/100`;
+    // Leave out values the organization hasn't mapped instead of printing "—".
+    const known = (v: string) => (v && v !== "—" ? v : null);
+    const alertTitle = known(currentPatients)
+      ? `ED Surge Alert: ${currentPatients} Patients — Risk ${riskScore}/100`
+      : `ED Surge Alert: ${known(avgWait) ? `Wait ${avgWait}` : "High ED load"} — Risk ${riskScore}/100`;
+    const facts = [
+      known(currentPatients) && `Current census: ${currentPatients} patients${currentDelta ? ` (${currentDelta})` : ""}.`,
+      known(lwbs) && `LWBS rate: ${lwbs}.`,
+      known(avgWait) && `Average wait: ${avgWait}.`,
+    ].filter(Boolean).join(" ");
     const alertBody =
-      `ED surge prediction model triggered. ${domain.predictive_insight} ` +
-      `Current census: ${currentPatients} patients (${currentDelta}). ` +
-      `LWBS rate: ${lwbs}. Average wait: ${avgWait}. ` +
+      `ED surge prediction model triggered. ${domain.predictive_insight} ${facts} ` +
       `Recommend activating surge protocol and notifying charge nurse.`;
 
     const { data: newAlert, error: insertErr } = await db("cpi_feed")
@@ -242,7 +249,7 @@ Deno.serve(async (req) => {
         severity,
         risk_score: riskScore,
         prediction: predictionText,
-        message: `Surge alert fired — ${currentPatients} patients in ED, risk score ${riskScore}/100. Surge protocol recommended.`,
+        message: `Surge alert fired — ${known(currentPatients) ? `${currentPatients} patients in ED, ` : ""}risk score ${riskScore}/100. Surge protocol recommended.`,
         display_metrics: [
           { label: "Current Patients", value: currentPatients },
           { label: "LWBS Rate", value: lwbs },
