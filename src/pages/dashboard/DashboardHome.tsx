@@ -4,6 +4,7 @@ import { useDashboardData } from '../../hooks/useDashboardData';
 import MetricTrendChart from './components/MetricTrendChart';
 import KPIHealthGrid from './components/KPIHealthGrid';
 import OperationalTrustPanel from '../../components/common/OperationalTrustPanel';
+import GettingStartedChecklist from './components/GettingStartedChecklist';
 
 const cardVariants = {
   hidden: { opacity: 0, y: 18 },
@@ -201,6 +202,8 @@ export default function DashboardHome() {
           </Link>
         </div>
       </div>
+
+      <GettingStartedChecklist />
 
       <OperationalTrustPanel
         title="Dashboard signals are based on live metric history"

@@ -60,7 +60,10 @@ export default function AlertsPage() {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
-  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  // ?settings=1 (from the getting-started checklist) opens alert settings straight away.
+  const [showSettingsModal, setShowSettingsModal] = useState(
+    () => new URLSearchParams(window.location.search).get('settings') === '1'
+  );
   const [showResolveModal, setShowResolveModal] = useState(false);
   const [selectedAlert, setSelectedAlert] = useState<AlertItem | null>(null);
 
