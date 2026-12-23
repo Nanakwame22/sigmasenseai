@@ -175,7 +175,7 @@ export default function DashboardHome() {
                   <i aria-hidden="true" className="ri-time-line text-amber-300 text-xs"></i>
                   <span className="text-xs font-semibold text-amber-200">Data from {shortDate(freshness.newest_at)}</span>
                 </div>
-              ) : isRealtimeConnected && (
+              ) : isRealtimeConnected && stats.totalMetrics > 0 && (
                 <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/15 border border-emerald-400/30 rounded-full">
                   <div aria-hidden="true" className="w-1.5 h-1.5 bg-emerald-400 rounded-full"></div>
                   <span className="text-xs font-semibold text-emerald-300">Live</span>
@@ -243,7 +243,7 @@ export default function DashboardHome() {
           },
           {
             title: 'Active Alerts', value: stats.activeAlerts,
-            subtitle: stats.activeAlerts === 0 ? 'All systems normal' : 'Require attention',
+            subtitle: stats.activeAlerts > 0 ? 'Require attention' : stats.totalMetrics === 0 ? 'Nothing measured yet' : 'All systems normal',
             icon: 'ri-alert-line',
             iconBg: stats.activeAlerts > 0 ? 'bg-red-600' : 'bg-emerald-600',
             accent: stats.activeAlerts > 0 ? 'bg-red-500' : 'bg-emerald-500',
@@ -350,8 +350,8 @@ export default function DashboardHome() {
                   <div className="w-8 h-8 bg-emerald-400/20 rounded-premium flex items-center justify-center mx-auto mb-2">
                     <i className="ri-checkbox-circle-line text-emerald-300 text-lg"></i>
                   </div>
-                  <p className="text-white text-xs font-bold">All Systems Normal</p>
-                  <p className="text-slate-500 text-sm mt-0.5">No active alerts</p>
+                  <p className="text-white text-xs font-bold">{stats.totalMetrics === 0 ? 'Nothing to watch yet' : 'All Systems Normal'}</p>
+                  <p className="text-slate-500 text-sm mt-0.5">{stats.totalMetrics === 0 ? 'Alerts start once metrics have readings' : 'No active alerts'}</p>
                 </div>
               )}
             </div>

@@ -1,10 +1,12 @@
 
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 
 export default function ResendConfirmationPage() {
-  const [email, setEmail] = useState('');
+  const signupState = (useLocation().state ?? {}) as { email?: string; justSignedUp?: boolean };
+  const justSignedUp = Boolean(signupState.justSignedUp);
+  const [email, setEmail] = useState(signupState.email ?? '');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
@@ -166,9 +168,13 @@ export default function ResendConfirmationPage() {
               <div className="absolute inset-0 w-16 h-16 border-2 border-indigo-400/20 rounded-2xl animate-ping delay-1000"></div>
             </div>
             <h1 className="text-4xl font-bold text-white mb-2 tracking-tight">
-              Resend Confirmation
+              {justSignedUp ? 'Check your inbox' : 'Resend Confirmation'}
             </h1>
-            <p className="text-slate-400 text-lg">Get a fresh confirmation link in your inbox</p>
+            <p className="text-slate-400 text-lg">
+              {justSignedUp
+                ? `We sent a confirmation link to ${signupState.email ?? 'your email'}. Open it to finish setting up your workspace.`
+                : 'Get a fresh confirmation link in your inbox'}
+            </p>
           </div>
 
           {/* Auth Card */}

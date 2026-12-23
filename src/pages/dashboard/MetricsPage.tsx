@@ -7,6 +7,8 @@ import { addToast } from '../../hooks/useToast';
 import { planLimitMessage } from '../../contexts/PlanContext';
 import ImportReadingsModal from './components/ImportReadingsModal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import { lowerIsBetter } from '../../services/aiEngine';
+import { metricHealthPct } from '../../lib/metricHealth';
 import { LineChart, Line } from 'recharts';
 import ResponsiveContainer from '../../components/common/ChartContainer';
 
@@ -107,11 +109,18 @@ const getMetricTrustTone = (count: number, hasSource: boolean) => {
   return 'bg-slate-100 text-slate-600 border-slate-200';
 };
 
-const formatTargetAttainment = (currentValue: number, targetValue: number) => {
-  if (!Number.isFinite(targetValue) || targetValue <= 0) {
-    return 'Monitor only';
-  }
-  return `${((currentValue / targetValue) * 100).toFixed(1)}% of target`;
+/** Plain words for how a metric stands against its target, aware of whether lower is better. */
+const formatTargetAttainment = (name: string, currentValue: number, targetValue: number, unit?: string | null) => {
+  if (!Number.isFinite(Number(targetValue)) || Number(targetValue) === 0) return 'No target set';
+  const c = Number(currentValue);
+  const t = Number(targetValue);
+  const lower = lowerIsBetter(name);
+  if (lower === null) return `${((c / t) * 100).toFixed(1)}% of target`;
+  const met = lower ? c <= t : c >= t;
+  if (met) return 'Meeting target';
+  const gap = Math.abs(c - t);
+  const gapText = `${Number.isInteger(gap) ? gap : gap.toFixed(1)}${unit ? ` ${unit}` : ''}`;
+  return `${gapText} ${lower ? 'above' : 'below'} target`;
 };
 
 const OPERATIONAL_METRIC_PATTERNS = [
@@ -422,9 +431,9 @@ export default function MetricsPage() {
             </span>
           </div>
           <div className="pt-3 border-t border-gray-100">
-            <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(metric.current_value, metric.target_value)}`}>
+            <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(metric.name, metric.current_value, metric.target_value)}`}>
               <i className="ri-pulse-line"></i>
-              {formatTargetAttainment(metric.current_value, metric.target_value)}
+              {formatTargetAttainment(metric.name, metric.current_value, metric.target_value, metric.unit)}
             </div>
           </div>
 
@@ -1138,8 +1147,9 @@ export default function MetricsPage() {
     }
   };
 
-  const getStatusColor = (current: number, target: number) => {
-    const percentage = (current / target) * 100;
+  const getStatusColor = (name: string, current: number, target: number) => {
+    const percentage = metricHealthPct(name, current, target);
+    if (percentage === null) return 'text-slate-600 bg-slate-100';
     if (percentage >= 90) return 'text-green-600 bg-green-50';
     if (percentage >= 70) return 'text-yellow-600 bg-yellow-50';
     return 'text-red-600 bg-red-50';
@@ -1212,37 +1222,6 @@ export default function MetricsPage() {
             <i className="ri-add-line"></i>
             Add Metric
           </button>
-        </div>
-      </div>
-
-      {/* Enhanced Info Banner */}
-      <div className="bg-gradient-to-r from-blue-50 to-teal-50 border border-blue-200 rounded-lg p-4">
-        <div className="flex items-start">
-          <i className="ri-information-line text-blue-600 text-xl mr-3 mt-0.5"></i>
-          <div className="flex-1">
-            <p className="text-sm text-blue-900 font-medium mb-1">Data Integration Connected</p>
-            <p className="text-sm text-blue-800 mb-2">
-              Metrics uploaded via Data Integration automatically appear here and are available across all analysis features.
-            </p>
-            <div className="flex items-center gap-4 text-xs">
-              <span className="flex items-center gap-1 text-blue-700">
-                <i className="ri-checkbox-circle-line"></i>
-                Forecasting & Predictions
-              </span>
-              <span className="flex items-center gap-1 text-blue-700">
-                <i className="ri-checkbox-circle-line"></i>
-                Anomaly Detection
-              </span>
-              <span className="flex items-center gap-1 text-blue-700">
-                <i className="ri-checkbox-circle-line"></i>
-                Root Cause Analysis
-              </span>
-              <span className="flex items-center gap-1 text-blue-700">
-                <i className="ri-checkbox-circle-line"></i>
-                Quality Analysis
-              </span>
-            </div>
-          </div>
         </div>
       </div>
 

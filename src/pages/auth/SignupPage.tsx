@@ -26,13 +26,17 @@ export default function SignupPage() {
           data: {
             full_name: formData.fullName,
           },
+          emailRedirectTo: `${window.location.origin}/onboarding`,
         },
       });
 
       if (signUpError) throw signUpError;
 
-      if (authData.user) {
-        navigate('/auth/resend-confirmation');
+      // Signed in straight away (no email confirmation required): go set up the workspace.
+      if (authData.session) {
+        navigate('/onboarding');
+      } else if (authData.user) {
+        navigate('/auth/resend-confirmation', { state: { email: formData.email, justSignedUp: true } });
       }
     } catch (err: any) {
       setError(err.message || 'Failed to create account');
