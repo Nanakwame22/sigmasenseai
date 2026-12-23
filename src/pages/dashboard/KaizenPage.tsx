@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { PieChart, Pie, Cell, Legend, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line } from 'recharts';
 import ResponsiveContainer from '../../components/common/ChartContainer';
@@ -48,6 +49,8 @@ interface FormData {
 export default function KaizenPage() {
   const { organization, user } = useAuth();
   const { showToast } = useToast();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [items, setItems] = useState<KaizenItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -75,6 +78,20 @@ export default function KaizenPage() {
   useEffect(() => {
     loadItems();
   }, [organization?.id]);
+
+  // Coming from Project Templates: open the form with the template filled in.
+  useEffect(() => {
+    const template = (location.state as { template?: { type: 'kaizen' | 'capa'; title: string; expected_benefit: string } } | null)?.template;
+    if (!template) return;
+    setFormData((prev) => ({
+      ...prev,
+      type: template.type,
+      title: template.title,
+      expected_benefit: template.expected_benefit,
+    }));
+    setShowCreateModal(true);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.state]);
 
   const loadItems = async () => {
     if (!organization?.id) return;

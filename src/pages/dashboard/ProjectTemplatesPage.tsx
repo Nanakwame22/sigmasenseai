@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import { exportToPDF, exportToCSV, exportToExcel } from '../../utils/exportUtils';
 import { useToast } from '../../hooks/useToast';
+import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../contexts/AuthContext';
+import { usePlan, planLimitMessage } from '../../contexts/PlanContext';
 
 interface Template {
   id: string;
@@ -29,6 +32,9 @@ export default function ProjectTemplatesPage() {
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [selectedTemplate, setSelectedTemplate] = useState<typeof templates[0] | null>(null);
   const [showPreview, setShowPreview] = useState(false);
+  const [creatingFrom, setCreatingFrom] = useState<string | null>(null);
+  const { organization, user } = useAuth();
+  const plan = usePlan();
 
   const templates: Template[] = [
     {
@@ -225,18 +231,79 @@ export default function ProjectTemplatesPage() {
     return matchesSearch && matchesCategory && matchesDifficulty;
   });
 
-  const handleUseTemplate = (template: Template) => {
-    if (template.category === 'DMAIC') {
-      navigate('/dashboard/dmaic');
-      showToast(`Starting new DMAIC project from template: ${template.name}`, 'success');
-    } else if (template.category === 'Kaizen' || template.category === 'CAPA') {
-      navigate('/dashboard/kaizen');
-      showToast(`Starting new ${template.category} project from template: ${template.name}`, 'success');
-    } else if (template.category === 'Root Cause') {
+  // Kaizen / CAPA templates open the Kaizen form filled in (the person adds
+  // the problem and solution). Everything else becomes a real DMAIC project
+  // with the template's guidance already in its charter.
+  const handleUseTemplate = async (template: Template) => {
+    if (creatingFrom) return;
+
+    if (template.category === 'Kaizen' || template.category === 'CAPA') {
+      navigate('/dashboard/kaizen', {
+        state: {
+          template: {
+            type: template.category === 'CAPA' ? 'capa' : 'kaizen',
+            title: template.name,
+            expected_benefit: template.useCases.join(', '),
+          },
+        },
+      });
+      return;
+    }
+
+    if (template.category === 'Root Cause') {
       navigate('/dashboard/root-cause');
-      showToast(`Starting new Root Cause analysis from template: ${template.name}`, 'success');
-    } else {
-      showToast(`Starting new project from template: ${template.name}`, 'info');
+      return;
+    }
+
+    if (!organization?.id || !user?.id) {
+      showToast('Your workspace could not be loaded. Refresh and try again.', 'error');
+      return;
+    }
+
+    setCreatingFrom(template.id);
+    try {
+      const { error } = await supabase
+        .from('dmaic_projects')
+        .insert([{
+          name: template.name,
+          organization_id: organization.id,
+          created_by: user.id,
+          phase: 'define',
+          status: 'active',
+          project_data: {
+            template: {
+              id: template.id,
+              name: template.name,
+              category: template.category,
+              duration: template.duration,
+              tools: template.tools,
+              deliverables: template.deliverables,
+              use_cases: template.useCases,
+            },
+            define: {
+              charter: {
+                businessCase: template.description,
+                scope: `Typical focus: ${template.useCases.join('; ')}.`,
+                successCriteria: `Deliverables: ${template.deliverables.join('; ')}.`,
+                timeline: template.duration,
+              },
+            },
+            measure: {},
+            analyze: {},
+            improve: {},
+            control: {},
+          },
+        }]);
+      if (error) throw error;
+
+      plan.refresh();
+      showToast(`Project "${template.name}" created. Add the problem and goal to finish the charter.`, 'success', 6000);
+      navigate('/dashboard/dmaic');
+    } catch (error) {
+      console.error('Error creating project from template:', error);
+      showToast(planLimitMessage(error) ?? 'Could not create the project. Try again.', 'error', 6000);
+    } finally {
+      setCreatingFrom(null);
     }
   };
 
@@ -471,10 +538,11 @@ export default function ProjectTemplatesPage() {
                   <div className="flex items-center gap-3 pt-3 border-t border-gray-100">
                     <button
                       onClick={() => handleUseTemplate(template)}
-                      className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors cursor-pointer shadow-sm hover:shadow-md"
+                      disabled={creatingFrom !== null}
+                      className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors cursor-pointer shadow-sm hover:shadow-md disabled:opacity-60 disabled:cursor-wait"
                     >
-                      <i className="ri-play-line text-base"></i>
-                      <span className="text-sm font-semibold whitespace-nowrap">Use Template</span>
+                      <i className={`${creatingFrom === template.id ? 'ri-loader-4-line animate-spin' : 'ri-play-line'} text-base`}></i>
+                      <span className="text-sm font-semibold whitespace-nowrap">{creatingFrom === template.id ? 'Creating…' : 'Use Template'}</span>
                     </button>
                     <button
                       onClick={() => {
