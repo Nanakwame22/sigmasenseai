@@ -18,6 +18,32 @@ interface Alert {
   created_at: string;
 }
 
+/**
+ * Pages that work but have not yet been checked end to end against real
+ * data. They get a "Beta" tag in the sidebar and a short note at the top of
+ * the page. Remove a path here once the page has been reviewed.
+ */
+const BETA_PATHS = new Set([
+  '/dashboard/kpi-aggregation',
+  '/dashboard/ai-health',
+  '/dashboard/clustering',
+  '/dashboard/classification',
+  '/dashboard/hypothesis-testing',
+  '/dashboard/kaizen',
+  '/dashboard/knowledge-library',
+  '/dashboard/sop-builder',
+  '/dashboard/data-quality',
+  '/dashboard/data-cleaning',
+  '/dashboard/data-mapping',
+  '/dashboard/automation-rules',
+]);
+
+const BetaTag = () => (
+  <span className="ml-auto shrink-0 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-amber-800">
+    Beta
+  </span>
+);
+
 const menuItems = [
   {
     label: 'HEALTHCARE — CPI',
@@ -267,6 +293,7 @@ export default function DashboardLayout() {
                         )}
                         <i aria-hidden="true" className={`${item.icon} text-[16px] w-4 text-center shrink-0 ${isActive ? 'text-cyan-700' : 'text-slate-400 group-hover:text-slate-600'}`}></i>
                         <span className="truncate">{item.label}</span>
+                        {BETA_PATHS.has(item.path) && expanded && <BetaTag />}
                       </Link>
                     );
                   })}
@@ -410,6 +437,15 @@ export default function DashboardLayout() {
         {/* Page Content */}
         <main id="workspace-main" className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-[#F8FAFC]">
           <PlanBanner />
+          {BETA_PATHS.has(location.pathname) && (
+            <div role="note" className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <i aria-hidden="true" className="ri-flask-line mt-0.5 text-amber-600"></i>
+              <p>
+                <strong className="font-semibold">Beta.</strong> This page works, but we are still checking it against real data. Double-check
+                its results before acting on them, and tell us if something looks off.
+              </p>
+            </div>
+          )}
           <Suspense fallback={<PageLoader />}>
             <Outlet />
           </Suspense>
