@@ -142,22 +142,15 @@ export default function OverviewSection() {
 
       const activeOpportunities = opportunities ?? 0;
 
-      const [recsRes, projectsRes] = await Promise.all([
-        supabase
-          .from('recommendations')
-          .select('impact_score')
-          .eq('organization_id', orgId)
-          .in('status', ['pending', 'in_progress']),
-        supabase
-          .from('dmaic_projects')
-          .select('expected_savings')
-          .eq('organization_id', orgId)
-          .in('status', ['active', 'in_progress']),
-      ]);
+      const projectsRes = await supabase
+        .from('dmaic_projects')
+        .select('expected_savings')
+        .eq('organization_id', orgId)
+        .in('status', ['active', 'in_progress']);
 
-      const recsImpact = (recsRes.data || []).reduce((sum, r) => sum + (r.impact_score || 0) * 1000, 0);
       const projectsImpact = (projectsRes.data || []).reduce((sum, p) => sum + (p.expected_savings || 0), 0);
-      const predictedImpact = Math.round(recsImpact + projectsImpact);
+      // Only savings a team recorded on open projects; no estimates added.
+      const predictedImpact = Math.round(projectsImpact);
 
       const { data: alerts } = await supabase
         .from('alerts')
@@ -372,17 +365,17 @@ export default function OverviewSection() {
         {/* Predicted Impact */}
         <div className="bg-white rounded-premium p-5 border border-border shadow-elevation-2 hover:shadow-elevation-3 transition-shadow group">
           <div className="flex items-center justify-between mb-4">
-            <span className="text-xs font-semibold text-brand-500 uppercase tracking-wide">Predicted Impact</span>
+            <span className="text-xs font-semibold text-brand-500 uppercase tracking-wide">Recorded Savings</span>
             <div className="w-9 h-9 bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-premium flex items-center justify-center group-hover:scale-110 transition-transform">
               <i className="ri-money-dollar-circle-line text-lg text-emerald-600"></i>
             </div>
           </div>
           <div className="flex items-baseline gap-2 mb-3">
-            <span className="text-kpi-medium text-brand-900">{formatImpact(stats.predictedImpact)}</span>
+            <span className="text-kpi-medium text-brand-900">{stats.predictedImpact > 0 ? formatImpact(stats.predictedImpact) : '—'}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="w-2 h-2 bg-emerald-400 rounded-full"></span>
-            <p className="text-xs text-brand-400">Potential annual savings</p>
+            <p className="text-xs text-brand-400">{stats.predictedImpact > 0 ? 'Per year, entered on open projects' : 'No project savings recorded yet'}</p>
           </div>
         </div>
 

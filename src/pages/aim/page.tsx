@@ -6,7 +6,7 @@ import EnhancedQueryEngine from './components/EnhancedQueryEngine';
 import PredictiveAlertsPanel from './components/PredictiveAlertsPanel';
 import OverviewSection from './components/OverviewSection';
 import RecommendationsSection from './components/RecommendationsSection';
-import ImpactForecastsSection from './components/ImpactForecastsSection';
+import ImpactSection from './components/ImpactSection';
 import DecisionSupportSection from './components/DecisionSupportSection';
 import ActionCenterSection from './components/ActionCenterSection';
 import InsightHistorySection from './components/InsightHistorySection';
@@ -24,13 +24,19 @@ type Section =
   | 'history'
   | 'reports';
 
+const SECTION_IDS: Section[] = ['overview', 'recommendations', 'forecasts', 'decision', 'action', 'alerts', 'ask', 'history', 'reports'];
+
 type BriefingLens = 'executive' | 'operations' | 'quality';
 
 const AIMPage: React.FC = () => {
   const navigate = useNavigate();
   const { signOut, userRole } = useAuth();
   const aimStats = useAIMData();
-  const [activeSection, setActiveSection] = useState<Section>('overview');
+  // ?section=decision etc. opens a section directly (used by links in AIM).
+  const [activeSection, setActiveSection] = useState<Section>(() => {
+    const requested = new URLSearchParams(window.location.search).get('section');
+    return (requested && SECTION_IDS.includes(requested as Section) ? requested : 'overview') as Section;
+  });
   const [isQuickAskOpen, setIsQuickAskOpen] = useState(false);
   const [isRailMinimized, setIsRailMinimized] = useState(false);
   const [briefingLens, setBriefingLens] = useState<BriefingLens>('operations');
@@ -88,8 +94,8 @@ const AIMPage: React.FC = () => {
 
   const impactState =
     aimStats.predictedImpact > 0
-      ? 'Modeled from live recommendations and project value'
-      : 'Generate recommendations or forecasts to surface modeled impact';
+      ? 'Per year, as entered on open improvement projects'
+      : 'Record expected savings on projects in the Impact section';
 
   const leadTimeState =
     aimStats.alertLeadTime > 0
@@ -185,7 +191,7 @@ const AIMPage: React.FC = () => {
       case 'recommendations':
         return <RecommendationsSection />;
       case 'forecasts':
-        return <ImpactForecastsSection />;
+        return <ImpactSection />;
       case 'decision':
         return <DecisionSupportSection />;
       case 'action':
@@ -222,7 +228,7 @@ const AIMPage: React.FC = () => {
       badgeLabel: null,
       pulse: aimStats.recommendationsPulse,
     },
-    { id: 'forecasts', icon: 'ri-line-chart-line', label: 'Impact Forecasts', badge: null, badgeLabel: null, pulse: false },
+    { id: 'forecasts', icon: 'ri-line-chart-line', label: 'Impact', badge: null, badgeLabel: null, pulse: false },
     { id: 'decision', icon: 'ri-compass-3-line', label: 'Decision Support', badge: null, badgeLabel: null, pulse: false },
     {
       id: 'action',
@@ -584,9 +590,9 @@ const AIMPage: React.FC = () => {
                                 </div>
                                 <div className="rounded-[24px] border border-sky-200/40 bg-gradient-to-br from-sky-50 to-white p-5 shadow-[0_10px_28px_rgba(14,165,233,0.08)]">
                                   <div className="text-3xl font-bold text-sapphire-600 mb-1">
-                                    {aimStats.predictedImpact > 0 ? formatCurrency(aimStats.predictedImpact) : 'Building'}
+                                    {aimStats.predictedImpact > 0 ? formatCurrency(aimStats.predictedImpact) : '—'}
                                   </div>
-                                  <div className="text-xs text-brand-600 font-medium">Predicted Impact</div>
+                                  <div className="text-xs text-brand-600 font-medium">Recorded Savings</div>
                                   <p className="mt-3 text-xs leading-5 text-brand-600">
                                     {impactState}
                                   </p>

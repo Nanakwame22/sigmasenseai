@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { generatePredictiveAlerts } from './aiEngine';
 
 export interface Alert {
   id: string;
@@ -51,6 +52,44 @@ export async function monitorMetricsForAlerts(organizationId: string): Promise<A
       return generatedAlerts;
     }
 
+    // Trend alerts: only a statistically significant trend on recent data,
+    // heading the wrong way for a metric whose better direction is clear from
+    // its name (see generatePredictiveAlerts). Each metric alerts at most once
+    // a day.
+    const trendAlerts = await generatePredictiveAlerts(organizationId);
+    for (const t of trendAlerts) {
+      if (!t.metricId) continue;
+      const { data: existingAlert } = await supabase
+        .from('alerts')
+        .select('id')
+        .eq('organization_id', organizationId)
+        .eq('metric_id', t.metricId)
+        .eq('status', 'new')
+        .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
+        .limit(1)
+        .maybeSingle();
+      if (existingAlert) continue;
+      const severity = t.type === 'critical' ? 'critical' : t.type === 'warning' ? 'high' : 'medium';
+      generatedAlerts.push({
+        id: '',
+        organization_id: organizationId,
+        metric_id: t.metricId,
+        title: t.title,
+        description: t.description,
+        severity,
+        alert_type: t.type,
+        predicted_date: t.daysUntil > 0 ? new Date(Date.now() + t.daysUntil * 86_400_000).toISOString() : undefined,
+        days_until: t.daysUntil > 0 ? t.daysUntil : undefined,
+        confidence: t.confidence,
+        category: t.category,
+        actions: t.actions,
+        status: 'new',
+        is_read: false,
+        message: t.title,
+        created_at: new Date().toISOString(),
+      } as Alert);
+    }
+
     for (const metric of metrics) {
       // Fetch recent metric data (last 30 days)
       const { data: metricData } = await supabase
@@ -61,88 +100,6 @@ export async function monitorMetricsForAlerts(organizationId: string): Promise<A
         .limit(30);
 
       if (!metricData || metricData.length < 10) continue;
-
-      const values = metricData.map(d => d.value).reverse();
-      
-      // Calculate trend
-      const recentValues = values.slice(-7);
-      const olderValues = values.slice(0, Math.min(7, values.length - 7));
-      
-      if (olderValues.length === 0) continue;
-      
-      const recentAvg = recentValues.reduce((a, b) => a + b, 0) / recentValues.length;
-      const olderAvg = olderValues.reduce((a, b) => a + b, 0) / olderValues.length;
-      const changeRate = ((recentAvg - olderAvg) / olderAvg) * 100;
-
-      // Check if metric is trending towards target breach
-      if (metric.target_value && Math.abs(changeRate) > 5) {
-        const currentValue = values[values.length - 1];
-        const targetValue = metric.target_value;
-        const targetDirection = metric.target_direction || 'maximize';
-        const isIncreasing = changeRate > 0;
-
-        let willBreachTarget = false;
-        let breachType = '';
-
-        if (targetDirection === 'maximize' && !isIncreasing && currentValue < targetValue) {
-          willBreachTarget = true;
-          breachType = 'fall below';
-        } else if (targetDirection === 'minimize' && isIncreasing && currentValue > targetValue) {
-          willBreachTarget = true;
-          breachType = 'exceed';
-        }
-
-        if (willBreachTarget) {
-          const difference = Math.abs(currentValue - targetValue);
-          const daysUntil = Math.max(3, Math.min(30, Math.round(difference / Math.abs(changeRate) * 30)));
-          const confidence = Math.min(95, 70 + Math.abs(changeRate));
-
-          const predictedDate = new Date();
-          predictedDate.setDate(predictedDate.getDate() + daysUntil);
-
-          const severity = daysUntil <= 7 ? 'critical' : daysUntil <= 14 ? 'high' : 'medium';
-          const alertType = daysUntil <= 7 ? 'critical' : daysUntil <= 14 ? 'warning' : 'info';
-
-          // Check if alert already exists
-          const { data: existingAlert } = await supabase
-            .from('alerts')
-            .select('id')
-            .eq('organization_id', organizationId)
-            .eq('metric_id', metric.id)
-            .eq('status', 'new')
-            .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
-            .limit(1)
-            .maybeSingle(); // no existing alert is the normal case, not an error
-
-          if (!existingAlert) {
-            const alert: Alert = {
-              id: '',
-              organization_id: organizationId,
-              metric_id: metric.id,
-              title: `${metric.name} Predicted to ${breachType.charAt(0).toUpperCase() + breachType.slice(1)} Target`,
-              description: `Based on current trend (${changeRate > 0 ? '+' : ''}${changeRate.toFixed(1)}% change), ${metric.name} is predicted to ${breachType} target of ${targetValue} in ${daysUntil} days.`,
-              severity,
-              alert_type: alertType,
-              predicted_date: predictedDate.toISOString(),
-              days_until: daysUntil,
-              confidence,
-              category: metric.category || 'Performance',
-              actions: [
-                `Review ${metric.name} process for root causes`,
-                'Implement corrective actions immediately',
-                'Monitor daily until trend reverses',
-                'Escalate to management if no improvement in 3 days'
-              ],
-              status: 'new',
-              is_read: false,
-              message: `${metric.name} alert`,
-              created_at: new Date().toISOString()
-            };
-
-            generatedAlerts.push(alert);
-          }
-        }
-      }
 
       // Check for anomalies
       const { data: recentAnomalies } = await supabase

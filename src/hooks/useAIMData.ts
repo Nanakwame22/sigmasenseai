@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { isMeasuredAccuracy } from '../services/forecasting';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { summarizeAIMAlerts, dedupeAIMAlerts } from '../services/aimAlertSummary';
@@ -140,9 +141,8 @@ export const useAIMData = () => {
           .in('status', ['new', 'acknowledged', 'resolved', 'dismissed', 'snoozed']),
         supabase
           .from('forecasts')
-          .select('accuracy')
+          .select('accuracy_metrics')
           .eq('organization_id', orgId)
-          .not('accuracy', 'is', null)
           .order('created_at', { ascending: false })
           .limit(12),
       ]);
@@ -159,19 +159,24 @@ export const useAIMData = () => {
             recommendationsData.length
           : 0;
 
-      const avgForecastConfidence =
-        forecastAccuracies && forecastAccuracies.length > 0
-          ? forecastAccuracies.reduce((sum, forecast) => sum + (forecast.accuracy || 0), 0) /
-            forecastAccuracies.length
-          : 0;
+      // Only forecasts tested on held-back readings count (100 − MAPE); older
+      // forecasts stored accuracy figures that were never measured.
+      const measuredForecastAccuracy = (forecastAccuracies || [])
+        .map((forecast: any) => forecast.accuracy_metrics)
+        .filter((m: any) => isMeasuredAccuracy(m) && m.mape !== null)
+        .map((m: any) => Math.max(0, 100 - Number(m.mape)));
+      const avgForecastConfidence = measuredForecastAccuracy.length > 0
+        ? measuredForecastAccuracy.reduce((sum: number, v: number) => sum + v, 0) / measuredForecastAccuracy.length
+        : 0;
 
       const avgConfidence = avgRecommendationConfidence || avgForecastConfidence || 0;
 
-      const recommendationsImpact =
-        impactRecommendations?.reduce((sum, r) => sum + (r.impact_score || 0), 0) || 0;
+      // Recorded project savings only. Recommendation impact scores are 0-10
+      // ratings, not money, so they are not converted to dollars.
+      void impactRecommendations;
       const projectsImpact =
         projectSavings?.reduce((sum, p) => sum + (p.expected_savings || 0), 0) || 0;
-      const totalPredictedImpact = recommendationsImpact * 1000 + projectsImpact;
+      const totalPredictedImpact = projectsImpact;
 
       const alertSummary = summarizeAIMAlerts((alertsData as any[]) || []);
       const groupedAlerts = dedupeAIMAlerts((alertsData as any[]) || []);
