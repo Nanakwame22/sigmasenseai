@@ -427,6 +427,7 @@ export function useDashboardData() {
         .from('alerts')
         .select('id, title, severity, status, created_at')
         .eq('organization_id', organizationId)
+        .not('status', 'in', '(resolved,dismissed)')
         .order('created_at', { ascending: false })
         .limit(5);
 

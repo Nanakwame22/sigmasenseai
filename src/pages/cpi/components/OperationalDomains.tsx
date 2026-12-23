@@ -276,7 +276,7 @@ export default function OperationalDomains() {
             <p className="text-sm text-brand-400 mt-0.5">Loading live data...</p>
           </div>
         </div>
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <div key={i} className="bg-white rounded-premium border border-border p-4 animate-pulse shadow-elevation-1">
               <div className="flex items-center space-x-2.5 mb-3">
@@ -321,7 +321,7 @@ export default function OperationalDomains() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {sortedDomains.map((domain, i) => {
           const config = domainConfigs[domain.domain_id];
           if (!config) return null;

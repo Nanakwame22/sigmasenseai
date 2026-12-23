@@ -12,11 +12,11 @@ import PHIEncryptionStatus from '../../components/feature/PHIEncryptionStatus';
 type Tab = 'command' | 'intelligence' | 'workflows' | 'integrations' | 'security';
 
 const tabs: { id: Tab; label: string; icon: string; badge?: string; badgeColor?: string }[] = [
-  { id: 'command', label: 'Command Center', icon: 'ri-radar-line', badge: 'Live', badgeColor: 'bg-emerald-100 text-emerald-700' },
-  { id: 'intelligence', label: 'Intelligence Models', icon: 'ri-brain-line', badge: 'Live', badgeColor: 'bg-emerald-100 text-emerald-700' },
-  { id: 'workflows', label: 'Workflows & Automation', icon: 'ri-git-branch-line', badge: '3 Live', badgeColor: 'bg-teal-50 text-teal-700' },
-  { id: 'integrations', label: 'Integrations', icon: 'ri-links-line', badge: 'Live', badgeColor: 'bg-emerald-100 text-emerald-700' },
-  { id: 'security', label: 'HIPAA Security', icon: 'ri-shield-keyhole-line', badge: 'PHI', badgeColor: 'bg-teal-100 text-teal-700' },
+  { id: 'command', label: 'Command Center', icon: 'ri-radar-line', },
+  { id: 'intelligence', label: 'Intelligence Models', icon: 'ri-brain-line', },
+  { id: 'workflows', label: 'Workflows & Automation', icon: 'ri-git-branch-line', },
+  { id: 'integrations', label: 'Integrations', icon: 'ri-links-line', },
+  { id: 'security', label: 'HIPAA Security', icon: 'ri-shield-keyhole-line', },
 ];
 
 export default function CPIPage() {
@@ -43,23 +43,24 @@ export default function CPIPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background font-sans">
+    <div className="-m-4 sm:-m-6 lg:-m-8 min-h-screen font-sans">
       <CPIHeader />
 
-      <div className="bg-white border-b border-border sticky top-0 z-40 shadow-elevation-1">
-        <div className="max-w-[1600px] mx-auto px-8">
-          <div className="flex items-center space-x-1 overflow-x-auto">
+      <div className="sticky top-0 z-30 mt-4 border-b border-slate-200 bg-white/90 backdrop-blur">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
+          <nav aria-label="CPI sections" className="-mb-px flex items-center gap-1 overflow-x-auto [scrollbar-width:none]">
             {tabs.map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => selectTab(tab.id)}
-                className={`flex items-center space-x-2 px-4 py-4 text-sm font-semibold border-b-2 transition-all duration-200 cursor-pointer whitespace-nowrap ${
+                aria-current={activeTab === tab.id ? 'page' : undefined}
+                className={`flex shrink-0 items-center gap-2 px-3 py-3.5 text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
                   activeTab === tab.id
-                    ? 'border-ai-600 text-ai-700'
-                    : 'border-transparent text-brand-400 hover:text-brand-700 hover:border-brand-200'
+                    ? 'border-cyan-600 font-semibold text-slate-900'
+                    : 'border-transparent text-slate-500 hover:text-slate-900'
                 }`}
               >
-                <i className={`${tab.icon} text-base`}></i>
+                <i aria-hidden="true" className={`${tab.icon} text-base ${activeTab === tab.id ? 'text-cyan-700' : 'text-slate-400'}`}></i>
                 <span>{tab.label}</span>
                 {tab.badge && (
                   <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-full ${
@@ -72,11 +73,11 @@ export default function CPIPage() {
                 )}
               </button>
             ))}
-          </div>
+          </nav>
         </div>
       </div>
 
-      <div className="max-w-[1600px] mx-auto px-8 py-8">
+      <div className="max-w-[1600px] mx-auto px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         {activeTab === 'command' && (
           <div className="space-y-10">
             <OperationalDomains />
@@ -142,26 +143,6 @@ export default function CPIPage() {
         )}
       </div>
 
-      <div className="bg-slate-900 border-t border-slate-800 py-4 mt-8">
-        <div className="max-w-[1600px] mx-auto px-8">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <i className="ri-heart-pulse-line text-teal-400 text-sm"></i>
-              <span className="text-xs text-white/40">
-                SigmaSense &mdash; Clinical Process Intelligence &bull; Healthcare-specific operational workspace
-              </span>
-            </div>
-            <div className="flex items-center space-x-2 text-xs text-white/30">
-              {['Sense', 'Analyze', 'Decide', 'Act', 'Learn'].map((stage, i) => (
-                <div key={i} className="flex items-center">
-                  <span className={`font-semibold ${i === 0 ? 'text-teal-400' : ''}`}>{stage}</span>
-                  {i < 4 && <i className="ri-arrow-right-s-line mx-1 text-white/20 text-xs"></i>}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

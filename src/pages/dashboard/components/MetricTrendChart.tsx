@@ -160,7 +160,7 @@ export default function MetricTrendChart({ series }: MetricTrendChartProps) {
 
     const minValue = Math.min(...values);
     const maxValue = Math.max(...values);
-    const spread = Math.max(maxValue - minValue, Math.abs(maxValue) * 0.08, 1);
+    const spread = Math.max(maxValue - minValue, Math.abs(maxValue) * 0.08) || 1;
     const padding = spread * 0.35;
     const lowerBound = Math.max(0, minValue - padding);
     const upperBound = maxValue + padding;
@@ -318,11 +318,16 @@ export default function MetricTrendChart({ series }: MetricTrendChartProps) {
             />
             <YAxis
               domain={yAxisDomain}
-              width={38}
+              width={46}
               tick={{ fontSize: 11, fill: '#94A3B8' }}
               tickLine={false}
               axisLine={false}
-              tickFormatter={(v) => `${Number(v).toFixed(0)}`}
+              tickFormatter={(v) => {
+                // Enough decimals that neighbouring ticks never read the same.
+                const span = yAxisDomain[1] - yAxisDomain[0];
+                const digits = span < 0.5 ? 3 : span < 5 ? 2 : span < 50 ? 1 : 0;
+                return Number(v).toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits > 0 && span < 5 ? digits : 0 });
+              }}
             />
             <Tooltip
               content={

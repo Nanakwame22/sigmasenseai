@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAIMData } from '../../hooks/useAIMData';
 import EnhancedQueryEngine from './components/EnhancedQueryEngine';
@@ -11,7 +10,6 @@ import DecisionSupportSection from './components/DecisionSupportSection';
 import ActionCenterSection from './components/ActionCenterSection';
 import InsightHistorySection from './components/InsightHistorySection';
 import ReportsSection from './components/ReportsSection';
-import OperationalTrustPanel from '../../components/common/OperationalTrustPanel';
 
 type Section =
   | 'overview'
@@ -29,8 +27,7 @@ const SECTION_IDS: Section[] = ['overview', 'recommendations', 'forecasts', 'dec
 type BriefingLens = 'executive' | 'operations' | 'quality';
 
 const AIMPage: React.FC = () => {
-  const navigate = useNavigate();
-  const { signOut, userRole } = useAuth();
+  const { userRole } = useAuth();
   const aimStats = useAIMData();
   // ?section=decision etc. opens a section directly (used by links in AIM).
   const [activeSection, setActiveSection] = useState<Section>(() => {
@@ -101,31 +98,6 @@ const AIMPage: React.FC = () => {
     aimStats.alertLeadTime > 0
       ? 'Average lead time across predictive alerts'
       : 'Lead time appears once active alerts include future breach windows';
-
-  const readinessTone =
-    aimStats.decisionReadiness === 'Action-ready'
-      ? 'emerald'
-      : aimStats.decisionReadiness === 'Needs review'
-        ? 'amber'
-        : aimStats.decisionReadiness === 'Directional'
-          ? 'teal'
-          : 'slate';
-
-  const readinessNote =
-    aimStats.decisionReadiness === 'Action-ready'
-      ? 'AIM has enough current evidence to support operational follow-through.'
-      : aimStats.decisionReadiness === 'Needs review'
-        ? 'Signals are meaningful, but a human review should confirm the next move.'
-        : aimStats.decisionReadiness === 'Directional'
-          ? 'AIM can frame the situation, but the signal mix is still building toward a stronger recommendation.'
-      : 'AIM is connected, but more live evidence is needed before decision-grade guidance is available.';
-
-  const healthTone =
-    aimStats.intelligenceHealth.severity === 'Healthy'
-      ? 'emerald'
-      : aimStats.intelligenceHealth.severity === 'Watch'
-        ? 'amber'
-        : 'rose';
 
   const briefingByLens: Record<
     BriefingLens,
@@ -209,15 +181,6 @@ const AIMPage: React.FC = () => {
     }
   };
 
-  const handleSignOut = async () => {
-    try {
-      await signOut();
-      navigate('/auth/login');
-    } catch (error) {
-      console.error('Sign out error:', error);
-    }
-  };
-
   const navItems: { id: Section; icon: string; label: string; badge: string | null; badgeLabel?: string | null; pulse: boolean }[] = [
     { id: 'overview', icon: 'ri-dashboard-3-line', label: 'Overview', badge: null, badgeLabel: null, pulse: false },
     {
@@ -254,122 +217,46 @@ const AIMPage: React.FC = () => {
   const isFocusSection = activeSection === 'ask';
   const workspaceGridClass = isFocusSection || isRailMinimized
     ? 'max-w-[1400px]'
-    : 'max-w-[1700px] lg:grid-cols-[minmax(0,1fr)_340px]';
+    : 'max-w-[1700px] xl:grid-cols-[minmax(0,1fr)_340px]';
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[radial-gradient(circle_at_top_left,_rgba(45,212,191,0.08),_transparent_18%),radial-gradient(circle_at_top_right,_rgba(59,130,246,0.08),_transparent_16%),linear-gradient(180deg,_#f7fbfc,_#edf5f7_40%,_#f8fafc)]">
-      <div className="w-[292px] bg-[radial-gradient(circle_at_top,_rgba(45,212,191,0.16),_transparent_24%),linear-gradient(180deg,_#0f172a,_#112235_55%,_#0f172a)] border-r border-white/8 shadow-[0_25px_80px_rgba(15,23,42,0.28)] flex flex-col">
-        <div className="p-6 border-b border-white/8">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 bg-gradient-to-br from-ai-300 via-ai-400 to-ai-500 rounded-[18px] flex items-center justify-center shadow-[0_18px_40px_rgba(45,212,191,0.28)]">
-              <i className="ri-brain-line text-2xl text-white"></i>
-            </div>
-            <div>
-              <h2 className="text-xl font-bold text-white tracking-tight">AIM</h2>
-              <p className="text-xs text-brand-200 font-medium">Actionable Intelligence Model</p>
-            </div>
-          </div>
-
-          <div className="rounded-[24px] border border-white/8 bg-white/5 p-4 backdrop-blur-md">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold text-brand-200 uppercase tracking-[0.18em]">Data Sources</span>
-              {aimStats.loading ? (
-                <div className="w-12 h-4 bg-brand-700/50 rounded animate-pulse"></div>
-              ) : (
-                <span className="text-sm font-bold text-ai-400">{aimStats.dataSourcesCount} Active</span>
-              )}
-            </div>
-            <div className="flex items-center justify-between text-xs mb-3">
-              <span className="text-brand-400">Last Refresh</span>
-              {aimStats.loading ? (
-                <div className="w-16 h-3 bg-brand-700/50 rounded animate-pulse"></div>
-              ) : (
-                <span className="text-brand-200 font-medium tabular-nums">
-                  {formatLastRefresh(aimStats.lastRefreshTime)}
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-2 h-2 bg-ai-400 rounded-full animate-pulse shadow-glow-sm"></div>
-              <span className="text-xs text-ai-400 font-medium">Live Monitoring</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto py-4 px-3">
-          <nav className="space-y-1.5">
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => setActiveSection(item.id)}
-                className={`w-full flex items-center justify-between px-4 py-3.5 rounded-[18px] transition-all duration-250 group ${
-                  activeSection === item.id
-                    ? 'bg-[linear-gradient(135deg,_rgba(45,212,191,0.22),_rgba(14,165,233,0.24))] text-white shadow-[0_14px_30px_rgba(45,212,191,0.18)] ring-1 ring-white/10'
-                    : 'text-brand-300 hover:bg-white/6 hover:text-white'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <i
-                    className={`${item.icon} text-lg ${
-                      activeSection === item.id ? 'text-white' : 'text-brand-400 group-hover:text-ai-400'
+    <div className="-m-4 sm:-m-6 lg:-m-8">
+      <div className="min-w-0">
+        <div className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
+          <div className="mx-auto flex max-w-[1700px] items-center gap-4 px-4 sm:px-6 lg:px-8">
+            <nav aria-label="AIM sections" className="-mb-px flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]">
+              {navItems.map((item) => {
+                const active = activeSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveSection(item.id)}
+                    aria-current={active ? 'page' : undefined}
+                    className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3.5 text-sm transition-colors ${
+                      active ? 'border-cyan-600 font-semibold text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-900'
                     }`}
-                  ></i>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium whitespace-nowrap tracking-[0.01em]">{item.label}</span>
-                    {item.badgeLabel && (
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-xs font-semibold uppercase tracking-[0.14em] ${
-                          activeSection === item.id
-                            ? 'border-white/20 bg-white/10 text-white/90'
-                            : 'border-ai-400/20 bg-ai-500/10 text-ai-300'
-                        }`}
-                      >
-                        {item.badgeLabel}
+                  >
+                    <i aria-hidden="true" className={`${item.icon} text-base ${active ? 'text-cyan-700' : 'text-slate-400'}`}></i>
+                    <span className="whitespace-nowrap">{item.label}</span>
+                    {item.badge && !aimStats.loading && (
+                      <span className={`rounded-full px-1.5 py-px text-xs font-semibold tabular-nums ${active ? 'bg-cyan-100 text-cyan-800' : 'bg-slate-100 text-slate-600'}`}>
+                        {item.badge}
                       </span>
                     )}
-                  </div>
-                </div>
-                {item.badge && !aimStats.loading && (
-                  <span
-                    className={`relative px-2.5 py-1 rounded-full text-xs font-bold transition-all duration-300 ${
-                      activeSection === item.id ? 'bg-white/20 text-white' : 'bg-ai-500/20 text-ai-400'
-                    } ${item.pulse ? 'scale-125 ring-2 ring-ai-400/60 ring-offset-1 ring-offset-brand-900' : 'scale-100'}`}
-                  >
-                    {item.badge}
-                    {item.pulse && (
-                      <span className="absolute inset-0 rounded-full bg-ai-400/30 animate-ping"></span>
-                    )}
-                  </span>
-                )}
-              </button>
-            ))}
-          </nav>
+                  </button>
+                );
+              })}
+            </nav>
+            <div className="hidden shrink-0 items-center gap-2 text-xs text-slate-500 xl:flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+              {aimStats.loading ? 'Loading…' : `${aimStats.dataSourcesCount} sources · refreshed ${formatLastRefresh(aimStats.lastRefreshTime)}`}
+            </div>
+          </div>
         </div>
-
-        <div className="p-3 border-t border-white/8 space-y-2">
-          <button
-            onClick={() => navigate('/dashboard')}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-[18px] text-brand-300 hover:bg-white/6 hover:text-white transition-all duration-200 group"
-          >
-            <i className="ri-home-4-line text-lg text-brand-400 group-hover:text-ai-400"></i>
-            <span className="text-sm font-medium">Dashboard</span>
-          </button>
-
-          <button
-            onClick={handleSignOut}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-[18px] text-brand-300 hover:bg-red-500/10 hover:text-red-400 transition-all duration-200 group"
-          >
-            <i className="ri-logout-box-line text-lg text-brand-400 group-hover:text-red-400"></i>
-            <span className="text-sm font-medium">Sign Out</span>
-          </button>
-        </div>
-      </div>
-
-      <div className="min-w-0 flex-1 overflow-y-auto">
-        <div className={`mx-auto grid gap-8 p-8 lg:p-10 ${workspaceGridClass}`}>
+        <div className={`mx-auto grid gap-8 p-4 sm:p-6 lg:p-8 ${workspaceGridClass}`}>
           <div className="min-w-0">
             <div className="mb-8 rounded-[36px] border border-ai-200/30 bg-[radial-gradient(circle_at_top_left,_rgba(45,212,191,0.18),_transparent_28%),radial-gradient(circle_at_top_right,_rgba(56,189,248,0.14),_transparent_20%),linear-gradient(135deg,_rgba(15,23,42,0.985),_rgba(17,24,39,0.94))] px-8 py-8 text-white shadow-[0_34px_90px_rgba(15,23,42,0.22)]">
-              <div className="grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)] xl:items-start">
+              <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)] 2xl:items-start">
                 <div className="min-w-0">
                   <div className="mb-3 flex items-center gap-3">
                     <span className="rounded-full border border-ai-300/30 bg-ai-400/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-ai-200">
@@ -429,11 +316,6 @@ const AIMPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-brand-100">Role-aware briefings</span>
-                    <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-brand-100">Decision-grade AI guidance</span>
-                    <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-brand-100">Closed-loop actions</span>
-                  </div>
                 </div>
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -454,56 +336,17 @@ const AIMPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <OperationalTrustPanel
-                    title="AIM is grounded in live operational evidence"
-                    subtitle="Confidence and impact here are derived from connected sources, current recommendations, forecasts, and action-state data rather than static briefing content."
-                    chips={[
-                      { label: 'Last Refresh', value: formatLastRefresh(aimStats.lastRefreshTime), tone: 'teal' },
-                      { label: 'Sources', value: `${aimStats.dataSourcesCount} active`, tone: 'emerald' },
-                      { label: 'Decision Readiness', value: aimStats.decisionReadiness, tone: readinessTone as any },
-                      { label: 'Evidence Coverage', value: `${aimStats.evidenceSignals}/5 live signals`, tone: aimStats.evidenceCoverage >= 80 ? 'emerald' : aimStats.evidenceCoverage >= 60 ? 'teal' : 'amber' },
-                      { label: 'Confidence', value: confidenceState, tone: aimStats.aiConfidence >= 70 ? 'emerald' : 'amber' },
-                      { label: 'Intelligence Health', value: `${aimStats.intelligenceHealth.severity} · ${aimStats.intelligenceHealth.score}`, tone: healthTone as any },
-                    ]}
-                    note={`${readinessNote} ${aimStats.intelligenceHealth.note} Evidence for AIM comes from live recommendations, metric refreshes, predictive alerts, and tracked actions. When confidence is lower, use the supporting evidence chips and Decision Support to verify whether a recommendation is decision-ready or still directional.`}
-                    className="border-white/10 bg-white/95"
-                  />
-
-                  <div className="rounded-[24px] border border-white/10 bg-white/6 p-4 backdrop-blur-sm">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <div className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-200">Intelligence Health</div>
-                        <div className="mt-2 text-sm font-semibold text-white">{aimStats.intelligenceHealth.headline}</div>
-                        <div className="mt-1 text-xs leading-5 text-brand-200">{aimStats.intelligenceHealth.note}</div>
-                      </div>
-                      <div className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white">
-                        Score {aimStats.intelligenceHealth.score}
-                      </div>
-                    </div>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {aimStats.intelligenceHealth.issues
-                        .filter((issue) => issue.count > 0)
-                        .slice(0, 3)
-                        .map((issue) => (
-                          <span
-                            key={issue.key}
-                            className={`rounded-full px-3 py-1 text-xs font-medium ${
-                              issue.severity === 'Needs attention'
-                                ? 'bg-rose-500/15 text-rose-100'
-                                : issue.severity === 'Watch'
-                                  ? 'bg-amber-500/15 text-amber-100'
-                                  : 'bg-emerald-500/15 text-emerald-100'
-                            }`}
-                          >
-                            {issue.count} {issue.label}
-                          </span>
-                        ))}
-                      {aimStats.intelligenceHealth.issues.filter((issue) => issue.count > 0).length === 0 && (
-                        <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-100">
-                          No active intelligence health warnings
-                        </span>
-                      )}
-                    </div>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-brand-200">
+                    <span>Data refreshed {formatLastRefresh(aimStats.lastRefreshTime)}</span>
+                    <span aria-hidden="true" className="text-white/20">·</span>
+                    <span>{aimStats.dataSourcesCount} sources</span>
+                    <span aria-hidden="true" className="text-white/20">·</span>
+                    <span>Confidence: {confidenceState}</span>
+                    {aimStats.intelligenceHealth.severity === 'Needs attention' && (
+                      <span className="rounded-full bg-amber-400/15 px-2.5 py-1 font-medium text-amber-100" title={aimStats.intelligenceHealth.note}>
+                        {aimStats.intelligenceHealth.headline}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -513,8 +356,8 @@ const AIMPage: React.FC = () => {
           </div>
 
           {!isFocusSection && !isRailMinimized && (
-            <aside className="hidden lg:block">
-              <div className="sticky top-8 space-y-5">
+            <aside className="hidden xl:block">
+              <div className="sticky top-20 space-y-5">
                   <div className="rounded-[32px] border border-brand-200/80 bg-[linear-gradient(180deg,_rgba(255,255,255,0.98),_rgba(248,250,252,0.98))] p-6 shadow-[0_24px_70px_rgba(15,23,42,0.08)]">
                     <div className="flex items-center justify-between">
                       <div>

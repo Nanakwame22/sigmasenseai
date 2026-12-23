@@ -272,53 +272,6 @@ export default function OverviewSection() {
   return (
     <div className="space-y-6 animate-fade-in">
 
-      {/* ── Hero Banner ── */}
-      <div className="relative overflow-hidden rounded-premium-xl bg-gradient-to-br from-brand-900 via-brand-800 to-brand-900 p-8 shadow-elevation-5">
-        {/* Decorative glow */}
-        <div className="absolute -top-12 -right-12 w-48 h-48 bg-ai-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-8 -left-8 w-36 h-36 bg-sapphire-500/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2 mb-3">
-              <span className="text-xs font-semibold text-ai-400 uppercase tracking-widest">AIM Workspace</span>
-              <span className="flex items-center gap-1.5 px-2 py-0.5 bg-ai-500/20 rounded-full">
-                <span className="w-1.5 h-1.5 bg-ai-400 rounded-full animate-pulse" />
-                <span className="text-xs text-ai-300 font-medium">Live Intelligence</span>
-              </span>
-            </div>
-            <h1 className="text-3xl font-bold text-white tracking-tight mb-1">
-              Actionable Intelligence<br />
-              <span className="text-ai-400">Model</span>
-            </h1>
-            <p className="text-brand-300 text-sm mt-2 max-w-md">
-              SigmaSense decision studio for anomalies, recommendations, and operational drivers.
-            </p>
-          </div>
-
-          {/* KPI strip */}
-          <div className="hidden lg:flex items-center gap-6">
-            <div className="text-center">
-              <div className="text-xs text-brand-400 uppercase tracking-wide mb-1">Recommendations</div>
-              <div className="text-2xl font-bold text-white">{stats.recommendationCount}</div>
-              <div className="text-xs text-brand-400">Open</div>
-            </div>
-            <div className="w-px h-10 bg-brand-700" />
-            <div className="text-center">
-              <div className="text-xs text-brand-400 uppercase tracking-wide mb-1">Tracked Work</div>
-              <div className="text-2xl font-bold text-white">{stats.activeOpportunities}</div>
-              <div className="text-xs text-brand-400">In progress</div>
-            </div>
-            <div className="w-px h-10 bg-brand-700" />
-            <div className="text-center">
-              <div className="text-xs text-brand-400 uppercase tracking-wide mb-1">Predictive Alerts</div>
-              <div className="text-2xl font-bold text-white">{stats.alertCount}</div>
-              <div className="text-xs text-brand-400">Awaiting review</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* ── KPI Cards ── */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
 

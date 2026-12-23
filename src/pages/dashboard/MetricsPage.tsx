@@ -351,21 +351,10 @@ export default function MetricsPage() {
                 Freshness: {formatMetricFreshness(freshness?.metrics[metric.id]?.last_at ?? latestHistoryPoint?.timestamp)}
               </span>
             )}
-            <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600">
+            <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600" title={`${lineageLabel}. ${provenanceLabel}`}>
               History: {metric.data_points_count || 0} points
             </span>
           </div>
-          <p className="mt-2 text-xs leading-5 text-slate-500">
-            Evidence: {metric.recent_data && metric.recent_data.length > 0
-              ? `Recent trend is based on the latest ${metric.recent_data.length} stored points for this metric.`
-              : 'No recent trend history has been stored yet, so downstream analytics will remain cautious.'}
-          </p>
-          <p className="mt-1 text-xs leading-5 text-slate-400">
-            Lineage: {lineageLabel}
-          </p>
-          <p className="mt-1 text-xs leading-5 text-slate-400">
-            Provenance: {provenanceLabel}
-          </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {hasSource ? (
               <Link
@@ -1170,7 +1159,7 @@ export default function MetricsPage() {
           <h1 className="text-2xl font-bold text-gray-900">Metrics</h1>
           <p className="text-sm text-gray-600 mt-1">Track and manage your key performance metrics</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-2 sm:gap-3">
           {metrics.length === 0 && (
             <button
               onClick={handleSeedDemoData}
@@ -1300,30 +1289,13 @@ export default function MetricsPage() {
         </div>
       ) : (
         <div className="space-y-8">
-          <div className="rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50 p-5">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <p className="text-sm font-semibold text-emerald-900">Live Metric Layer</p>
-                <p className="mt-1 text-sm text-emerald-800">
-                  Active metrics with real stored history are shown first so dashboards, forecasting, and alerts stay grounded in operational data.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-3 text-sm">
-                <div className="rounded-xl border border-emerald-200 bg-white/90 px-4 py-2">
-                  <span className="block text-xs font-semibold uppercase tracking-wide text-emerald-600">Active Metrics</span>
-                  <span className="text-lg font-bold text-slate-900">{activeMetrics.length}</span>
-                </div>
-                <div className="rounded-xl border border-emerald-200 bg-white/90 px-4 py-2">
-                  <span className="block text-xs font-semibold uppercase tracking-wide text-emerald-600">Tracked Sources</span>
-                  <span className="text-lg font-bold text-slate-900">{trackedMetrics.length}</span>
-                </div>
-                <div className="rounded-xl border border-emerald-200 bg-white/90 px-4 py-2">
-                  <span className="block text-xs font-semibold uppercase tracking-wide text-emerald-600">Definitions Awaiting History</span>
-                  <span className="text-lg font-bold text-slate-900">{inactiveMetrics.length}</span>
-                </div>
-              </div>
-            </div>
-          </div>
+          <p className="text-sm text-slate-600">
+            <span className="font-semibold text-slate-900">{activeMetrics.length}</span> with recent readings
+            <span aria-hidden="true" className="mx-2 text-slate-300">·</span>
+            <span className="font-semibold text-slate-900">{trackedMetrics.length}</span> fed from a data source
+            <span aria-hidden="true" className="mx-2 text-slate-300">·</span>
+            <span className="font-semibold text-slate-900">{inactiveMetrics.length}</span> waiting for readings
+          </p>
 
           <div>
             <div className="mb-4 flex items-center justify-between gap-4">
@@ -1332,7 +1304,7 @@ export default function MetricsPage() {
                 <p className="text-sm text-slate-600">
                   {staleOnly
                     ? 'These metrics have missed their usual update schedule, so their numbers are out of date.'
-                    : 'Metrics with recent stored history and usable downstream evidence.'}
+                    : 'Metrics with recent readings.'}
                 </p>
               </div>
               {staleOnly ? (

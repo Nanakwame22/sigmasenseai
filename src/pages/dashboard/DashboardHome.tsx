@@ -3,7 +3,6 @@ import { motion } from 'framer-motion';
 import { useDashboardData } from '../../hooks/useDashboardData';
 import MetricTrendChart from './components/MetricTrendChart';
 import KPIHealthGrid from './components/KPIHealthGrid';
-import OperationalTrustPanel from '../../components/common/OperationalTrustPanel';
 import GettingStartedChecklist from './components/GettingStartedChecklist';
 import DataFreshnessNotice from './components/DataFreshnessNotice';
 import { useDataFreshness, shortDate, timeAgo } from '../../hooks/useDataFreshness';
@@ -221,32 +220,21 @@ export default function DashboardHome() {
 
       <GettingStartedChecklist />
 
-      <OperationalTrustPanel
-        title="Dashboard signals are based on live metric history"
-        subtitle="Use this panel to verify freshness and understand what is feeding the operating view before acting on alerts or KPI movement."
-        chips={[
-          { label: 'Page refreshed', value: formatLastUpdated(lastUpdated), tone: 'teal' },
-          { label: 'Trend Series', value: `${stats.metricTrendSeries.length} live`, tone: 'emerald' },
-          { label: 'KPI Grid', value: `${stats.kpiHealthGrid.length} tracked`, tone: 'slate' },
-        ]}
-        note="Lineage for the primary dashboard metrics follows the live SigmaSense path: Data Integration → Data Mapping → ETL Pipelines → Metrics → Dashboard. If a widget is empty, it usually means there is not enough recent metric history yet."
-      />
-
       {/* ── Stat Cards ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {[
           {
             title: 'Total Metrics', value: stats.totalMetrics,
             subtitle: 'Tracked across all processes', icon: 'ri-line-chart-line',
-            iconBg: 'bg-cyan-700', accent: 'bg-cyan-600',
+            iconBg: 'bg-slate-800', accent: 'bg-slate-300',
             trend: stats.totalMetrics > 0 ? { value: `${stats.totalMetrics} active`, up: true } : null,
           },
           {
             title: 'Active Alerts', value: stats.activeAlerts,
             subtitle: stats.activeAlerts > 0 ? 'Require attention' : stats.totalMetrics === 0 ? 'Nothing measured yet' : 'All systems normal',
             icon: 'ri-alert-line',
-            iconBg: stats.activeAlerts > 0 ? 'bg-red-600' : 'bg-emerald-600',
-            accent: stats.activeAlerts > 0 ? 'bg-red-500' : 'bg-emerald-500',
+            iconBg: stats.activeAlerts > 0 ? 'bg-red-600' : 'bg-slate-800',
+            accent: stats.activeAlerts > 0 ? 'bg-red-500' : 'bg-slate-300',
             trend: null,
           },
           {
@@ -255,14 +243,14 @@ export default function DashboardHome() {
               ? `Attainment across ${scoredCount} metric${scoredCount === 1 ? '' : 's'} with targets`
               : 'Set targets on metrics to score their health',
             icon: 'ri-speed-up-line',
-            iconBg: 'bg-teal-700', accent: 'bg-teal-600',
+            iconBg: 'bg-slate-800', accent: 'bg-slate-300',
             trend: null,
           },
           {
             title: 'Completed Actions', value: stats.completedActions,
             subtitle: `${stats.completedForecasts} forecasts · ${stats.pendingRecommendations} pending recs`,
             icon: 'ri-checkbox-circle-line',
-            iconBg: 'bg-indigo-600', accent: 'bg-indigo-500',
+            iconBg: 'bg-slate-800', accent: 'bg-slate-300',
             trend: stats.completedActions > 0 ? { value: `${stats.completedActions} resolved`, up: true } : null,
           },
         ].map((card, i) => (
@@ -375,13 +363,13 @@ export default function DashboardHome() {
 
       {/* ── KPI Health Grid ── */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-[0_1px_2px_rgba(15,42,54,0.04)] p-6">
-        <div className="flex items-center justify-between mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div>
             <h2 className="text-lg font-semibold text-[#0B1F29] tracking-[-0.01em]">KPI Health Grid</h2>
             <p className="text-slate-500 text-sm mt-0.5">Real-time status of all tracked metrics vs targets</p>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-4 text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
               {[
                 { dot: 'bg-emerald-500', label: 'On Track ≥90%' },
                 { dot: 'bg-amber-500', label: 'At Risk 70–89%' },
@@ -454,22 +442,22 @@ export default function DashboardHome() {
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             {[
-              { to: '/dashboard/dmaic',              icon: 'ri-flow-chart',            label: 'New DMAIC Project',   iconBg: 'from-sapphire-500 to-sapphire-600', text: 'text-sapphire-700', bg: 'hover:bg-sapphire-50' },
-              { to: '/dashboard/data-integration',   icon: 'ri-database-2-line',       label: 'Connect Data Source', iconBg: 'from-ai-500 to-ai-600',            text: 'text-ai-700',       bg: 'hover:bg-ai-50' },
-              { to: '/dashboard/advanced-forecasting', icon: 'ri-line-chart-line',     label: 'Run Forecast',        iconBg: 'from-violet-500 to-violet-600',    text: 'text-violet-700',   bg: 'hover:bg-violet-50' },
-              { to: '/dashboard/anomaly-detection',  icon: 'ri-radar-line',            label: 'Anomaly Scan',        iconBg: 'from-amber-500 to-amber-600',      text: 'text-amber-700',    bg: 'hover:bg-amber-50' },
-              { to: '/dashboard/automation-rules',   icon: 'ri-robot-line',            label: 'Automation Rules',    iconBg: 'from-emerald-500 to-emerald-600',  text: 'text-emerald-700',  bg: 'hover:bg-emerald-50' },
-              { to: '/dashboard/benchmarking',       icon: 'ri-bar-chart-grouped-line', label: 'Benchmarking',       iconBg: 'from-rose-500 to-rose-600',        text: 'text-rose-700',     bg: 'hover:bg-rose-50' },
+              { to: '/dashboard/dmaic',              icon: 'ri-flow-chart',            label: 'New DMAIC Project' },
+              { to: '/dashboard/data-integration',   icon: 'ri-database-2-line',       label: 'Connect Data Source' },
+              { to: '/dashboard/advanced-forecasting', icon: 'ri-line-chart-line',     label: 'Run Forecast' },
+              { to: '/dashboard/anomaly-detection',  icon: 'ri-radar-line',            label: 'Anomaly Scan' },
+              { to: '/dashboard/automation-rules',   icon: 'ri-robot-line',            label: 'Automation Rules' },
+              { to: '/dashboard/benchmarking',       icon: 'ri-bar-chart-grouped-line', label: 'Benchmarking' },
             ].map((action) => (
               <Link
                 key={action.to}
                 to={action.to}
-                className={`flex items-center gap-3 p-3 rounded-xl border border-border/60 ${action.bg} hover:border-border hover:shadow-elevation-1 transition-all duration-200 group cursor-pointer`}
+                className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition-colors duration-200 group cursor-pointer"
               >
-                <div className={`w-8 h-8 bg-gradient-to-br ${action.iconBg} rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform shadow-elevation-1 flex-shrink-0`}>
-                  <i className={`${action.icon} text-white text-sm`}></i>
+                <div className="w-8 h-8 bg-cyan-50 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <i aria-hidden="true" className={`${action.icon} text-cyan-700 text-sm`}></i>
                 </div>
-                <span className={`text-xs font-semibold ${action.text} leading-tight`}>{action.label}</span>
+                <span className="text-sm font-medium text-slate-800 leading-tight">{action.label}</span>
               </Link>
             ))}
           </div>
