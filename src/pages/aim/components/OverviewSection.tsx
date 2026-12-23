@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { metricHealthPct } from '../../../lib/metricHealth';
+import { summarizeHealth } from '../../../lib/metricHealth';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../contexts/AuthContext';
 import CPIClinicalPanel from './CPIClinicalPanel';
@@ -118,23 +118,13 @@ export default function OverviewSection() {
           .not('target_value', 'is', null),
       ]);
 
-      const allPerformances: number[] = [];
-
-      // Same scoring as the dashboard: only real targets with a clear
-      // better direction count, and attainment is capped at 100%.
-      kpisRes.data?.forEach((kpi) => {
-        const pct = metricHealthPct(kpi.name ?? '', kpi.last_value, kpi.target_value);
-        if (pct !== null) allPerformances.push(pct);
-      });
-
-      metricsRes.data?.forEach((metric) => {
-        const pct = metricHealthPct(metric.name ?? '', metric.current_value, metric.target_value);
-        if (pct !== null) allPerformances.push(pct);
-      });
-
-      const overallPerformance = allPerformances.length > 0
-        ? Math.round(allPerformances.reduce((a, b) => a + b, 0) / allPerformances.length)
-        : 0;
+      // Same score as the dashboard (shared helper): every metric with a real
+      // target and a clear better direction, each name counted once.
+      const health = summarizeHealth([
+        ...(metricsRes.data ?? []).map((m) => ({ name: m.name, current: m.current_value, target: m.target_value })),
+        ...(kpisRes.data ?? []).map((k) => ({ name: k.name, current: k.last_value, target: k.target_value })),
+      ]);
+      const overallPerformance = health.pct === null ? 0 : Math.round(health.pct);
 
       // head:true returns no rows; the number is in `count`.
       const { count: opportunities } = await supabase
@@ -177,7 +167,7 @@ export default function OverviewSection() {
 
       const recommendationCount = allRecs || 0;
 
-      setStats({ overallPerformance, scoredMetrics: allPerformances.length, activeOpportunities, predictedImpact, riskLevel, alertCount, recommendationCount });
+      setStats({ overallPerformance, scoredMetrics: health.count, activeOpportunities, predictedImpact, riskLevel, alertCount, recommendationCount });
 
       const { data: topRecs } = await supabase
         .from('recommendations')

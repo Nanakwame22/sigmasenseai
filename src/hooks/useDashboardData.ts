@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { lowerIsBetter } from '../services/aiEngine';
-import { metricHealthPct } from '../lib/metricHealth';
+import { metricHealthPct, summarizeHealth } from '../lib/metricHealth';
 import { useAuth } from '../contexts/AuthContext';
 import { readSmartConnectionResult } from '../services/oracleHealthSmart';
 import { buildOraclePlatformMetrics } from '../services/oraclePlatformMetrics';
@@ -49,6 +49,8 @@ export interface DashboardStats {
   activeAlerts: number;
   completedActions: number;
   avgMetricValue: number;
+  /** How many metrics the health score covers (0 = nothing scoreable). */
+  healthScoredCount: number;
   activeAnomalies: number;
   pendingRecommendations: number;
   completedForecasts: number;
@@ -119,6 +121,7 @@ export function useDashboardData() {
     activeAlerts: 0,
     completedActions: 0,
     avgMetricValue: 0,
+    healthScoredCount: 0,
     activeAnomalies: 0,
     pendingRecommendations: 0,
     completedForecasts: 0,
@@ -159,7 +162,7 @@ export function useDashboardData() {
       // --- Avg metric value ---
       const { data: metricsWithData } = await supabase
         .from('metrics')
-        .select('id, name, unit, target_value, category')
+        .select('id, name, unit, target_value, current_value, category')
         .eq('organization_id', organizationId);
       const oracleConnection = readSmartConnectionResult();
       const hasPersistedOracleMetrics = (metricsWithData || []).some((metric: any) =>
@@ -174,6 +177,7 @@ export function useDashboardData() {
       const kpiHealthGrid: KPIHealthItem[] = [];
       const recentMetrics: DashboardStats['recentMetrics'] = [];
       let avgValue = 0;
+      let healthScoredCount = 0;
 
       if (metricsWithData && metricsWithData.length > 0) {
         const prioritizedMetrics = [...metricsWithData].sort((a: any, b: any) => {
@@ -226,7 +230,6 @@ export function useDashboardData() {
           ...recentMetricEntries.map(({ priority: _priority, ...metric }) => metric)
         );
 
-        const healthRatios: number[] = [];
         const rankedMetricsForDisplay = prioritizedMetrics
           .map((metric: any) => {
             const rawPoints = metricPointsById.get(metric.id) || [];
@@ -319,7 +322,6 @@ export function useDashboardData() {
               : null;
             const pctOfTarget = getMetricHealthRatio(metric.name, currentValue, target);
             const status: KPIHealthItem['status'] = pctOfTarget === null ? 'no-target' : pctOfTarget >= 90 ? 'on-track' : pctOfTarget >= 70 ? 'at-risk' : 'critical';
-            if (pctOfTarget !== null) healthRatios.push(pctOfTarget);
 
             // Only add to trend series if idx < 4
             if (idx < 4) {
@@ -367,9 +369,12 @@ export function useDashboardData() {
           })
         );
 
-        avgValue = healthRatios.length > 0
-          ? healthRatios.reduce((sum, value) => sum + value, 0) / healthRatios.length
-          : 0;
+        // Health covers every metric with a target, not just the ones charted above.
+        const health = summarizeHealth(
+          metricsWithData.map((metric: any) => ({ name: metric.name, current: metric.current_value, target: metric.target_value })),
+        );
+        avgValue = health.pct ?? 0;
+        healthScoredCount = health.count;
       }
 
       if (oraclePlatformMetrics.length > 0) {
@@ -436,6 +441,7 @@ export function useDashboardData() {
         activeAlerts: alertsCount || 0,
         completedActions: actionsCount || 0,
         avgMetricValue: avgValue,
+        healthScoredCount,
         activeAnomalies: anomaliesCount || 0,
         pendingRecommendations: pendingRecsCount || 0,
         completedForecasts: forecastsCount || 0,

@@ -138,7 +138,7 @@ export default function DashboardHome() {
   }
 
   // Only metrics with a real target and a clear better direction are scored.
-  const scoredCount = stats.kpiHealthGrid.filter((item) => item.healthPct !== null).length;
+  const scoredCount = stats.healthScoredCount;
   const healthLabel = scoredCount > 0 ? `${stats.avgMetricValue.toFixed(0)}%` : '—';
 
   const dedupedRecentAlerts = stats.recentAlerts.reduce<Array<(typeof stats.recentAlerts[number]) & { repeatCount: number }>>((acc, alert) => {
