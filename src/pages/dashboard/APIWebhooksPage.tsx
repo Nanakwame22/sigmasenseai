@@ -10,7 +10,9 @@ import { fetchOrgMembership } from '../../lib/activeOrganization';
 interface APIKey {
   id: string;
   name: string;
-  key_value: string;
+  /** Only keys made before hashing; new keys are never stored. */
+  key_value: string | null;
+  key_hint?: string | null;
   permissions: string[];
   status: string;
   last_used_at: string | null;
@@ -61,9 +63,12 @@ export default function APIWebhooksPage() {
 
   const [apiFormData, setApiFormData] = useState({
     name: '',
-    permissions: [] as string[],
+    permissions: ['write:metrics'] as string[],
     expires_at: ''
   });
+  // Shown once after creation; never stored in plain text.
+  const [createdKey, setCreatedKey] = useState<string | null>(null);
+  const ingestUrl = `${import.meta.env.VITE_PUBLIC_SUPABASE_URL}/functions/v1/ingest-readings`;
 
   const [webhookFormData, setWebhookFormData] = useState({
     name: '',
@@ -73,7 +78,8 @@ export default function APIWebhooksPage() {
     timeout: 30
   });
 
-  const availablePermissions = ['read:metrics', 'write:metrics', 'read:alerts', 'write:alerts', 'read:projects', 'write:projects'];
+  // Only permission the API checks today: sending readings.
+  const availablePermissions = ['write:metrics'];
   const availableEvents = ['metric.created', 'metric.updated', 'alert.triggered', 'project.completed', 'data.synced'];
 
   useEffect(() => {
@@ -147,7 +153,6 @@ export default function APIWebhooksPage() {
     return out;
   };
 
-  const generateAPIKey = () => 'sk_' + randomToken(32);
 
   const generateSecret = () => 'whsec_' + randomToken(32);
 
@@ -160,26 +165,23 @@ export default function APIWebhooksPage() {
 
       if (!orgData) return;
 
-      const { error } = await supabase
-        .from('api_keys')
-        .insert([{
-          organization_id: orgData.organization_id,
-          name: apiFormData.name,
-          key_value: generateAPIKey(),
-          permissions: apiFormData.permissions,
-          status: 'active',
-          expires_at: apiFormData.expires_at || null,
-          created_by: user.id
-        }]);
+      // Created on the server: only a hash is kept, the key is shown once.
+      const { data, error } = await supabase.rpc('ss_create_api_key', {
+        p_org: orgData.organization_id,
+        p_name: apiFormData.name,
+        p_permissions: apiFormData.permissions.length ? apiFormData.permissions : ['write:metrics'],
+        p_expires_at: apiFormData.expires_at ? new Date(`${apiFormData.expires_at}T23:59:59`).toISOString() : null,
+      });
 
       if (error) throw error;
 
       setShowAPIModal(false);
-      setApiFormData({ name: '', permissions: [], expires_at: '' });
+      setApiFormData({ name: '', permissions: ['write:metrics'], expires_at: '' });
+      setCreatedKey((data as { api_key: string }).api_key);
       fetchData();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error creating API key:', error);
-      addToast(planLimitMessage(error) ?? 'Could not create the API key', 'error', 6000);
+      addToast(planLimitMessage(error) ?? (error?.code === '42501' ? 'Only people who manage integrations can create API keys.' : 'Could not create the API key'), 'error', 6000);
     }
   };
 
@@ -365,6 +367,24 @@ export default function APIWebhooksPage() {
       {/* API Keys Tab */}
       {activeTab === 'api' && (
         <div className="space-y-4">
+          <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-6">
+            <h2 className="text-lg font-semibold text-gray-900">Send readings automatically</h2>
+            <p className="mt-1 text-sm text-gray-600">
+              Your system can post readings with an API key. They attach to metrics with the same name (new names become new metrics),
+              repeats of the same metric and time are skipped so retries are safe, and alerts, CPI checks and summaries use them on their next run.
+            </p>
+            <pre className="mt-4 overflow-x-auto rounded-lg bg-slate-900 p-4 text-xs leading-5 text-slate-100">{`curl -X POST ${ingestUrl} \\
+  -H "x-api-key: YOUR_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"readings":[{"metric":"ED Wait Time","value":42,"unit":"min","timestamp":"${new Date().toISOString().slice(0, 16)}:00Z"}]}'`}</pre>
+            <ul className="mt-3 space-y-1 text-xs text-gray-600">
+              <li><code>timestamp</code> is optional (defaults to the time of the request); use ISO 8601 with a time zone.</li>
+              <li>Up to 5,000 readings per request. Add <code>?dry_run=true</code> to check a request without saving it.</li>
+              <li>The reply lists readings added, duplicates skipped and any rows rejected, with the reason.</li>
+            </ul>
+            <button onClick={() => copyToClipboard(ingestUrl)} className="mt-3 text-sm font-semibold text-teal-700 hover:underline">Copy endpoint URL</button>
+          </div>
+
           {apiKeys.map((key) => (
             <div key={key.id} className="bg-white rounded-xl p-6 border border-gray-200">
               <div className="flex justify-between items-start mb-4">
@@ -372,10 +392,11 @@ export default function APIWebhooksPage() {
                   <h3 className="text-lg font-semibold text-gray-900">{key.name}</h3>
                   <div className="flex items-center gap-2 mt-2">
                     <code className="px-3 py-1 bg-gray-100 text-gray-800 rounded text-sm font-mono">
-                      {key.key_value}
+                      {key.key_value ?? `ssk_••••••••${key.key_hint ?? ''}`}
                     </code>
                     <button
-                      onClick={() => copyToClipboard(key.key_value)}
+                      hidden={!key.key_value}
+                      onClick={() => key.key_value && copyToClipboard(key.key_value)}
                       className="w-8 h-8 flex items-center justify-center text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
                     >
                       <i className="ri-file-copy-line"></i>
@@ -554,6 +575,22 @@ export default function APIWebhooksPage() {
         </div>
       )}
 
+      {createdKey && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true">
+          <div className="bg-white rounded-xl max-w-lg w-full p-6">
+            <h2 className="text-xl font-bold text-gray-900">Your new API key</h2>
+            <p className="mt-2 text-sm text-amber-800 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
+              Copy it now. For security SigmaSense keeps only a fingerprint, so it cannot show this key again.
+            </p>
+            <div className="mt-4 flex items-center gap-2">
+              <code className="flex-1 break-all rounded bg-gray-100 px-3 py-2 font-mono text-sm text-gray-900">{createdKey}</code>
+              <button onClick={() => copyToClipboard(createdKey)} className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50">Copy</button>
+            </div>
+            <button onClick={() => setCreatedKey(null)} className="mt-6 w-full rounded-lg bg-teal-600 px-6 py-3 font-medium text-white hover:bg-teal-700">I have saved it</button>
+          </div>
+        </div>
+      )}
+
       {/* API Key Modal */}
       {showAPIModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -592,7 +629,7 @@ export default function APIWebhooksPage() {
                         }}
                         className="rounded border-gray-300 text-teal-600 focus:ring-teal-500"
                       />
-                      <span className="text-sm text-gray-700">{perm}</span>
+                      <span className="text-sm text-gray-700">{perm} <span className="text-gray-500">— send readings to your metrics</span></span>
                     </label>
                   ))}
                 </div>
@@ -613,7 +650,7 @@ export default function APIWebhooksPage() {
                   type="button"
                   onClick={() => {
                     setShowAPIModal(false);
-                    setApiFormData({ name: '', permissions: [], expires_at: '' });
+                    setApiFormData({ name: '', permissions: ['write:metrics'], expires_at: '' });
                   }}
                   className="flex-1 px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors whitespace-nowrap"
                 >
