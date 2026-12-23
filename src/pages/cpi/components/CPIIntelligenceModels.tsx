@@ -22,7 +22,8 @@ interface CPIModel {
   name: string;
   icon: string;
   category: string;
-  accuracy: number;
+  /** Null for the built-in rule checks: no accuracy has been measured. */
+  accuracy: number | null;
   status: 'running' | 'training' | 'paused';
   last_run_at: string | null;
   predictions: string | null;
@@ -140,7 +141,28 @@ const autonomyConfig: Record<IntelligenceModelGovernanceAssessment['autonomyLeve
   },
 };
 
+// What each built-in entry actually is (see migration honest_cpi_models).
+const RULE_INFO: Record<string, string> = {
+  'ed-surge': 'Hourly rule · alerts at risk index 60+',
+  'lab-escalation': 'Hourly rule · alerts at risk index 50+',
+  readmission: 'Hourly rule · alerts at risk index 55+',
+  'bed-forecast': 'Monitor on the CPI page · no alerts',
+  'staffing-demand': 'Monitor on the CPI page · no alerts',
+};
+
 function assessModelGovernance(model: CPIModel, unackedAlertCount = 0) {
+  if (model.accuracy == null) {
+    // Rule-based checks: they raise alerts; people decide what to do.
+    return {
+      autonomyLevel: 'Advisory' as const,
+      label: 'Alerts only',
+      explanation: 'Raises alerts for people to act on. It never changes anything by itself.',
+      canAutoAct: false,
+      canRecommend: true,
+      reasons: ['A fixed rule with set thresholds, not a trained model.', 'No accuracy has been measured, so none is shown.'],
+      requiredControls: ['A person reviews and acknowledges each alert.'],
+    };
+  }
   return assessIntelligenceModelGovernance({
     status: model.status,
     reliability: model.accuracy,
@@ -207,8 +229,6 @@ function overlayLiveModelSignals(models: CPIModel[], metrics: MetricRecord[], me
   const bedsOccupied = getMetricBundle('Occupied Beds');
   const patientsPerNurse = getMetricBundle('Patients Per Nurse');
   const readmission = getMetricBundle('Readmission Risk');
-  const discharges = getMetricBundle('Discharges Pending');
-  const los = getMetricBundle('LOS Average Hours');
   const criticalLabs = getMetricBundle('Critical Labs Unacknowledged');
 
   const totalBeds = (bedsOccupied.current || 0) + (bedsAvailable.current || 0);
@@ -223,16 +243,11 @@ function overlayLiveModelSignals(models: CPIModel[], metrics: MetricRecord[], me
     });
 
     if (key === 'ed-surge') {
-      const risk = wait.current !== null && (wait.metric?.target_value ?? 30) > 0
-        ? Math.max(0, ((wait.current - (wait.metric?.target_value ?? 30)) / (wait.metric?.target_value ?? 30)) * 100)
-        : 0;
       return apply({
         predictions: wait.current !== null
           ? `ED wait time is ${formatMetricValue(wait.current, wait.metric?.unit)}${wait.previous !== null ? `, ${wait.current > wait.previous ? 'trending up' : 'trending down'}` : ''}.`
           : model.predictions,
-        impact: occupancyPct > 85 ? `Capacity tight at ${occupancyPct}% occupancy` : 'Throughput within operating range',
-        description: 'Monitors ED throughput using live wait-time and capacity signals from the imported healthcare KPI stream.',
-        features: ['ED Wait Time', 'Occupied Beds', 'Available Beds', 'Discharges Pending'],
+        impact: wait.current === null ? null : wait.current > (wait.metric?.target_value ?? 30) ? `Above the ${formatMetricValue(wait.metric?.target_value ?? 30, wait.metric?.unit)} target` : 'Within target',
       });
     }
 
@@ -240,11 +255,9 @@ function overlayLiveModelSignals(models: CPIModel[], metrics: MetricRecord[], me
       const riskValue = readmission.current ?? 0;
       return apply({
         predictions: readmission.current !== null
-          ? `Average readmission risk is ${formatMetricValue(readmission.current, readmission.metric?.unit)} against a ${formatMetricValue(readmission.metric?.target_value ?? 0.12, readmission.metric?.unit)} target.`
+          ? `Average readmission risk is ${formatMetricValue(readmission.current, readmission.metric?.unit)} ${readmission.metric?.target_value != null ? `against a ${formatMetricValue(readmission.metric.target_value, readmission.metric?.unit)} target` : '(no target set)'}.`
           : model.predictions,
-        impact: riskValue > 0.12 ? 'Intervention review recommended' : 'Within expected threshold',
-        description: 'Assesses readmission pressure using the imported risk KPI alongside discharge conditions.',
-        features: ['Readmission Risk', 'Discharges Pending', 'LOS Average Hours'],
+        impact: readmission.current === null || readmission.metric?.target_value == null ? null : riskValue > readmission.metric.target_value ? 'Above target' : 'Within target',
       });
     }
 
@@ -254,22 +267,17 @@ function overlayLiveModelSignals(models: CPIModel[], metrics: MetricRecord[], me
         predictions: criticalLabs.current !== null
           ? `${Math.round(backlog)} critical lab result${backlog === 1 ? '' : 's'} remain unacknowledged.`
           : model.predictions,
-        impact: backlog > 0 ? 'Escalation queue active' : 'No live lab backlog',
-        description: 'Tracks critical result acknowledgement risk from the imported lab backlog KPI.',
-        features: ['Critical Labs Unacknowledged', 'LOS Average Hours'],
+        impact: criticalLabs.current === null ? null : backlog > 0 ? 'Results waiting for acknowledgement' : 'No unacknowledged results',
       });
     }
 
     if (key === 'bed-forecast') {
       const available = bedsAvailable.current ?? 0;
-      const risk = available > 0 ? Math.max(0, (10 - available) * 8) : occupancyPct;
       return apply({
         predictions: bedsAvailable.current !== null
           ? `${formatMetricValue(bedsAvailable.current, bedsAvailable.metric?.unit)} available beds with ${occupancyPct}% occupancy.`
           : model.predictions,
-        impact: available < 8 ? 'Bed shortage risk building' : 'Capacity buffer intact',
-        description: 'Forecasts capacity strain using live available-bed, occupied-bed, and discharge backlog signals.',
-        features: ['Available Beds', 'Occupied Beds', 'Discharges Pending'],
+        impact: bedsAvailable.current === null ? null : available < (bedsAvailable.metric?.target_value ?? 10) ? 'Below the available-bed target' : 'At or above target',
       });
     }
 
@@ -279,21 +287,7 @@ function overlayLiveModelSignals(models: CPIModel[], metrics: MetricRecord[], me
         predictions: patientsPerNurse.current !== null
           ? `Patients per nurse is ${formatMetricValue(load, patientsPerNurse.metric?.unit)}${load > 4 ? ', above preferred range' : ', within preferred range'}.`
           : model.predictions,
-        impact: load > 5 ? 'Rebalancing may be needed' : 'Coverage stable',
-        description: 'Monitors staffing strain using the imported patients-per-nurse KPI and downstream discharge pressure.',
-        features: ['Patients Per Nurse', 'Discharges Pending', 'Available Beds'],
-      });
-    }
-
-    if (key === 'deterioration') {
-      const composite = ((criticalLabs.current || 0) * 10) + Math.max(0, (los.current || 0) - 24);
-      return apply({
-        predictions: composite > 12
-          ? 'Escalation patterns suggest a higher need for clinical surveillance across inpatient flow.'
-          : 'No elevated deterioration signal is visible from current inpatient and escalation indicators.',
-        impact: composite > 12 ? 'Closer clinical surveillance advised' : 'No elevated deterioration signal',
-        description: 'Infers deterioration surveillance needs from inpatient LOS friction and critical lab escalation backlog.',
-        features: ['LOS Average Hours', 'Critical Labs Unacknowledged'],
+        impact: patientsPerNurse.current === null ? null : load > (patientsPerNurse.metric?.target_value ?? 4) ? 'Above the patients-per-nurse target' : 'Within target',
       });
     }
 
@@ -509,12 +503,12 @@ function ModelCard({
                 {recentlyLearned && (
                   <span className="flex items-center space-x-1 text-xs px-1.5 py-0.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-full font-semibold whitespace-nowrap">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse inline-block"></span>
-                    <span>New learning</span>
+                    <span>Outcome recorded</span>
                   </span>
                 )}
                 {isSmart && (
                   <span className="text-xs px-1.5 py-0.5 bg-slate-100 text-slate-500 rounded-full font-medium whitespace-nowrap">
-                    <i className="ri-flashlight-line mr-1"></i>Edge Fn
+                    <i className="ri-flashlight-line mr-1"></i>Can run now
                   </span>
                 )}
                 <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold border whitespace-nowrap ${autonomy.badge}`}>
@@ -548,40 +542,31 @@ function ModelCard({
           </div>
         </div>
 
-          {/* Reliability bar */}
+          {/* How it works / reported accuracy */}
         <div className="mb-4">
-          <div className="flex items-center justify-between mb-1.5">
-            <div className="flex items-center space-x-2">
-              <span className="text-xs text-slate-500">
-                {isSmart ? 'Signal Reliability' : 'Derived Signal Strength'}
-              </span>
-              {model.prediction_confidence != null && (
-                <span className="text-xs text-slate-400">
-                  · {model.prediction_confidence.toFixed(1)}% confidence
-                </span>
-              )}
-            </div>
-            <span className="text-sm font-bold text-teal-600 tabular-nums">
-              {model.accuracy.toFixed(1)}%
-            </span>
-          </div>
-          <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-700 ${
-                model.accuracy >= 88 ? 'bg-gradient-to-r from-teal-400 to-teal-600'
-                : model.accuracy >= 80 ? 'bg-gradient-to-r from-amber-400 to-amber-500'
-                : 'bg-gradient-to-r from-rose-400 to-rose-500'
-              }`}
-              style={{ width: `${model.accuracy}%` }}
-            ></div>
-          </div>
+          {model.accuracy == null ? (
+            <p className="text-xs text-slate-500">
+              <i className="ri-git-branch-line mr-1 text-slate-400"></i>
+              {RULE_INFO[model.model_key] ?? 'Rule-based check'}
+            </p>
+          ) : (
+            <>
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-xs text-slate-500">Accuracy reported by your team</span>
+                <span className="text-sm font-bold text-teal-600 tabular-nums">{model.accuracy.toFixed(1)}%</span>
+              </div>
+              <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div className="h-full rounded-full bg-gradient-to-r from-teal-400 to-teal-600" style={{ width: `${Math.min(100, Math.max(0, model.accuracy))}%` }}></div>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Prediction */}
         <div className="flex items-start space-x-2 p-3 bg-slate-50 rounded-lg mb-3">
           <i className="ri-sparkling-2-line text-teal-500 text-sm mt-0.5 flex-shrink-0"></i>
           <p className="text-xs font-medium text-slate-700 leading-relaxed">
-            {model.predictions ?? 'No active prediction'}
+            {model.predictions ?? 'No recent reading yet'}
           </p>
         </div>
 
@@ -604,10 +589,9 @@ function ModelCard({
             {model.learn_count > 0 && (
               <span className="flex items-center space-x-1 text-emerald-600 font-medium">
                 <i className="ri-loop-left-line text-xs"></i>
-                <span>{model.learn_count} case{model.learn_count !== 1 ? 's' : ''} learned</span>
+                <span>{model.learn_count} resolved case{model.learn_count !== 1 ? 's' : ''}</span>
               </span>
             )}
-            <span>{model.run_count_today} runs today</span>
             <span>{tickLabel}</span>
           </div>
         </div>
@@ -679,7 +663,7 @@ function ModelCard({
                 {model.features.length > 0 && (
                   <>
                     <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                      Input Features
+                      Metrics used
                     </p>
                     <div className="flex flex-wrap gap-1.5 mb-4">
                       {model.features.map((f, i) => (
@@ -701,11 +685,11 @@ function ModelCard({
                     </div>
                     <div>
                       <p className="text-xs font-bold text-emerald-800">
-                        {model.learn_count} resolved case{model.learn_count !== 1 ? 's' : ''} learned
+                        {model.learn_count} resolved case{model.learn_count !== 1 ? 's' : ''} recorded
                       </p>
                       {model.last_learned_at && (
                         <p className="text-xs text-emerald-600 mt-0.5">
-                          Last fed {formatLastRun(model.last_learned_at)} via Decision Support
+                          Last recorded {formatLastRun(model.last_learned_at)} via Decision Support
                         </p>
                       )}
                     </div>
@@ -729,7 +713,7 @@ function ModelCard({
                         ) : (
                           <>
                             <i className={`${isSmart ? 'ri-flashlight-line' : 'ri-play-circle-line'} text-xs`}></i>
-                            <span>{isSmart ? 'Run Prediction Check' : 'Run Check Now'}</span>
+                            <span>Run Check Now</span>
                           </>
                         )}
                       </button>
@@ -761,7 +745,7 @@ function ModelCard({
                   {isSmart && !runResult && model.status === 'running' && (
                     <p className="text-xs text-slate-400 pl-0.5">
                       <i className="ri-information-line mr-1"></i>
-                      Calls a live edge check using current domain snapshots, feed state, and learned case history
+                      Runs the same check as the hourly schedule, on the latest readings
                     </p>
                   )}
 
@@ -840,13 +824,34 @@ export default function CPIIntelligenceModels() {
       let rows = data.map((r) => ({
         ...r,
         features: Array.isArray(r.features) ? r.features : [],
-        accuracy: parseFloat(r.accuracy),
+        accuracy: r.accuracy != null ? parseFloat(r.accuracy) : null,
         prediction_confidence: r.prediction_confidence != null
           ? parseFloat(r.prediction_confidence)
           : null,
         learn_count: r.learn_count ?? 0,
         last_learned_at: r.last_learned_at ?? null,
       })) as CPIModel[];
+
+      // "Last run" comes from what actually ran: the hourly checks record it
+      // per workflow, and the monitors are refreshed with the domain snapshots.
+      if (organizationId) {
+        const [{ data: wf }, { data: snaps }] = await Promise.all([
+          supabase.from('cpi_workflow_settings').select('workflow_id, last_run_at').eq('organization_id', organizationId),
+          supabase.from('cpi_domain_snapshots').select('domain_id, updated_at').eq('organization_id', organizationId),
+        ]);
+        const wfRun = new Map((wf ?? []).map((w) => [w.workflow_id as string, w.last_run_at as string | null]));
+        const snapRun = new Map((snaps ?? []).map((d) => [d.domain_id as string, d.updated_at as string | null]));
+        const source: Record<string, string | null | undefined> = {
+          'ed-surge': wfRun.get('ed-surge-check'),
+          'lab-escalation': wfRun.get('lab-escalation'),
+          readmission: wfRun.get('readmission-nav'),
+          'bed-forecast': snapRun.get('beds'),
+          'staffing-demand': snapRun.get('staffing'),
+        };
+        const latest = (a: string | null | undefined, b: string | null | undefined) =>
+          !a ? b ?? null : !b ? a : new Date(a) > new Date(b) ? a : b;
+        rows = rows.map((m) => (m.model_key in source ? { ...m, last_run_at: latest(source[m.model_key], m.last_run_at) } : m));
+      }
 
       if (organizationId) {
         const { data: metricRows, error: metricsError } = await supabase
@@ -1017,7 +1022,7 @@ export default function CPIIntelligenceModels() {
           alert_fired: false,
           message: model.predictions ?? 'Model check completed using the latest healthcare KPI inputs.',
           display_metrics: [
-            { label: 'Accuracy', value: `${model.accuracy.toFixed(1)}%` },
+            { label: 'Accuracy', value: model.accuracy != null ? `${model.accuracy.toFixed(1)}% (reported)` : 'Not measured' },
             { label: 'Confidence', value: model.prediction_confidence != null ? `${model.prediction_confidence.toFixed(1)}%` : '—' },
           ],
         };
@@ -1095,11 +1100,8 @@ export default function CPIIntelligenceModels() {
   // ── Stats ────────────────────────────────────────────────────────────────
   const runningCount = models.filter((m) => m.status === 'running').length;
   const trainingCount = models.filter((m) => m.status === 'training').length;
-  const totalRunsToday = models.reduce((s, m) => s + m.run_count_today, 0);
-  const avgAccuracy = models.length > 0
-    ? (models.reduce((s, m) => s + m.accuracy, 0) / models.length).toFixed(1)
-    : '—';
-  const totalAlerts = models.reduce((s, m) => s + m.alert_count, 0);
+  const hourlyChecks = models.filter((m) => m.status === 'running' && ['ed-surge', 'lab-escalation', 'readmission'].includes(m.model_key)).length;
+  const monitorCount = models.filter((m) => m.status === 'running' && ['bed-forecast', 'staffing-demand'].includes(m.model_key)).length;
   const totalLearnCount = models.reduce((s, m) => s + m.learn_count, 0);
   const totalFeedAlerts = Object.values(unackedByCategory).reduce((s, n) => s + n, 0);
 
@@ -1108,9 +1110,9 @@ export default function CPIIntelligenceModels() {
       {/* Header */}
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Healthcare Intelligence Models</h2>
+          <h2 className="text-lg font-bold text-slate-900">Clinical Checks &amp; Monitors</h2>
           <p className="text-sm text-slate-500 mt-0.5">
-            Clinical prediction models aligned to live healthcare operations data
+            Rule-based checks that watch your live operations metrics and raise alerts for your team
           </p>
         </div>
         <div className="flex items-center space-x-2">
@@ -1133,7 +1135,7 @@ export default function CPIIntelligenceModels() {
           )}
           <div className="flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-50 border border-emerald-100 rounded-lg">
             <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
-            <span className="text-xs font-semibold text-emerald-700">{runningCount} models live</span>
+            <span className="text-xs font-semibold text-emerald-700">{runningCount} active</span>
           </div>
           {totalFeedAlerts > 0 && (
             <div className="flex items-center space-x-1.5 px-3 py-1.5 bg-rose-50 border border-rose-200 rounded-lg">
@@ -1141,9 +1143,6 @@ export default function CPIIntelligenceModels() {
               <span className="text-xs font-bold text-rose-700">{totalFeedAlerts} feed alert{totalFeedAlerts !== 1 ? 's' : ''}</span>
             </div>
           )}
-          <div className="px-3 py-1.5 bg-slate-50 border border-slate-100 rounded-lg">
-            <span className="text-xs font-semibold text-slate-600 tabular-nums">{totalRunsToday.toLocaleString()} runs today</span>
-          </div>
           <button
             onClick={() => setShowAddModal(true)}
             className="flex items-center space-x-1.5 px-3 py-1.5 bg-teal-600 text-white text-xs font-semibold rounded-lg hover:bg-teal-700 transition-colors cursor-pointer whitespace-nowrap"
@@ -1158,15 +1157,10 @@ export default function CPIIntelligenceModels() {
       {!loading && models.length > 0 && (
         <div className="grid grid-cols-4 gap-3 mb-6">
           {[
-            { label: 'Avg Accuracy',     value: `${avgAccuracy}%`,                  icon: 'ri-line-chart-line',   color: 'text-teal-600' },
-            { label: 'Models Running',   value: String(runningCount),               icon: 'ri-cpu-line',          color: 'text-emerald-600' },
-            { label: 'Total Runs Today', value: totalRunsToday.toLocaleString(),    icon: 'ri-loop-right-line',   color: 'text-slate-700' },
-            {
-              label: totalLearnCount > 0 ? 'Cases Learned' : 'Active Alerts',
-              value: String(totalLearnCount > 0 ? totalLearnCount : totalAlerts),
-              icon: totalLearnCount > 0 ? 'ri-loop-left-line' : 'ri-alarm-warning-line',
-              color: totalLearnCount > 0 ? 'text-emerald-600' : (totalAlerts > 0 ? 'text-rose-500' : 'text-slate-400'),
-            },
+            { label: 'Hourly Checks On', value: String(hourlyChecks),               icon: 'ri-time-line',         color: 'text-teal-600' },
+            { label: 'Monitors',         value: String(monitorCount),               icon: 'ri-dashboard-3-line',  color: 'text-emerald-600' },
+            { label: 'Alerts Waiting',   value: String(totalFeedAlerts),            icon: 'ri-alarm-warning-line', color: totalFeedAlerts > 0 ? 'text-rose-500' : 'text-slate-400' },
+            { label: 'Resolved Cases',   value: String(totalLearnCount),            icon: 'ri-loop-left-line',    color: 'text-slate-700' },
           ].map((stat, i) => (
             <div key={i} className="bg-white rounded-xl border border-slate-100 px-4 py-3 flex items-center space-x-3">
               <div className="w-8 h-8 flex items-center justify-center bg-slate-50 rounded-lg">
@@ -1222,8 +1216,7 @@ export default function CPIIntelligenceModels() {
         <div className="mt-4 flex items-center space-x-2 px-4 py-2.5 bg-teal-50 border border-teal-100 rounded-xl">
           <div className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse flex-shrink-0"></div>
           <p className="text-xs text-teal-700">
-            <strong>Live monitoring active</strong> — <strong>ED Surge</strong>, <strong>Lab Escalation</strong>, and <strong>Readmission</strong> invoke dedicated Supabase edge checks that recompute from live domain snapshots, feed pressure, and learned case history. The remaining cards are explicitly <strong>derived</strong> from the imported healthcare KPI layer rather than separate predictive services.
-            All cards receive real-time alert badges from the feed, refresh against the latest operational metrics, and incorporate resolved decision cases as feedback through the full Sense → Analyze → Decide → Act → <strong>Learn</strong> loop.
+            <strong>How these work:</strong> the <strong>ED Surge</strong>, <strong>Lab Escalation</strong> and <strong>Readmission</strong> checks are fixed rules. They run every hour on readings from the last 24 hours and raise an alert in the Real-Time Feed when a risk index passes its threshold; <em>Run Check Now</em> runs the same rule straight away. The two monitors score the latest readings for the Command Center and do not raise alerts. None of these are trained models, and none change anything by themselves.
           </p>
         </div>
       )}

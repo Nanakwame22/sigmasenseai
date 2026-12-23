@@ -153,7 +153,8 @@ interface FormState {
   customCategory: string;
   icon: string;
   status: 'running' | 'training' | 'paused';
-  accuracy: number;
+  /** Only if the team has measured it; blank otherwise. */
+  accuracy: string;
   prediction_confidence: string;
   description: string;
   predictions: string;
@@ -168,7 +169,7 @@ const INITIAL_FORM: FormState = {
   customCategory: '',
   icon: 'ri-brain-line',
   status: 'training',
-  accuracy: 75,
+  accuracy: '',
   prediction_confidence: '',
   description: '',
   predictions: '',
@@ -224,7 +225,7 @@ export default function AddModelModal({ onClose, onAdded }: AddModelModalProps) 
       category: resolvedCategory,
       icon: form.icon,
       status: form.status,
-      accuracy: form.accuracy,
+      accuracy: form.accuracy.trim() === '' ? null : Math.min(100, Math.max(0, parseFloat(form.accuracy))),
       prediction_confidence: form.prediction_confidence
         ? parseFloat(form.prediction_confidence)
         : null,
@@ -394,24 +395,18 @@ export default function AddModelModal({ onClose, onAdded }: AddModelModalProps) 
 
                   {/* Accuracy */}
                   <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <label className="text-xs font-semibold text-slate-600">Initial Accuracy</label>
-                      <span className={`text-sm font-bold tabular-nums ${
-                        form.accuracy >= 88 ? 'text-teal-600' : form.accuracy >= 80 ? 'text-amber-600' : 'text-rose-500'
-                      }`}>{form.accuracy.toFixed(1)}%</span>
-                    </div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">Measured Accuracy <span className="font-normal text-slate-400">(optional, %)</span></label>
                     <input
-                      type="range"
-                      min={60}
-                      max={99}
-                      step={0.5}
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={0.1}
                       value={form.accuracy}
-                      onChange={(e) => set('accuracy', parseFloat(e.target.value))}
-                      className="w-full accent-teal-600 cursor-pointer"
+                      onChange={(e) => set('accuracy', e.target.value)}
+                      placeholder="Leave blank unless you have tested it"
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                     />
-                    <div className="flex justify-between text-xs text-slate-400 mt-0.5">
-                      <span>60%</span><span>99%</span>
-                    </div>
+                    <p className="text-xs text-slate-400 mt-1">Shown on the card as accuracy reported by your team.</p>
                   </div>
 
                   {/* Prediction Confidence */}

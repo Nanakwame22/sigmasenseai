@@ -218,10 +218,10 @@ function calculateLearningFeedback(
             ? 'a cancelled linked action'
             : 'a linked action with early execution evidence';
 
-  const evidenceSummary = `${evidenceStrength.toLowerCase()} evidence from ${actionEvidence}, ${caseItem.signal_severity} signal pressure, and ${normalizedOutcome ? 'documented outcome notes' : 'minimal outcome notes'}.`;
+  const evidenceSummary = `${evidenceStrength} evidence from ${actionEvidence}, ${caseItem.signal_severity} signal pressure, and ${normalizedOutcome ? 'documented outcome notes' : 'minimal outcome notes'}.`;
   const previewText = outcomePositive
-    ? `Resolving this case will strengthen model reliability with ${evidenceStrength.toLowerCase()} execution evidence.`
-    : `Resolving this case will reduce model reliability where ${evidenceStrength.toLowerCase()} evidence shows the intervention did not hold.`;
+    ? 'Resolving this case records that the response worked.'
+    : 'Resolving this case records that the response did not hold.';
 
   return {
     delta,
@@ -657,11 +657,11 @@ function LogCaseModal({ onClose, onSaved, onTrackedCaseSaved }: LogCaseModalProp
 
 /** Maps role_icon → model_keys that benefit from that role's outcome data */
 const ROLE_MODEL_MAP: Record<string, string[]> = {
-  'ri-nurse-line':       ['deterioration', 'readmission'],
+  'ri-nurse-line':       ['readmission', 'staffing-demand'],
   'ri-hotel-bed-line':   ['bed-forecast', 'ed-surge'],
-  'ri-test-tube-line':   ['lab-bottleneck'],
+  'ri-test-tube-line':   ['lab-escalation'],
   'ri-door-open-line':   ['readmission', 'bed-forecast'],
-  'ri-stethoscope-line': ['deterioration', 'readmission', 'ed-surge'],
+  'ri-stethoscope-line': ['readmission', 'ed-surge'],
   'ri-capsule-line':     ['readmission'],
   'ri-user-line':        ['readmission'],
 };
@@ -675,22 +675,18 @@ const TAG_MODEL_MAP: Record<string, string> = {
   surge:           'ed-surge',
   ed:              'ed-surge',
   emergency:       'ed-surge',
-  lab:             'lab-bottleneck',
-  test:            'lab-bottleneck',
-  deterioration:   'deterioration',
-  'rapid-response': 'deterioration',
-  vital:           'deterioration',
+  lab:             'lab-escalation',
+  test:            'lab-escalation',
   readmission:     'readmission',
   discharge:       'readmission',
 };
 
 const MODEL_KEY_NAMES: Record<string, string> = {
-  'deterioration':   'Patient Deterioration Detection',
-  'lab-bottleneck':  'Lab Bottleneck Prediction',
-  'bed-forecast':    'Capacity & Bed Forecast',
-  'staffing-demand': 'Staffing Demand Model',
-  'ed-surge':        'ED Surge Prediction',
-  'readmission':     'Readmission Risk Scoring',
+  'lab-escalation':  'Critical Lab Escalation Check',
+  'bed-forecast':    'Bed Availability Monitor',
+  'staffing-demand': 'Nurse Staffing Monitor',
+  'ed-surge':        'ED Surge Check',
+  'readmission':     'Readmission Risk Check',
 };
 
 function getTargetModels(c: DecisionCase): string[] {
@@ -731,7 +727,7 @@ function ResolveModal({ caseItem, linkedAction, onClose, onSaved, onFed }: Resol
     if (learnIdx !== -1) {
       updatedSteps[learnIdx] = {
         stage: 'Learn',
-        description: `Outcome fed to ${targetKeys.length} model(s): ${targetNames.join(', ')} — ${learningFeedback.evidenceStrength.toLowerCase()} evidence, reliability ${learningFeedback.delta >= 0 ? '+' : ''}${learningFeedback.delta}% applied`,
+        description: `Outcome recorded against ${targetNames.join(', ')} (${learningFeedback.evidenceStrength.toLowerCase()} evidence). Review these outcomes when you adjust check thresholds.`,
         automated: true,
       };
     }
@@ -819,7 +815,7 @@ function ResolveModal({ caseItem, linkedAction, onClose, onSaved, onFed }: Resol
           <div className="p-3 bg-emerald-50 border border-emerald-100 rounded-lg">
             <div className="flex items-center space-x-2 mb-1.5">
               <i className="ri-loop-left-line text-emerald-600 text-sm"></i>
-              <p className="text-xs font-semibold text-emerald-700">Learn stage — auto-feeds {targetKeys.length} model{targetKeys.length !== 1 ? 's' : ''}</p>
+              <p className="text-xs font-semibold text-emerald-700">Learn stage: the outcome is recorded against {targetKeys.length} check{targetKeys.length !== 1 ? 's' : ''}</p>
             </div>
             <div className="flex flex-wrap gap-1">
               {targetNames.map(name => (
@@ -832,7 +828,7 @@ function ResolveModal({ caseItem, linkedAction, onClose, onSaved, onFed }: Resol
               {learningFeedback.previewText}
             </p>
             <p className="text-xs text-emerald-700/80 mt-1">
-              {learningFeedback.evidenceSummary} Reliability {learningFeedback.delta >= 0 ? '+' : ''}{learningFeedback.delta}%.
+              {learningFeedback.evidenceSummary} The checks are fixed rules, so this does not change how they score.
             </p>
           </div>
 
@@ -878,9 +874,9 @@ function LearnFeedBanner({ modelNames, feedback, onDismiss }: LearnFeedBannerPro
         <i className="ri-loop-left-line text-emerald-600"></i>
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-bold text-emerald-800">Learning fed to Intelligence Models</p>
+        <p className="text-sm font-bold text-emerald-800">Outcome recorded</p>
         <p className="text-xs text-emerald-700 mt-0.5">
-          {feedback.evidenceStrength} reliability feedback applied for:&nbsp;
+          {feedback.evidenceStrength} evidence recorded against:&nbsp;
           <span className="font-semibold">{modelNames.join(', ')}</span>
         </p>
         <p className="text-xs text-emerald-700/80 mt-1">{feedback.evidenceSummary}</p>
@@ -1379,7 +1375,7 @@ export default function WorkflowDecisionSupport() {
                     {/* Target models chip row for active cases */}
                     {c.status === 'active' && (
                       <div className="mt-3 pt-3 border-t border-brand-100">
-                        <p className="text-xs text-brand-400 mb-1.5">Will feed learning data to:</p>
+                        <p className="text-xs text-brand-400 mb-1.5">Outcome will be recorded against:</p>
                         <div className="flex flex-wrap gap-1">
                           {getTargetModels(c).map(key => (
                             <span key={key} className="text-xs px-2 py-0.5 bg-emerald-50 border border-emerald-100 text-emerald-700 rounded-full font-medium whitespace-nowrap">

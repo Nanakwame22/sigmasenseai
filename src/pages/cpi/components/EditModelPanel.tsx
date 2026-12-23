@@ -178,7 +178,7 @@ export default function EditModelPanel({ model, onSave, onCancel }: EditModelPan
             type="text"
             value={predictions}
             onChange={(e) => setPredictions(e.target.value)}
-            placeholder="e.g. 3 patients — deterioration risk score &gt; 7.5"
+            placeholder="e.g. ED wait time is 48 min, trending up"
             className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-teal-300 focus:border-teal-300 bg-white text-slate-700 placeholder-slate-400"
           />
         </div>
