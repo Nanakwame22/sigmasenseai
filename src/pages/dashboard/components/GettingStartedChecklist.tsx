@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../contexts/AuthContext';
+import { planLimitMessage } from '../../../contexts/PlanContext';
+import { addToast } from '../../../hooks/useToast';
 
 /**
  * First-run checklist on the dashboard home. Each step ticks itself off from
@@ -39,9 +41,14 @@ function writeHidden(key: string) {
   }
 }
 
-async function countRows(table: string, column: string, value: string) {
-  const { count, error } = await supabase.from(table).select('id', { count: 'exact', head: true }).eq(column, value);
-  return error ? 0 : count ?? 0;
+interface OnboardingStatus {
+  data_sources: number;
+  metrics: number;
+  projects: number;
+  alert_preferences: number;
+  members: number;
+  invitations: number;
+  sample_loaded: boolean;
 }
 
 export default function GettingStartedChecklist() {
@@ -49,6 +56,8 @@ export default function GettingStartedChecklist() {
   const storageKey = organizationId && user ? hiddenKey(organizationId, user.id) : null;
   const [hidden, setHidden] = useState(() => (storageKey ? readHidden(storageKey) : false));
   const [steps, setSteps] = useState<Step[] | null>(null);
+  const [status, setStatus] = useState<OnboardingStatus | null>(null);
+  const [sampleBusy, setSampleBusy] = useState<'load' | 'remove' | null>(null);
 
   const isAdmin = ADMIN_ROLES.has((userRole ?? '').toLowerCase());
 
@@ -59,20 +68,11 @@ export default function GettingStartedChecklist() {
   const load = useCallback(async () => {
     if (!organizationId || !user) return;
 
-    const [sources, uploads, metrics, projects, prefs, members, invites] = await Promise.all([
-      countRows('data_sources', 'organization_id', organizationId),
-      countRows('uploaded_files', 'organization_id', organizationId),
-      countRows('metrics', 'organization_id', organizationId),
-      countRows('dmaic_projects', 'organization_id', organizationId),
-      supabase
-        .from('alert_preferences')
-        .select('id', { count: 'exact', head: true })
-        .eq('organization_id', organizationId)
-        .eq('user_id', user.id)
-        .then(({ count }) => count ?? 0),
-      isAdmin ? countRows('user_organizations', 'organization_id', organizationId) : Promise.resolve(0),
-      isAdmin ? countRows('organization_invitations', 'organization_id', organizationId) : Promise.resolve(0),
-    ]);
+    // Counts ignore sample rows, so the demo never ticks steps off.
+    const { data, error } = await supabase.rpc('ss_onboarding_status', { p_org: organizationId });
+    if (error || !data) return;
+    const st = data as OnboardingStatus;
+    setStatus(st);
 
     const list: Step[] = [
       {
@@ -81,7 +81,7 @@ export default function GettingStartedChecklist() {
         detail: 'Upload a spreadsheet or connect a source so SigmaSense has something to measure.',
         to: '/dashboard/data-integration',
         action: 'Connect data',
-        done: sources + uploads > 0,
+        done: st.data_sources > 0,
       },
       {
         id: 'metric',
@@ -89,7 +89,7 @@ export default function GettingStartedChecklist() {
         detail: 'Pick a number that matters, like wait time or readmissions, and set a target.',
         to: '/dashboard/metrics',
         action: 'Add a metric',
-        done: metrics > 0,
+        done: st.metrics > 0,
       },
       {
         id: 'project',
@@ -98,7 +98,7 @@ export default function GettingStartedChecklist() {
         to: '/dashboard/dmaic',
         action: 'New project',
         alt: { to: '/dashboard/templates', label: 'Start from a template' },
-        done: projects > 0,
+        done: st.projects > 0,
       },
       {
         id: 'alerts',
@@ -106,7 +106,7 @@ export default function GettingStartedChecklist() {
         detail: 'Decide where alerts reach you: in the app, by email, SMS or Slack.',
         to: '/dashboard/alerts?settings=1',
         action: 'Set up alerts',
-        done: prefs > 0,
+        done: st.alert_preferences > 0,
       },
     ];
 
@@ -117,7 +117,7 @@ export default function GettingStartedChecklist() {
         detail: 'Improvement work goes faster with the people who own the process.',
         to: '/dashboard/team',
         action: 'Invite someone',
-        done: members > 1 || invites > 0,
+        done: st.members > 1 || st.invitations > 0,
       });
     }
 
@@ -135,7 +135,48 @@ export default function GettingStartedChecklist() {
     return () => window.removeEventListener('focus', onFocus);
   }, [load]);
 
-  if (hidden || !steps) return null;
+  const runSample = async (kind: 'load' | 'remove') => {
+    if (!organizationId || sampleBusy) return;
+    setSampleBusy(kind);
+    const { error } = await supabase.rpc(kind === 'load' ? 'ss_load_sample_data' : 'ss_remove_sample_data', {
+      p_org: organizationId,
+    });
+    if (error) {
+      setSampleBusy(null);
+      addToast(planLimitMessage(error) ?? error.message ?? 'Something went wrong. Please try again.', 'error');
+      return;
+    }
+    // Every widget on the page reads this data; a fresh load is the simplest way to show it.
+    window.location.reload();
+  };
+
+  const sampleStrip = status?.sample_loaded ? (
+    <section
+      aria-label="Sample data"
+      className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-5 py-4"
+    >
+      <i aria-hidden="true" className="ri-flask-line text-violet-700 text-lg hidden sm:block"></i>
+      <p className="flex-1 text-sm text-violet-950">
+        <span className="font-semibold">You're exploring sample data.</span> Five metrics and one project marked
+        "Sample" show how SigmaSense works. They don't count toward your setup steps.
+      </p>
+      {isAdmin && (
+        <button
+          type="button"
+          onClick={() => runSample('remove')}
+          disabled={!!sampleBusy}
+          className="self-start sm:self-auto h-10 px-4 rounded-full border border-violet-300 bg-white text-sm font-semibold text-violet-900 hover:bg-violet-100 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60 disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
+        >
+          {sampleBusy === 'remove' ? 'Removing…' : 'Remove sample data'}
+        </button>
+      )}
+    </section>
+  ) : null;
+
+  if (hidden || !steps) return sampleStrip;
+
+  // Offer the demo only to a workspace that has nothing of its own yet.
+  const offerSample = isAdmin && status && !status.sample_loaded && status.metrics === 0 && status.projects === 0;
 
   const doneCount = steps.filter((s) => s.done).length;
   const allDone = doneCount === steps.length;
@@ -149,6 +190,8 @@ export default function GettingStartedChecklist() {
 
   if (allDone) {
     return (
+      <>
+      {sampleStrip}
       <section
         aria-label="Getting started"
         className="flex flex-col sm:flex-row sm:items-center gap-4 bg-white rounded-2xl border border-emerald-200 shadow-[0_1px_2px_rgba(15,42,54,0.04)] p-5"
@@ -168,10 +211,13 @@ export default function GettingStartedChecklist() {
           Dismiss
         </button>
       </section>
+      </>
     );
   }
 
   return (
+    <>
+    {sampleStrip}
     <section
       aria-labelledby="getting-started-title"
       className="bg-white rounded-2xl border border-slate-200 shadow-[0_1px_2px_rgba(15,42,54,0.04)] p-5 sm:p-6"
@@ -260,6 +306,25 @@ export default function GettingStartedChecklist() {
           );
         })}
       </ol>
+
+      {offerSample && (
+        <div className="mt-5 flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl bg-slate-50 border border-slate-200 px-4 py-3.5">
+          <p className="flex-1 text-sm text-slate-600">
+            <span className="font-semibold text-[#0B1F29]">Want to look around first?</span> Load a sample emergency
+            department with 30 days of metrics and a DMAIC project. You can remove it in one click.
+          </p>
+          <button
+            type="button"
+            onClick={() => runSample('load')}
+            disabled={!!sampleBusy}
+            className="self-start sm:self-auto inline-flex items-center gap-1.5 h-10 px-4 rounded-full border border-slate-300 bg-white text-sm font-semibold text-[#0B1F29] hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60 disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500"
+          >
+            <i aria-hidden="true" className="ri-flask-line"></i>
+            {sampleBusy === 'load' ? 'Loading…' : 'Load sample data'}
+          </button>
+        </div>
+      )}
     </section>
+    </>
   );
 }
