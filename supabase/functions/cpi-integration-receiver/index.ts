@@ -6,6 +6,11 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
+async function sha256Hex(value: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 const supabase = createClient(
   Deno.env.get('SUPABASE_URL')!,
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -197,7 +202,7 @@ Deno.serve(async (req: Request) => {
     // this payload belongs to.
     const { data: configs } = await supabase
       .from('cpi_integration_configs')
-      .select('id, api_key, status, organization_id')
+      .select('id, api_key, api_key_hash, status, organization_id')
       .eq('integration_id', integrationId);
 
     if (!configs || configs.length === 0) {
@@ -207,7 +212,12 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const config = apiKey ? configs.find((c) => c.api_key === apiKey) : undefined;
+    // Keys are stored as SHA-256 hashes; compare the hash of the key sent.
+    // (A plain api_key column is still honoured for configs made before.)
+    const keyHash = apiKey ? await sha256Hex(apiKey) : null;
+    const config = apiKey
+      ? configs.find((c) => (c.api_key_hash && c.api_key_hash === keyHash) || (c.api_key && c.api_key === apiKey))
+      : undefined;
     if (!config) {
       return new Response(JSON.stringify({ error: 'Invalid API key' }), {
         status: 401,
@@ -271,13 +281,16 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // Record last test result
+    // Record the result. Real data (not a test ping) also marks the
+    // integration as receiving, which is what the Integrations page shows.
+    const now = new Date().toISOString();
     await supabase
       .from('cpi_integration_configs')
       .update({
-        last_test_at: new Date().toISOString(),
+        last_test_at: now,
         last_test_result: result,
-        updated_at: new Date().toISOString(),
+        updated_at: now,
+        ...(isTest ? {} : { status: 'connected', last_received_at: now }),
       })
       .eq('id', config.id);
 
@@ -287,7 +300,8 @@ Deno.serve(async (req: Request) => {
     });
 
   } catch (err) {
-    return new Response(JSON.stringify({ error: String(err) }), {
+    const message = err instanceof Error ? err.message : String(err);
+    return new Response(JSON.stringify({ error: message }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { scopeToActiveOrg } from '../../../lib/activeOrganization';
+import { useAuth } from '../../../contexts/AuthContext';
+import ConfirmDialog from '../../../components/common/ConfirmDialog';
+import { timeAgo } from '../../../hooks/useDataFreshness';
 
 interface Integration {
   id: string;
@@ -12,10 +15,12 @@ interface Integration {
 }
 
 interface IntegrationConfig {
-  api_key: string;
   status: string;
+  key_hint: string | null;
+  key_created_at: string | null;
   last_test_at: string | null;
   last_test_result: Record<string, unknown> | null;
+  last_received_at: string | null;
 }
 
 interface TestResult {
@@ -233,13 +238,20 @@ function CopyField({ label, value, secret }: { label: string; value: string; sec
 }
 
 export default function IntegrationConfigModal({ integration, onClose }: Props) {
+  const { organizationId } = useAuth();
   const [activeTab, setActiveTab] = useState<Tab>('endpoint');
   const [config, setConfig] = useState<IntegrationConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<TestResult | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
-  const [regenerating, setRegenerating] = useState(false);
+  // The plain key exists only here, right after setup or rotation. The
+  // database keeps a hash, so it can't be shown again later.
+  const [newKey, setNewKey] = useState<string | null>(null);
+  const [pastedKey, setPastedKey] = useState('');
+  const [settingUp, setSettingUp] = useState(false);
+  const [setupError, setSetupError] = useState<string | null>(null);
+  const [confirmRotate, setConfirmRotate] = useState(false);
 
   const payload = getSamplePayload(integration);
 
@@ -247,13 +259,12 @@ export default function IntegrationConfigModal({ integration, onClose }: Props) 
   const testUrl = `${EDGE_FN_BASE}?integration=${integration.id}&test=true`;
 
   const loadConfig = useCallback(async () => {
-    setLoading(true);
     const { data } = await scopeToActiveOrg(supabase
       .from('cpi_integration_configs')
-      .select('api_key, status, last_test_at, last_test_result'))
+      .select('status, key_hint, key_created_at, last_test_at, last_test_result, last_received_at'))
       .eq('integration_id', integration.id)
       .maybeSingle();
-    setConfig(data);
+    setConfig(data as IntegrationConfig | null);
     if (data?.last_test_result) {
       setTestResult(data.last_test_result as TestResult);
     }
@@ -264,8 +275,33 @@ export default function IntegrationConfigModal({ integration, onClose }: Props) 
     loadConfig();
   }, [loadConfig]);
 
+  /** Creates this organization's key, or replaces it when one exists. */
+  const createKey = async () => {
+    if (!organizationId) return;
+    setSettingUp(true);
+    setSetupError(null);
+    const { data, error } = await supabase.rpc('ss_setup_integration', {
+      p_org: organizationId,
+      p_integration_id: integration.id,
+    });
+    setSettingUp(false);
+    if (error || !data) {
+      setSetupError(error?.message ?? 'Could not create a key. Please try again.');
+      return;
+    }
+    setNewKey((data as { api_key: string }).api_key);
+    setTestResult(null);
+    setTestError(null);
+    setActiveTab('endpoint');
+    await loadConfig();
+  };
+
   const handleTest = async () => {
-    if (!config) return;
+    const key = newKey ?? pastedKey.trim();
+    if (!key) {
+      setTestError('Paste your API key above to send a test.');
+      return;
+    }
     setTesting(true);
     setTestError(null);
     setTestResult(null);
@@ -276,13 +312,13 @@ export default function IntegrationConfigModal({ integration, onClose }: Props) 
         method: 'POST',
         headers: {
           'Content-Type': isHL7 ? 'application/x-hl7-v2' : 'application/json',
-          'x-api-key': config.api_key,
+          'x-api-key': key,
         },
         body: payload.code,
       });
       if (!res.ok) {
         const err = await res.json() as { error?: string };
-        setTestError(err.error ?? `HTTP ${res.status}`);
+        setTestError(res.status === 401 ? 'That key does not match this integration. Check it, or rotate to get a new one.' : err.error ?? `HTTP ${res.status}`);
       } else {
         const result = await res.json() as TestResult;
         setTestResult(result);
@@ -293,19 +329,6 @@ export default function IntegrationConfigModal({ integration, onClose }: Props) 
     } finally {
       setTesting(false);
     }
-  };
-
-  const handleRegenerate = async () => {
-    setRegenerating(true);
-    const newKey = Array.from(crypto.getRandomValues(new Uint8Array(32)))
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('');
-    await scopeToActiveOrg(supabase
-      .from('cpi_integration_configs')
-      .update({ api_key: newKey, updated_at: new Date().toISOString() }))
-      .eq('integration_id', integration.id);
-    await loadConfig();
-    setRegenerating(false);
   };
 
   const tabs: { id: Tab; label: string; icon: string }[] = [
@@ -332,11 +355,11 @@ export default function IntegrationConfigModal({ integration, onClose }: Props) 
             <div>
               <div className="flex items-center space-x-2">
                 <h3 className="text-base font-bold text-slate-900">{integration.name}</h3>
-                {config && (
-                  <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${statusColor[config.status] ?? statusColor.pending}`}>
-                    {config.status.charAt(0).toUpperCase() + config.status.slice(1)}
-                  </span>
-                )}
+                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                  !config ? 'bg-slate-100 text-slate-600' : config.status === 'connected' ? statusColor.connected : statusColor.pending
+                }`}>
+                  {!config ? 'Not set up' : config.status === 'connected' ? 'Receiving data' : 'Waiting for data'}
+                </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">{integration.category} &bull; {integration.protocol}</p>
             </div>
@@ -350,7 +373,7 @@ export default function IntegrationConfigModal({ integration, onClose }: Props) 
         </div>
 
         {/* Tabs */}
-        <div className="flex items-center border-b border-slate-100 px-6">
+        <div className={`flex items-center border-b border-slate-100 px-6 ${!config ? 'hidden' : ''}`}>
           {tabs.map(tab => (
             <button
               key={tab.id}
@@ -374,7 +397,36 @@ export default function IntegrationConfigModal({ integration, onClose }: Props) 
               <i className="ri-loader-4-line animate-spin text-2xl text-teal-500"></i>
             </div>
           ) : !config ? (
-            <p className="text-sm text-slate-500">Could not load configuration.</p>
+            <div className="space-y-5">
+              <div>
+                <p className="text-base font-semibold text-slate-900">Connect {integration.name} to SigmaSense</p>
+                <p className="mt-1 text-sm text-slate-600 leading-relaxed">
+                  Setting up creates a private API key for your workspace. Your IT team adds it to {integration.name}, which then
+                  sends {integration.protocol} messages to SigmaSense. Readings update your dashboards, alerts and hourly CPI checks.
+                </p>
+              </div>
+              <ol className="space-y-2 text-sm text-slate-600">
+                {['Create the key here (you will see it once, so copy it somewhere safe).', 'Give the webhook address and key to your IT team or vendor.', 'Send a test, then wait for the first real message to arrive.'].map((step, i) => (
+                  <li key={i} className="flex items-start gap-3">
+                    <span className="w-5 h-5 flex-shrink-0 rounded-full bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center mt-0.5">{i + 1}</span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ol>
+              {setupError && (
+                <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-100 rounded-lg px-3 py-2">{setupError}</p>
+              )}
+              <button
+                type="button"
+                onClick={createKey}
+                disabled={settingUp}
+                className="w-full flex items-center justify-center gap-2 h-11 bg-slate-900 hover:bg-slate-700 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+              >
+                <i className={settingUp ? 'ri-loader-4-line animate-spin' : 'ri-key-2-line'}></i>
+                {settingUp ? 'Creating key…' : `Set up ${integration.name}`}
+              </button>
+              <p className="text-xs text-slate-500">Only owners, admins and people with integration permissions can set this up.</p>
+            </div>
           ) : (
             <>
               {activeTab === 'endpoint' && (
@@ -389,7 +441,29 @@ export default function IntegrationConfigModal({ integration, onClose }: Props) 
                   </div>
 
                   <CopyField label="Webhook Endpoint URL" value={webhookUrl} />
-                  <CopyField label="API Key" value={config.api_key} secret />
+                  {newKey ? (
+                    <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3">
+                      <p className="text-sm font-semibold text-amber-950">
+                        <i className="ri-error-warning-line mr-1.5" aria-hidden="true"></i>
+                        Copy this key now. You won't be able to see it again.
+                      </p>
+                      <CopyField label="API Key" value={newKey} />
+                    </div>
+                  ) : (
+                    <div>
+                      <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">API Key</p>
+                      <div className="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5">
+                        <span className="text-xs font-mono text-slate-700">•••• •••• {config.key_hint ?? '????'}</span>
+                        {config.key_created_at && <span className="ml-auto text-xs text-slate-400">created {timeAgo(config.key_created_at)}</span>}
+                      </div>
+                      <p className="mt-1.5 text-xs text-slate-500">Hidden for security. Lost it? Rotate to create a new one.</p>
+                    </div>
+                  )}
+                  <div className="text-xs text-slate-600">
+                    {config.last_received_at
+                      ? <span className="text-emerald-700 font-semibold">Last data received {timeAgo(config.last_received_at)}</span>
+                      : 'No data received yet. Once your system sends its first message, this will say when.'}
+                  </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-3">
@@ -414,14 +488,14 @@ export default function IntegrationConfigModal({ integration, onClose }: Props) 
                   </div>
 
                   <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                    <p className="text-xs text-slate-400">Rotate API key if it was exposed</p>
+                    <p className="text-xs text-slate-400">Rotate the key if it was lost or exposed</p>
                     <button
-                      onClick={handleRegenerate}
-                      disabled={regenerating}
+                      onClick={() => setConfirmRotate(true)}
+                      disabled={settingUp}
                       className="flex items-center space-x-1.5 px-3 py-1.5 bg-red-50 border border-red-100 text-red-600 text-xs font-semibold rounded-lg hover:bg-red-100 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                     >
-                      <i className={`text-xs ${regenerating ? 'ri-loader-4-line animate-spin' : 'ri-refresh-line'}`}></i>
-                      <span>{regenerating ? 'Rotating...' : 'Rotate Key'}</span>
+                      <i className={`text-xs ${settingUp ? 'ri-loader-4-line animate-spin' : 'ri-refresh-line'}`}></i>
+                      <span>{settingUp ? 'Rotating...' : 'Rotate Key'}</span>
                     </button>
                   </div>
                 </div>
@@ -472,7 +546,7 @@ export default function IntegrationConfigModal({ integration, onClose }: Props) 
 {`curl -X POST \\
   "${webhookUrl}" \\
   -H "Content-Type: ${payload.language === 'hl7' ? 'application/x-hl7-v2' : 'application/json'}" \\
-  -H "x-api-key: ${config.api_key.slice(0, 8)}..."`}
+  -H "x-api-key: YOUR_API_KEY"`}
                     </pre>
                   </div>
                 </div>
@@ -486,6 +560,24 @@ export default function IntegrationConfigModal({ integration, onClose }: Props) 
                       Sends the sample {integration.protocol} payload to the receiver endpoint with your API key. Validates parsing without writing to the database.
                     </p>
                   </div>
+
+                  {!newKey && (
+                    <div>
+                      <label htmlFor="test-api-key" className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                        Your API key
+                      </label>
+                      <input
+                        id="test-api-key"
+                        type="password"
+                        autoComplete="off"
+                        value={pastedKey}
+                        onChange={(e) => setPastedKey(e.target.value)}
+                        placeholder={`Key ending in ${config.key_hint ?? '…'}`}
+                        className="mt-1.5 w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      />
+                      <p className="mt-1 text-xs text-slate-500">Keys aren't stored in readable form, so paste it to test. It is only sent to the receiver.</p>
+                    </div>
+                  )}
 
                   <button
                     onClick={handleTest}
@@ -579,6 +671,15 @@ export default function IntegrationConfigModal({ integration, onClose }: Props) 
           )}
         </div>
       </div>
+      <ConfirmDialog
+        isOpen={confirmRotate}
+        title="Rotate this API key?"
+        message={`A new key replaces the current one straight away. ${integration.name} stops sending data until your IT team updates it with the new key.`}
+        confirmText="Rotate key"
+        confirmVariant="danger"
+        onConfirm={() => { setConfirmRotate(false); createKey(); }}
+        onCancel={() => setConfirmRotate(false)}
+      />
     </div>
   );
 }

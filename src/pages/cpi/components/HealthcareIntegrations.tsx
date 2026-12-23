@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../contexts/AuthContext';
@@ -9,6 +9,7 @@ import {
 } from '../../../services/oracleHealthSmart';
 import { syncOraclePlatformArtifacts } from '../../../services/oracleIngestionBridge';
 import { scopeToActiveOrg } from '../../../lib/activeOrganization';
+import { timeAgo } from '../../../hooks/useDataFreshness';
 
 interface DomainSnapshot {
   domain_id: string;
@@ -35,6 +36,7 @@ interface IntegrationConfigRow {
   integration_id: string;
   status: string | null;
   last_test_at: string | null;
+  last_received_at: string | null;
   last_test_result: {
     latency_ms?: number;
     message?: string;
@@ -133,85 +135,25 @@ const INTEGRATIONS: Integration[] = [
   },
 ];
 
-function deriveEventsPerMin(integration: Integration, snapshots: Record<string, DomainSnapshot>): number {
-  if (integration.domainIds.length === 0) return 0;
-  let total = integration.baseMins;
-  for (const dId of integration.domainIds) {
-    const snap = snapshots[dId];
-    if (!snap) continue;
-    if (dId === 'ed') {
-      const pts = parseInt(String(snap.metrics.current_patients ?? 0));
-      total += pts * 8;
-    } else if (dId === 'lab') {
-      const pending = parseInt(String(snap.metrics.pending_results ?? 0));
-      total += pending * 2;
-    } else if (dId === 'beds') {
-      const cq = parseInt(String(snap.metrics.cleaning_queue ?? 0));
-      const avail = parseInt(String(snap.metrics.available_beds ?? 0));
-      total += cq * 4 + avail * 2;
-    } else if (dId === 'staffing') {
-      const shifts = parseInt(String(snap.metrics.open_shifts ?? 0));
-      total += shifts * 2;
-    } else if (dId === 'inpatient') {
-      const transfers = parseInt(String(snap.metrics.pending_transfers ?? 0));
-      total += transfers * 12;
-    } else if (dId === 'discharge') {
-      const waiting = parseInt(String(snap.metrics.ready_waiting ?? 0));
-      total += waiting * 8;
-    } else if (dId === 'readmission') {
-      const high = parseInt(String(snap.metrics.high_risk_patients ?? 0));
-      total += high * 15;
-    } else if (dId === 'care') {
-      const updates = parseInt(String(snap.metrics.care_plan_updates ?? 0));
-      total += Math.floor(updates / 5);
-    }
-  }
-  if (integration.id === 'fhir-gateway') {
-    // Sum of all domain alerts * multiplier as proxy
-    total += Object.values(snapshots).reduce((s, sn) => s + (sn.alerts_count ?? 0) * 30, 0);
-  }
-  return total;
+type IntegrationStatus = 'connected' | 'pending' | 'not_set_up';
+
+const RECEIVING_WINDOW_MS = 24 * 3600_000;
+
+/**
+ * Status comes only from what the receiver recorded: set up or not, and
+ * whether real data arrived in the last 24 hours. (CPI snapshots are
+ * refreshed hourly by the scheduler, so they say nothing about a feed.)
+ */
+function deriveStatus(integration: Integration, configs: Record<string, IntegrationConfigRow>): IntegrationStatus {
+  const cfg = configs[integration.id];
+  if (!cfg) return 'not_set_up';
+  const recent = cfg.last_received_at && Date.now() - new Date(cfg.last_received_at).getTime() < RECEIVING_WINDOW_MS;
+  return cfg.status === 'connected' && recent ? 'connected' : 'pending';
 }
 
-function deriveStatus(
-  integration: Integration,
-  snapshots: Record<string, DomainSnapshot>,
-  configs: Record<string, IntegrationConfigRow>
-): 'connected' | 'syncing' | 'pending' {
-  const cfg = configs[integration.id];
-  if (!cfg) return integration.domainIds.length === 0 ? 'pending' : 'syncing';
-  if (cfg.status === 'connected') return 'connected';
-  if (cfg.status === 'syncing') return 'syncing';
-  if (cfg.status === 'pending') return 'pending';
-  const anySnap = integration.domainIds.some(d => snapshots[d]);
-  return anySnap ? 'connected' : 'pending';
-}
-
-function getLastSync(
-  integration: Integration,
-  snapshots: Record<string, DomainSnapshot>,
-  configs: Record<string, IntegrationConfigRow>
-): string {
-  const cfg = configs[integration.id];
-  if (cfg?.last_test_at) {
-    const diffSec = Math.floor((Date.now() - new Date(cfg.last_test_at).getTime()) / 1000);
-    if (diffSec < 60) return `${diffSec} seconds ago`;
-    const diffMin = Math.floor(diffSec / 60);
-    if (diffMin < 60) return `${diffMin} min ago`;
-    return `${Math.floor(diffMin / 60)}h ago`;
-  }
-  if (integration.domainIds.length === 0) return 'Pending setup';
-  const times = integration.domainIds
-    .map(d => snapshots[d]?.updated_at)
-    .filter(Boolean)
-    .map(t => new Date(t as string).getTime());
-  if (times.length === 0) return 'Unknown';
-  const mostRecent = Math.max(...times);
-  const diffSec = Math.floor((Date.now() - mostRecent) / 1000);
-  if (diffSec < 60) return `${diffSec} seconds ago`;
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} min ago`;
-  return `${Math.floor(diffMin / 60)}h ago`;
+function lastDataLabel(cfg: IntegrationConfigRow | undefined) {
+  if (!cfg) return '—';
+  return cfg.last_received_at ? timeAgo(cfg.last_received_at) : 'Never';
 }
 
 function getDomainMetricRows(integration: Integration, snapshots: Record<string, DomainSnapshot>): { label: string; value: string; positive?: boolean }[] {
@@ -251,21 +193,21 @@ function getDomainMetricRows(integration: Integration, snapshots: Record<string,
   return rows.slice(0, 3);
 }
 
-const statusConfig = {
+const statusConfig: Record<IntegrationStatus, { dot: string; badge: string; label: string }> = {
   connected: {
     dot: 'bg-emerald-500 animate-pulse',
     badge: 'bg-emerald-100 text-emerald-700',
-    label: 'Connected',
-  },
-  syncing: {
-    dot: 'bg-amber-500 animate-pulse',
-    badge: 'bg-amber-100 text-amber-700',
-    label: 'Syncing',
+    label: 'Receiving data',
   },
   pending: {
+    dot: 'bg-amber-400',
+    badge: 'bg-amber-50 text-amber-800',
+    label: 'Waiting for data',
+  },
+  not_set_up: {
     dot: 'bg-slate-300',
     badge: 'bg-slate-100 text-slate-600',
-    label: 'Pending',
+    label: 'Not set up',
   },
 };
 
@@ -273,13 +215,21 @@ export default function HealthcareIntegrations() {
   const { user, organizationId } = useAuth();
   const [snapshots, setSnapshots] = useState<Record<string, DomainSnapshot>>({});
   const [configs, setConfigs] = useState<Record<string, IntegrationConfigRow>>({});
+
+  // Re-read after setting up or rotating so the card shows the new status.
+  const refreshConfigs = async () => {
+    const { data: configRows } = await scopeToActiveOrg(supabase
+      .from('cpi_integration_configs')
+      .select('integration_id, status, last_test_at, last_test_result, last_received_at'));
+    const configMap: Record<string, IntegrationConfigRow> = {};
+    (configRows ?? []).forEach((row: IntegrationConfigRow) => { configMap[row.integration_id] = row; });
+    setConfigs(configMap);
+  };
   const [oracleConnection, setOracleConnection] = useState<OracleSmartConnectionResult | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [configuring, setConfiguring] = useState<Integration | null>(null);
   const [filter, setFilter] = useState<string>('all');
   const [loading, setLoading] = useState(true);
-  const [tickEventsPerMin, setTickEventsPerMin] = useState<Record<string, number>>({});
-  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -294,7 +244,7 @@ export default function HealthcareIntegrations() {
 
       const { data: configRows } = await scopeToActiveOrg(supabase
         .from('cpi_integration_configs')
-        .select('integration_id, status, last_test_at, last_test_result'));
+        .select('integration_id, status, last_test_at, last_test_result, last_received_at'));
       if (configRows) {
         const configMap: Record<string, IntegrationConfigRow> = {};
         configRows.forEach((row: IntegrationConfigRow) => { configMap[row.integration_id] = row; });
@@ -347,29 +297,12 @@ export default function HealthcareIntegrations() {
     });
   }, [organizationId, user?.id, oracleConnection?.connectedAt]);
 
-  // Refresh events/min deterministically from live domain signals
-  useEffect(() => {
-    if (Object.keys(snapshots).length === 0) return;
-    const base: Record<string, number> = {};
-    INTEGRATIONS.forEach(i => { base[i.id] = deriveEventsPerMin(i, snapshots); });
-    setTickEventsPerMin(base);
-
-    tickRef.current = setInterval(() => {
-      const next: Record<string, number> = {};
-      INTEGRATIONS.forEach(integration => {
-        next[integration.id] = deriveEventsPerMin(integration, snapshots);
-      });
-      setTickEventsPerMin(next);
-    }, 3500);
-
-    return () => { if (tickRef.current) clearInterval(tickRef.current); };
-  }, [snapshots]);
 
   const categories = ['all', ...Array.from(new Set(INTEGRATIONS.map(i => i.category)))];
   const filtered = filter === 'all' ? INTEGRATIONS : INTEGRATIONS.filter(i => i.category === filter);
 
-  const connectedCount = INTEGRATIONS.filter(i => deriveStatus(i, snapshots, configs) === 'connected').length;
-  const totalEventsPerMin = INTEGRATIONS.reduce((sum, i) => sum + (tickEventsPerMin[i.id] ?? 0), 0);
+  const connectedCount = INTEGRATIONS.filter(i => deriveStatus(i, configs) === 'connected').length;
+  const setUpCount = INTEGRATIONS.filter(i => configs[i.id]).length;
   const oracleSummary = oracleConnection
     ? oracleConnection.resources.slice(0, 4).map((resource) => {
         const total = typeof resource.total === 'number' ? `${resource.total} total` : 'total unavailable';
@@ -405,16 +338,12 @@ export default function HealthcareIntegrations() {
           <p className="text-sm text-slate-500 mt-0.5">Connector health, interoperability status, and recent sync telemetry across clinical systems</p>
         </div>
         <div className="flex items-center space-x-3">
-          <div className="flex items-center space-x-2 px-3 py-1.5 bg-emerald-50 border border-emerald-100 rounded-lg">
-            <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
-            <span className="text-xs font-semibold text-emerald-700">{connectedCount} active</span>
+          <div className={`flex items-center space-x-2 px-3 py-1.5 border rounded-lg ${connectedCount > 0 ? 'bg-emerald-50 border-emerald-100' : 'bg-slate-50 border-slate-100'}`}>
+            <div className={`w-2 h-2 rounded-full ${connectedCount > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`}></div>
+            <span className={`text-xs font-semibold ${connectedCount > 0 ? 'text-emerald-700' : 'text-slate-600'}`}>{connectedCount} receiving data</span>
           </div>
           <div className="px-3 py-1.5 bg-slate-50 border border-slate-100 rounded-lg">
-            <span className="text-xs font-semibold text-slate-600 tabular-nums">{totalEventsPerMin.toLocaleString()} events/min</span>
-          </div>
-          <div className="flex items-center space-x-1.5 px-3 py-1.5 bg-teal-50 border border-teal-100 rounded-lg">
-            <i className="ri-database-2-line text-xs text-teal-600"></i>
-            <span className="text-xs font-semibold text-teal-700">Live</span>
+            <span className="text-xs font-semibold text-slate-600 tabular-nums">{setUpCount} of {INTEGRATIONS.length} set up</span>
           </div>
         </div>
       </div>
@@ -496,15 +425,12 @@ export default function HealthcareIntegrations() {
             {/* Sources */}
             <div className="space-y-2">
               {INTEGRATIONS.filter(i => ['ehr-epic', 'ehr-cerner', 'lab-lis', 'bed-mgmt', 'adt-real'].includes(i.id)).map((intg) => {
-                const st = deriveStatus(intg, snapshots, configs);
-                const dotColor = st === 'connected' ? 'bg-emerald-400 animate-pulse' : st === 'syncing' ? 'bg-amber-400 animate-pulse' : 'bg-slate-500';
+                const st = deriveStatus(intg, configs);
+                const dotColor = st === 'connected' ? 'bg-emerald-400 animate-pulse' : st === 'pending' ? 'bg-amber-400' : 'bg-slate-500';
                 return (
                   <div key={intg.id} className="flex items-center space-x-2 px-3 py-1.5 bg-white/8 border border-white/10 rounded-lg">
                     <div className={`w-1.5 h-1.5 rounded-full ${dotColor}`}></div>
                     <span className="text-xs text-white/70 whitespace-nowrap">{intg.name}</span>
-                    {tickEventsPerMin[intg.id] != null && (
-                      <span className="text-xs text-white/30 tabular-nums ml-1">{tickEventsPerMin[intg.id]}/m</span>
-                    )}
                   </div>
                 );
               })}
@@ -531,7 +457,7 @@ export default function HealthcareIntegrations() {
                 <i className="ri-heart-pulse-line text-white text-2xl mb-1"></i>
                 <span className="text-white text-xs font-bold">CPI Core</span>
                 <span className="text-white/60 text-xs">Intelligence</span>
-                <span className="text-teal-200 text-xs font-bold tabular-nums mt-0.5">{totalEventsPerMin.toLocaleString()}/m</span>
+                <span className="text-teal-200 text-xs font-bold tabular-nums mt-0.5">{connectedCount} live feed{connectedCount === 1 ? '' : 's'}</span>
               </div>
             </div>
 
@@ -598,11 +524,9 @@ export default function HealthcareIntegrations() {
       {/* Integration grid */}
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
         {filtered.map((integration) => {
-          const status = deriveStatus(integration, snapshots, configs);
+          const status = deriveStatus(integration, configs);
           const cfg = statusConfig[status];
           const isSelected = selected === integration.id;
-          const evPerMin = tickEventsPerMin[integration.id] ?? 0;
-          const lastSync = getLastSync(integration, snapshots, configs);
           const metricRows = getDomainMetricRows(integration, snapshots);
           const config = configs[integration.id];
           const latency = config?.last_test_result?.latency_ms;
@@ -643,14 +567,12 @@ export default function HealthcareIntegrations() {
                     <span className="text-xs font-semibold text-slate-700">{integration.protocol}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-400">Events/min</span>
-                    <span className={`text-xs font-bold tabular-nums ${evPerMin > 0 ? 'text-teal-600' : 'text-slate-400'}`}>
-                      {evPerMin > 0 ? evPerMin.toLocaleString() : '—'}
-                    </span>
+                    <span className="text-xs text-slate-400">Last data</span>
+                    <span className={`text-xs ${status === 'connected' ? 'font-semibold text-emerald-700' : 'text-slate-500'}`}>{lastDataLabel(config)}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-400">Last sync</span>
-                    <span className="text-xs text-slate-500">{lastSync}</span>
+                    <span className="text-xs text-slate-400">Last test</span>
+                    <span className="text-xs text-slate-500">{config?.last_test_at ? timeAgo(config.last_test_at) : '—'}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">Latency</span>
@@ -684,9 +606,9 @@ export default function HealthcareIntegrations() {
                         <div className="flex items-center justify-between">
                           <span className="text-xs text-slate-500">Config status</span>
                           <span className={`text-xs font-semibold ${
-                            oracleIsLive || status === 'connected' ? 'text-emerald-600' : status === 'syncing' ? 'text-amber-600' : 'text-slate-500'
+                            oracleIsLive || status === 'connected' ? 'text-emerald-600' : status === 'pending' ? 'text-amber-700' : 'text-slate-500'
                           }`}>
-                            {oracleIsLive ? 'connected' : config?.status ?? status}
+                            {oracleIsLive ? 'Oracle sandbox live' : statusConfig[status].label}
                           </span>
                         </div>
                         {lastMessage && (
@@ -698,8 +620,8 @@ export default function HealthcareIntegrations() {
                       onClick={(e) => { e.stopPropagation(); setConfiguring(integration); }}
                       className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 bg-slate-900 text-white text-xs font-semibold rounded-lg hover:bg-slate-700 transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      <i className="ri-settings-3-line text-xs"></i>
-                      <span>Configure Integration</span>
+                      <i className={`${config ? 'ri-settings-3-line' : 'ri-key-2-line'} text-xs`}></i>
+                      <span>{config ? 'Manage integration' : 'Set up integration'}</span>
                     </button>
                   </div>
                 )}
@@ -712,7 +634,7 @@ export default function HealthcareIntegrations() {
       {configuring && (
         <IntegrationConfigModal
           integration={configuring}
-          onClose={() => setConfiguring(null)}
+          onClose={() => { setConfiguring(null); refreshConfigs(); }}
         />
       )}
     </div>
