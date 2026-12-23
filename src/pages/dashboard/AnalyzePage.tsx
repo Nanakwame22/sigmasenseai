@@ -86,6 +86,22 @@ interface TrackerItem {
   selected: boolean;
 }
 
+interface SimulationResult {
+  key: string;
+  baseline: number;
+  predicted: number;
+  changePct: number;
+  monteCarlo: null | {
+    runs: number;
+    p10: number;
+    p50: number;
+    p90: number;
+    chanceUp: number;
+    histogram: Array<{ from: number; to: number; count: number }>;
+  };
+  contributions: Array<{ variable: string; currentValue: number; changePct: number; effect: number }>;
+}
+
 interface MetricOption {
   id: string;
   name: string;
@@ -107,6 +123,10 @@ const AnalyzePage = () => {
   );
   const [selectedDataset, setSelectedDataset] = useState('Recent Metric History');
   const [outcomeVariable, setOutcomeVariable] = useState('');
+  // What-if lab: % change per driver, optional Monte Carlo, last run result.
+  const [driverChanges, setDriverChanges] = useState<Record<string, number>>({});
+  const [useMonteCarlo, setUseMonteCarlo] = useState(true);
+  const [simResult, setSimResult] = useState<SimulationResult | null>(null);
   const [modelType, setModelType] = useState('Linear Regression');
   const [showAIPanel, setShowAIPanel] = useState(false);
   const [activeTab, setActiveTab] = useState('residual');
@@ -332,10 +352,79 @@ const AnalyzePage = () => {
   const primaryDrivers = topDrivers.filter((row) => row.impactLevel === 'High');
   const simulationBaseline = outcomeMetric?.values.at(-1) || 0;
   const topDriver = topDrivers[0] || null;
-  const predictedOutcome = topDrivers.reduce((sum, row) => sum + row.coefficient, simulationBaseline);
-  const improvementVsBaseline = simulationBaseline !== 0
-    ? ((predictedOutcome - simulationBaseline) / Math.abs(simulationBaseline)) * 100
-    : 0;
+  // What-if model. Each driver's slope comes from its own regression against
+  // the outcome; its standard error comes from the same fit. Combined changes
+  // add the separate effects, so they are approximate when drivers overlap.
+  const simDrivers = topDrivers.slice(0, 3).map((row) => {
+    const metric = selectedDriverMetrics.find((m) => m.name === row.variable);
+    const n = metric && outcomeMetric ? Math.min(metric.values.length, outcomeMetric.values.length) : 0;
+    const r = row.standardizedBeta;
+    const predictorStd = metric ? standardDeviation(metric.values.slice(-n)) : 0;
+    const outcomeStdForDriver = outcomeMetric ? standardDeviation(outcomeMetric.values.slice(-n)) : 0;
+    const slopeSe = n > 2 && predictorStd > 0
+      ? (outcomeStdForDriver / predictorStd) * Math.sqrt(Math.max(1 - r * r, 0) / (n - 2))
+      : Math.abs(row.coefficient);
+    return {
+      variable: row.variable,
+      coefficient: row.coefficient,
+      slopeSe,
+      currentValue: metric?.values.at(-1) ?? 0,
+      changePct: driverChanges[row.variable] ?? 0,
+    };
+  });
+  const simKey = JSON.stringify([outcomeVariable, useMonteCarlo, simDrivers.map((d) => [d.variable, d.changePct])]);
+  const simIsStale = simResult !== null && simResult.key !== simKey;
+
+  const runSimulation = () => {
+    if (!outcomeMetric || simDrivers.length === 0) return;
+    const deltas = simDrivers.map((d) => d.currentValue * (d.changePct / 100));
+    const contributions = simDrivers.map((d, i) => ({
+      variable: d.variable,
+      currentValue: d.currentValue,
+      changePct: d.changePct,
+      effect: d.coefficient * deltas[i],
+    }));
+    const predicted = simulationBaseline + contributions.reduce((sum, c) => sum + c.effect, 0);
+    const pct = (value: number) => (simulationBaseline !== 0 ? ((value - simulationBaseline) / Math.abs(simulationBaseline)) * 100 : 0);
+
+    let monteCarlo: SimulationResult['monteCarlo'] = null;
+    if (useMonteCarlo) {
+      const runs = 2000;
+      const gaussian = () => {
+        const u = 1 - Math.random();
+        const v = Math.random();
+        return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+      };
+      const outcomes: number[] = [];
+      for (let run = 0; run < runs; run += 1) {
+        let value = simulationBaseline;
+        simDrivers.forEach((d, i) => {
+          value += (d.coefficient + d.slopeSe * gaussian()) * deltas[i];
+        });
+        outcomes.push(value);
+      }
+      outcomes.sort((x, y) => x - y);
+      const at = (q: number) => outcomes[Math.min(runs - 1, Math.floor(q * runs))];
+      const lo = outcomes[0];
+      const hi = outcomes[runs - 1];
+      const bins = 12;
+      const width = (hi - lo) / bins || 1;
+      const histogram = Array.from({ length: bins }, (_, b) => ({ from: lo + b * width, to: lo + (b + 1) * width, count: 0 }));
+      outcomes.forEach((value) => {
+        histogram[Math.min(bins - 1, Math.floor((value - lo) / width))].count += 1;
+      });
+      monteCarlo = {
+        runs,
+        p10: at(0.1),
+        p50: at(0.5),
+        p90: at(0.9),
+        chanceUp: (outcomes.filter((value) => value > simulationBaseline).length / runs) * 100,
+        histogram,
+      };
+    }
+
+    setSimResult({ key: simKey, baseline: simulationBaseline, predicted, changePct: pct(predicted), monteCarlo, contributions });
+  };
   const diagnosticsNarrative = coefficientData.length === 0
     ? 'There is not enough metric history yet to run a reliable regression-style analysis.'
     : `This model is based on ${sampleSize} recent observations from your live metric history. ${primaryDrivers.length > 0 ? `${primaryDrivers.length} primary driver${primaryDrivers.length === 1 ? ' stands' : 's stand'} out clearly.` : 'No driver stands out strongly yet.'}`;
@@ -910,74 +999,151 @@ const AnalyzePage = () => {
             Predictive Intelligence Lab
           </h2>
 
-          <div className="grid grid-cols-2 gap-8">
+          {simDrivers.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
+              <i className="ri-equalizer-line text-4xl text-slate-300"></i>
+              <p className="mt-3 font-medium text-slate-700">Choose an outcome and at least one driver above</p>
+              <p className="mt-1 text-sm text-slate-500">The lab uses the relationships found in your metric history to estimate what a change would do.</p>
+            </div>
+          ) : (
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
             {/* Scenario Sliders */}
             <div className="space-y-6">
-              <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-wider mb-4">What-If Scenario Modeling</h3>
-              
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-sm font-medium text-slate-700">{topDrivers[0]?.variable || 'Primary Driver'}</label>
-                  <span className="text-sm font-mono font-semibold text-teal-600">{topDrivers[0] ? `${topDrivers[0].coefficient >= 0 ? '+' : ''}${topDrivers[0].coefficient.toFixed(2)}` : 'N/A'}</span>
-                </div>
-                <input type="range" min="-50" max="50" defaultValue="15" className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-teal-600" />
+                <h3 className="text-sm font-semibold text-slate-700 mb-1">What if these drivers changed?</h3>
+                <p className="text-sm text-slate-500">Move a driver up or down from its latest value, then run the simulation to see the expected {outcomeVariable || 'outcome'}.</p>
               </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-sm font-medium text-slate-700">{topDrivers[1]?.variable || 'Secondary Driver'}</label>
-                  <span className="text-sm font-mono font-semibold text-teal-600">{topDrivers[1] ? `${topDrivers[1].coefficient >= 0 ? '+' : ''}${topDrivers[1].coefficient.toFixed(2)}` : 'N/A'}</span>
-                </div>
-                <input type="range" min="-10" max="10" defaultValue="3" className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-teal-600" />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-sm font-medium text-slate-700">{topDrivers[2]?.variable || 'Additional Driver'}</label>
-                  <span className="text-sm font-mono font-semibold text-teal-600">{topDrivers[2] ? `${topDrivers[2].coefficient >= 0 ? '+' : ''}${topDrivers[2].coefficient.toFixed(2)}` : 'N/A'}</span>
-                </div>
-                <input type="range" min="-5" max="5" defaultValue="2" className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-teal-600" />
-              </div>
+              {simDrivers.map((driver) => {
+                const newValue = driver.currentValue * (1 + driver.changePct / 100);
+                return (
+                  <div key={driver.variable}>
+                    <div className="flex items-center justify-between gap-3 mb-2">
+                      <label htmlFor={`sim-${driver.variable}`} className="text-sm font-medium text-slate-700">{driver.variable}</label>
+                      <span className="text-sm font-mono font-semibold text-teal-700 whitespace-nowrap">
+                        {driver.changePct > 0 ? '+' : ''}{driver.changePct}%
+                      </span>
+                    </div>
+                    <input
+                      id={`sim-${driver.variable}`}
+                      type="range"
+                      min={-50}
+                      max={50}
+                      step={5}
+                      value={driver.changePct}
+                      onChange={(e) => setDriverChanges((prev) => ({ ...prev, [driver.variable]: Number(e.target.value) }))}
+                      className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-teal-600"
+                    />
+                    <div className="mt-1 flex justify-between text-xs text-slate-500">
+                      <span>Now {driver.currentValue.toFixed(1)}</span>
+                      <span>Scenario {newValue.toFixed(1)}</span>
+                    </div>
+                  </div>
+                );
+              })}
 
               <div className="pt-4 border-t border-slate-200">
-                <div className="flex items-center gap-2 mb-3">
-                  <input type="checkbox" className="w-4 h-4 text-teal-600 rounded focus:ring-teal-500" />
-                  <label className="text-sm font-medium text-slate-700">Enable Monte Carlo Simulation</label>
-                </div>
-                <button className="w-full px-6 py-3 font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white">
+                <label className="flex items-start gap-2 mb-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={useMonteCarlo}
+                    onChange={(e) => setUseMonteCarlo(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 text-teal-600 rounded focus:ring-teal-500"
+                  />
+                  <span className="text-sm text-slate-700">
+                    <span className="font-medium">Include uncertainty (Monte Carlo, 2,000 runs)</span>
+                    <span className="block text-xs text-slate-500">Varies each driver's estimated effect within its error to show a likely range, not just one number.</span>
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  onClick={runSimulation}
+                  className="w-full px-6 py-3 font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 whitespace-nowrap bg-cyan-700 hover:bg-cyan-800 text-white"
+                >
                   <i className="ri-play-fill mr-2"></i>
-                  Run Simulation
+                  {simResult ? 'Run again' : 'Run Simulation'}
                 </button>
               </div>
             </div>
 
-            {/* Forecast Projection */}
+            {/* Result */}
             <div>
-              <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-wider mb-4">Predicted Outcome</h3>
-              <div className="h-64 bg-gradient-to-br from-slate-50 to-slate-100 rounded-2xl flex items-center justify-center border border-slate-200 mb-4">
-                <div className="text-center">
-                  <i className="ri-line-chart-line text-6xl text-slate-300 mb-4"></i>
-                  <p className="text-slate-500 font-medium">Forecast Projection Chart</p>
-                </div>
-              </div>
+              <h3 className="text-sm font-semibold text-slate-700 mb-4">Predicted {outcomeVariable || 'outcome'}</h3>
 
-              {/* Risk Probability Meter */}
-              <div className="grid grid-cols-3 gap-3">
-                <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-center">
-                  <div className="text-2xl font-bold text-emerald-700">{predictedOutcome.toFixed(1)}</div>
-                  <div className="text-xs text-emerald-600 mt-1">Predicted {outcomeVariable || 'Outcome'}</div>
+              {!simResult ? (
+                <div className="h-64 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-center text-center px-6">
+                  <div>
+                    <i className="ri-line-chart-line text-5xl text-slate-300"></i>
+                    <p className="mt-3 text-sm text-slate-500">Set a scenario and run the simulation. The latest {outcomeVariable || 'outcome'} is {simulationBaseline.toFixed(1)}.</p>
+                  </div>
                 </div>
-                <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl text-center">
-                  <div className="text-2xl font-bold text-blue-700">{improvementVsBaseline >= 0 ? '+' : ''}{improvementVsBaseline.toFixed(0)}%</div>
-                  <div className="text-xs text-blue-600 mt-1">Change vs Baseline</div>
+              ) : (
+                <div className={simIsStale ? 'opacity-60' : ''}>
+                  {simIsStale && (
+                    <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">The scenario changed. Run again to update these results.</p>
+                  )}
+
+                  <div className="grid grid-cols-3 gap-3 mb-4">
+                    <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl text-center">
+                      <div className="text-2xl font-bold text-slate-800">{simResult.baseline.toFixed(1)}</div>
+                      <div className="text-xs text-slate-500 mt-1">Now</div>
+                    </div>
+                    <div className="p-4 bg-teal-50 border border-teal-200 rounded-xl text-center">
+                      <div className="text-2xl font-bold text-teal-800">{simResult.predicted.toFixed(1)}</div>
+                      <div className="text-xs text-teal-700 mt-1">Expected</div>
+                    </div>
+                    <div className="p-4 bg-sky-50 border border-sky-200 rounded-xl text-center">
+                      <div className="text-2xl font-bold text-sky-800">{simResult.changePct >= 0 ? '+' : ''}{simResult.changePct.toFixed(1)}%</div>
+                      <div className="text-xs text-sky-700 mt-1">Change</div>
+                    </div>
+                  </div>
+
+                  {simResult.monteCarlo && (() => {
+                    const mc = simResult.monteCarlo;
+                    const peak = Math.max(...mc.histogram.map((b) => b.count), 1);
+                    return (
+                      <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-4">
+                        <div className="flex items-end gap-1 h-28" role="img" aria-label={`Distribution of ${mc.runs} simulated outcomes, from ${mc.histogram[0].from.toFixed(1)} to ${mc.histogram[mc.histogram.length - 1].to.toFixed(1)}`}>
+                          {mc.histogram.map((bin, i) => {
+                            const inBand = bin.to >= mc.p10 && bin.from <= mc.p90;
+                            return (
+                              <div
+                                key={i}
+                                title={`${bin.from.toFixed(1)} to ${bin.to.toFixed(1)}: ${bin.count} runs`}
+                                className={`flex-1 rounded-t ${inBand ? 'bg-teal-500' : 'bg-slate-300'}`}
+                                style={{ height: `${Math.max(3, (bin.count / peak) * 100)}%` }}
+                              />
+                            );
+                          })}
+                        </div>
+                        <div className="mt-1 flex justify-between text-xs text-slate-500">
+                          <span>{mc.histogram[0].from.toFixed(1)}</span>
+                          <span>{mc.histogram[mc.histogram.length - 1].to.toFixed(1)}</span>
+                        </div>
+                        <p className="mt-3 text-sm text-slate-700">
+                          8 in 10 runs landed between <strong>{mc.p10.toFixed(1)}</strong> and <strong>{mc.p90.toFixed(1)}</strong> (middle {mc.p50.toFixed(1)}).
+                          {' '}{mc.chanceUp.toFixed(0)}% of runs ended above today's {simResult.baseline.toFixed(1)}.
+                        </p>
+                      </div>
+                    );
+                  })()}
+
+                  <div className="space-y-1.5">
+                    {simResult.contributions.map((c) => (
+                      <div key={c.variable} className="flex items-center justify-between gap-3 text-sm">
+                        <span className="text-slate-600">{c.variable} {c.changePct > 0 ? '+' : ''}{c.changePct}%</span>
+                        <span className="font-mono text-slate-800">{c.effect >= 0 ? '+' : ''}{c.effect.toFixed(2)}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-xs text-slate-500">
+                    Based on {sampleSize} readings. Each driver's effect is estimated on its own, so combined changes are approximate, and the relationships show association rather than proof of cause.
+                  </p>
                 </div>
-                <div className="p-4 bg-purple-50 border border-purple-200 rounded-xl text-center">
-                  <div className="text-2xl font-bold text-purple-700">{modelConfidence.toFixed(0)}%</div>
-                  <div className="text-xs text-purple-600 mt-1">Confidence Level</div>
-                </div>
-              </div>
+              )}
             </div>
           </div>
+          )}
         </motion.div>
 
         {/* Root Cause Bridge */}
