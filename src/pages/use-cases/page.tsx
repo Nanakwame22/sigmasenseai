@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Navigation from '../home/components/Navigation';
 import Footer from '../home/components/Footer';
 import SEOHead from '../../components/common/SEOHead';
+import { useScrollToHash } from '../../hooks/useScrollToHash';
 
 interface UseCase {
   id: string;
@@ -234,6 +235,7 @@ const useCases: UseCase[] = [
 ];
 
 export default function UseCasesPage() {
+  useScrollToHash();
   const [scrollY, setScrollY] = useState(0);
   const [visibleSections, setVisibleSections] = useState<Set<string>>(new Set());
 
@@ -352,6 +354,7 @@ export default function UseCasesPage() {
             {useCases.map((useCase, index) => (
               <div
                 key={useCase.id}
+                id={useCase.id}
                 data-use-case={useCase.id}
                 className={`transition-all duration-1000 ${
                   visibleSections.has(useCase.id)

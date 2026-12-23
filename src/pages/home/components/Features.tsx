@@ -13,14 +13,14 @@ export default function Features() {
       tag: 'Live Monitoring',
       icon: 'ri-pulse-line',
       title: 'Real-Time Metrics Dashboard',
-      description: 'Monitor critical KPIs the moment they shift — before they become problems. Live data feeds, instant alerts, and clean visualizations that tell you exactly what\'s happening.',
+      description: 'See every KPI against its target in one place. Readings come in from your systems, and SigmaSense flags when one slips or stops updating, so problems surface before they grow.',
       gradient: 'from-cyan-500 to-cyan-700',
       accentColor: 'cyan',
       link: '/dashboard/metrics',
       bullets: [
-        { icon: 'ri-flashlight-line', text: 'Sub-second data refresh across all KPIs' },
-        { icon: 'ri-alarm-warning-line', text: 'Automated threshold alerts with smart suppression' },
-        { icon: 'ri-bar-chart-grouped-line', text: 'Custom dashboards per team and role' },
+        { icon: 'ri-flashlight-line', text: 'Checks every metric against its target each hour' },
+        { icon: 'ri-alarm-warning-line', text: 'Threshold alerts that hold back repeats' },
+        { icon: 'ri-bar-chart-grouped-line', text: 'Warns you when a data feed goes quiet' },
       ],
       stats: [
         { label: 'Defect Rate', numValue: 2.3, suffix: '%', decimals: 1, trend: 'down', delta: '↓ 0.8%', color: 'text-teal-600' },
@@ -35,14 +35,14 @@ export default function Features() {
       tag: 'AI Intelligence',
       icon: 'ri-brain-line',
       title: 'AI-Powered Root Cause Analysis',
-      description: 'Stop guessing why KPIs are slipping. The AI digs through your data with statistical rigor, surfaces the real drivers, and ranks them by impact — so you fix the right thing first.',
+      description: 'Stop guessing why KPIs are slipping. SigmaSense looks for the factors that move with your KPI and ranks them, so your team starts the investigation in the right place.',
       gradient: 'from-teal-500 to-emerald-600',
       accentColor: 'teal',
       link: '/dashboard/root-cause',
       bullets: [
-        { icon: 'ri-focus-3-line', text: 'Multi-variable correlation across datasets' },
-        { icon: 'ri-shield-check-line', text: 'Statistical confidence scoring per cause' },
-        { icon: 'ri-git-branch-line', text: 'Fishbone and fault tree generation' },
+        { icon: 'ri-focus-3-line', text: 'Correlation across the metrics you track' },
+        { icon: 'ri-shield-check-line', text: 'A strength score for each likely cause' },
+        { icon: 'ri-git-branch-line', text: 'Fishbone diagrams and 5 Whys built in' },
       ],
       causes: [
         { rank: 1, label: 'Staff Count Correlation', score: 85 },
@@ -50,8 +50,8 @@ export default function Features() {
         { rank: 3, label: 'Department Variance', score: 61 },
       ],
       analysisStats: [
-        { label: 'Model Accuracy', numValue: 94.2, suffix: '%', decimals: 1 },
-        { label: 'Analysis Time', numValue: 2.1, suffix: 's', decimals: 1 },
+        { label: 'Top cause strength', numValue: 85, suffix: '%', decimals: 0 },
+        { label: 'Causes ranked', numValue: 3, decimals: 0 },
       ],
       imageType: 'analysis',
     },
@@ -59,20 +59,20 @@ export default function Features() {
       number: '03',
       tag: 'Predictive Engine',
       icon: 'ri-flask-line',
-      title: 'Predictive Simulations',
-      description: 'Run thousands of "what if" scenarios before touching a single process. Monte Carlo and discrete event simulations let you see the outcome before you commit.',
+      title: 'Forecasts & What-If',
+      description: 'Forecast where a KPI is heading and test a change on paper before you make it. Compare a proposed scenario with today\'s numbers before you commit.',
       gradient: 'from-cyan-600 to-teal-600',
       accentColor: 'cyan',
       link: '/dashboard/simulations',
       bullets: [
-        { icon: 'ri-loop-right-line', text: '10,000-run Monte Carlo in seconds' },
-        { icon: 'ri-line-chart-line', text: 'P50 / P95 / worst-case scenario output' },
-        { icon: 'ri-compare-line', text: 'Side-by-side scenario comparison' },
+        { icon: 'ri-loop-right-line', text: '30-day forecasts from your own history' },
+        { icon: 'ri-line-chart-line', text: 'A 95% likely range, not just one number' },
+        { icon: 'ri-compare-line', text: 'Scenarios compared with current performance' },
       ],
       simStats: [
-        { label: 'Mean', numValue: 32.5, decimals: 1 },
-        { label: 'P95', numValue: 45.2, decimals: 1 },
-        { label: 'Runs', numValue: 10, suffix: 'K', decimals: 0 },
+        { label: 'Forecast', numValue: 32.5, decimals: 1 },
+        { label: 'Upper range', numValue: 45.2, decimals: 1 },
+        { label: 'Days ahead', numValue: 30, suffix: '', decimals: 0 },
       ],
       simBars: [20, 35, 50, 70, 85, 95, 90, 75, 55, 40, 25, 15],
       imageType: 'simulation',
@@ -82,14 +82,14 @@ export default function Features() {
       tag: 'Methodology',
       icon: 'ri-flow-chart',
       title: 'DMAIC Methodology',
-      description: 'The gold-standard Six Sigma framework — built into every workflow. Guided phase-by-phase execution means your team follows the right process every time, automatically.',
+      description: 'The Six Sigma framework, built into the workspace. Each phase guides your team through the right steps, and a project moves on only when the work for that phase is done.',
       gradient: 'from-emerald-500 to-teal-600',
       accentColor: 'emerald',
       link: '/dashboard/dmaic',
       bullets: [
-        { icon: 'ri-map-pin-line', text: 'Phase-gated approvals with sign-off tracking' },
-        { icon: 'ri-file-chart-line', text: 'Auto-generated project reports per phase' },
-        { icon: 'ri-team-line', text: 'Multi-stakeholder collaboration built-in' },
+        { icon: 'ri-map-pin-line', text: 'Phase checks before a project moves on' },
+        { icon: 'ri-file-chart-line', text: 'Export a project to PDF, CSV or Excel' },
+        { icon: 'ri-team-line', text: 'Stakeholders and actions tracked per project' },
       ],
       projects: [
         { title: 'Reduce ED Wait Times', progress: 75, status: 'Analyze', color: 'bg-cyan-500' },
@@ -372,7 +372,7 @@ export default function Features() {
                             </div>
                             <div className="rounded-xl bg-cyan-50 border border-cyan-100 px-5 py-3 flex items-center gap-3">
                               <i className="ri-speed-up-line text-cyan-500 text-xl"></i>
-                              <span className="text-xs font-semibold text-cyan-700">Scenario A reduces P95 by 28% vs baseline</span>
+                              <span className="text-xs font-semibold text-cyan-700">Scenario A lowers the upper range by 28% vs today</span>
                             </div>
                           </div>
                         )}

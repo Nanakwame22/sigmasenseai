@@ -9,10 +9,10 @@ export default function HowItWorks() {
     {
       number: '01',
       title: 'Connect Your Data',
-      description: 'Integrate with existing systems via API, CSV upload, or direct database connection. Support for ERP, MES, and IoT platforms.',
+      description: 'Upload a CSV, or connect an EHR, lab or other clinical system through our REST API, HL7 v2 or FHIR.',
       icon: 'ri-database-2-line',
       gradient: 'from-teal-500 to-cyan-600',
-      features: ['Real-time sync', 'Secure encryption', 'Multiple sources']
+      features: ['CSV and API', 'HL7 v2 and FHIR', 'Encrypted in transit']
     },
     {
       number: '02',
@@ -25,10 +25,10 @@ export default function HowItWorks() {
     {
       number: '03',
       title: 'Get Recommendations',
-      description: 'Receive prioritized improvement suggestions with impact forecasts, implementation guides, and ROI projections.',
+      description: 'Receive prioritized improvement suggestions with forecast impact and the steps to put them in place.',
       icon: 'ri-lightbulb-line',
       gradient: 'from-teal-500 to-emerald-600',
-      features: ['Impact scoring', 'Action plans', 'ROI calculator']
+      features: ['Impact scoring', 'Action plans', 'Forecast impact']
     },
     {
       number: '04',

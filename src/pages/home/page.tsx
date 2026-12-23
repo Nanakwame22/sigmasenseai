@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import SEOHead from '../../components/common/SEOHead';
 import { useReveal } from './useReveal';
+import { useScrollToHash } from '../../hooks/useScrollToHash';
 import Navigation from './components/Navigation';
 import Hero from './components/Hero';
 import Features from './components/Features';
@@ -116,6 +117,7 @@ const homeJsonLd = [
 export default function HomePage() {
   const rootRef = useRef<HTMLDivElement>(null);
   useReveal(rootRef);
+  useScrollToHash();
   return (
     <div ref={rootRef} className="min-h-screen bg-white">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-white focus:px-5 focus:py-3 focus:text-[#0B1F29] focus:shadow-lg">Skip to main content</a>

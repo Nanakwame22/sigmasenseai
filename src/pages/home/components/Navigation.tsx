@@ -139,18 +139,18 @@ export default function Navigation() {
         title: 'Finance & Banking',
         description: 'Reduce operational risk & SLA breaches',
         icon: 'ri-bank-line',
-        link: '/use-cases#finance'
+        link: '/use-cases#financial'
       },
       {
         title: 'SaaS & IT',
         description: 'Improve uptime, deployment stability & customer experience',
         icon: 'ri-cloud-line',
-        link: '/use-cases#saas'
+        link: '/use-cases#technology'
       }
     ],
     cta: {
       text: 'Talk to an Expert',
-      link: '#contact'
+      link: '/#contact'
     }
   };
 
@@ -202,39 +202,27 @@ export default function Navigation() {
   const pricingItems: DropdownSection = {
     items: [
       {
-        title: 'Self-Service Plans',
-        description: 'Get started instantly with flexible pricing',
+        title: 'Plans & Pricing',
+        description: 'Starter, Professional and Enterprise, with a 14-day free trial',
         icon: 'ri-rocket-line',
-        link: '#pricing'
+        link: '/#pricing'
       },
       {
-        title: 'Enterprise Plans',
-        description: 'Custom solutions for large organizations',
+        title: 'Enterprise & Multi-site',
+        description: 'Talk to us about volume pricing and custom integrations',
         icon: 'ri-building-line',
-        link: '#enterprise'
+        link: '/#contact'
       },
       {
-        title: 'Compare Plans',
-        description: 'Find the perfect plan for your needs',
-        icon: 'ri-contrast-2-line',
-        link: '#compare'
-      },
-      {
-        title: 'ROI Calculator',
-        description: 'Calculate your potential savings',
-        icon: 'ri-calculator-line',
-        link: '#roi'
-      },
-      {
-        title: 'FAQs',
-        description: 'Common questions about pricing',
-        icon: 'ri-question-line',
-        link: '#faqs'
+        title: 'Security & FAQs',
+        description: 'How your data is protected, and common questions',
+        icon: 'ri-shield-check-line',
+        link: '/#security'
       }
     ],
     cta: {
       text: 'Contact Sales',
-      link: '#contact'
+      link: '/#contact'
     }
   };
 

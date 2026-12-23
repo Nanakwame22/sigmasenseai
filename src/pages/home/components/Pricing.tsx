@@ -55,10 +55,10 @@ export default function Pricing() {
         { text: 'Unlimited team members', included: true },
         { text: 'Unlimited projects', included: true },
         { text: 'Enterprise AI & analytics', included: true },
-        { text: 'Dedicated support team', included: true },
+        { text: 'Direct line to our team', included: true },
         { text: 'Custom integrations', included: true },
-        { text: 'White-label options', included: true },
-        { text: 'On-premise deployment', included: true }
+        { text: 'Multi-site rollout support', included: true },
+        { text: 'Security review support', included: true }
       ],
       cta: 'Contact Sales',
       popular: false
@@ -201,10 +201,10 @@ export default function Pricing() {
           data-reveal
         >
           {[
-            { icon: 'ri-shield-check-line', text: 'Enterprise-grade security' },
+            { icon: 'ri-shield-check-line', text: 'Per-organization data isolation' },
             { icon: 'ri-refresh-line', text: 'Cancel anytime' },
             { icon: 'ri-customer-service-2-line', text: 'Support included' },
-            { icon: 'ri-money-dollar-circle-line', text: '30-day money back' },
+            { icon: 'ri-bank-card-line', text: 'No card needed for the trial' },
           ].map((item) => (
             <div key={item.text} className="flex items-center gap-2 text-sm text-slate-500">
               <i className={`${item.icon} text-base text-cyan-700`} />

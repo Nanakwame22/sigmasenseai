@@ -18,48 +18,32 @@ export default function Footer() {
       { label: 'Healthcare Operations', href: '/use-cases#healthcare' },
       { label: 'Manufacturing & Quality', href: '/use-cases#manufacturing' },
       { label: 'Supply Chain & Logistics', href: '/use-cases#supply-chain' },
-      { label: 'Finance & Banking', href: '/use-cases#finance' },
-      { label: 'Retail & E-Commerce', href: '/use-cases#retail' },
-      { label: 'SaaS & IT Operations', href: '/use-cases#saas' }
-    ],
-    teams: [
-      { label: 'Clinical Operations Teams', href: '#' },
-      { label: 'Quality Improvement Teams', href: '#' },
-      { label: 'Healthcare Leadership', href: '#' },
-      { label: 'Data & Analytics Teams', href: '#' },
-      { label: 'Enterprise Ops Teams', href: '#' }
+      { label: 'Financial Services', href: '/use-cases#financial' },
+      { label: 'Retail', href: '/use-cases#retail' },
+      { label: 'Technology', href: '/use-cases#technology' }
     ],
     resources: [
-      { label: 'Documentation & Guides', href: '#' },
-      { label: 'SigmaSense Academy', href: '#' },
       { label: 'Case Studies', href: '/case-studies' },
-      { label: 'Whitepapers & Research', href: '#' },
-      { label: 'Webinars & Training', href: '#' },
-      { label: 'Blog & Insights', href: '#' },
-      { label: 'Contact Support', href: '#' },
-      { label: "What's New", href: '#' }
+      { label: 'Product Tour', href: '/product-tour' },
+      { label: 'Security', href: '/#security' },
+      { label: 'Contact Support', href: '/#contact' }
     ],
     company: [
-      { label: 'About Us', href: '#' },
-      { label: 'Careers', href: '#' },
-      { label: 'Contact Sales', href: '#contact' },
-      { label: 'Become a Partner', href: '#' },
-      { label: 'Expert Directory', href: '#' }
+      { label: 'Contact Sales', href: '/#contact' },
+      { label: 'Book a Walkthrough', href: '/#contact' }
     ],
     methodologies: [
-      { label: 'DMAIC Framework', href: '#' },
-      { label: 'Lean Six Sigma', href: '#' },
-      { label: 'Kaizen Events', href: '#' },
-      { label: 'Control Charts (SPC)', href: '#' },
-      { label: 'Root Cause Analysis', href: '#' },
-      { label: 'SOP Builder', href: '#' },
-      { label: 'KPI Scorecards', href: '#' }
+      { label: 'DMAIC Framework', href: '/dashboard/dmaic' },
+      { label: 'Kaizen & CAPA', href: '/dashboard/kaizen' },
+      { label: 'Control Charts (SPC)', href: '/dashboard/control' },
+      { label: 'Root Cause Analysis', href: '/dashboard/root-cause' },
+      { label: 'SOP Builder', href: '/dashboard/sop-builder' },
+      { label: 'KPI Scorecards', href: '/dashboard/kpi-scorecards' }
     ],
     deploymentOptions: [
-      { label: 'Enterprise', href: '#pricing' },
-      { label: 'Small & Midsize', href: '#pricing' },
-      { label: 'Healthcare Systems', href: '#' },
-      { label: 'ROI Calculator', href: '#' }
+      { label: 'Enterprise', href: '/#pricing' },
+      { label: 'Small & Midsize', href: '/#pricing' },
+      { label: 'Healthcare Systems', href: '/use-cases#healthcare' }
     ]
   };
 
@@ -102,17 +86,6 @@ export default function Footer() {
             <h4 className="text-sm font-semibold text-white mb-4">Use Cases</h4>
             <ul className="space-y-2.5">
               {footerLinks.useCases.map((link, idx) => (
-                <li key={idx}>
-                  <a href={link.href} className="text-sm text-white/70 hover:text-white focus-visible:text-white transition-colors cursor-pointer">
-                    {link.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-
-            <h4 className="text-xs font-bold text-white/90 mb-4 mt-8 uppercase tracking-wider">Teams</h4>
-            <ul className="space-y-2.5">
-              {footerLinks.teams.map((link, idx) => (
                 <li key={idx}>
                   <a href={link.href} className="text-sm text-white/70 hover:text-white focus-visible:text-white transition-colors cursor-pointer">
                     {link.label}
@@ -186,34 +159,13 @@ export default function Footer() {
 
           {/* Newsletter / CTA Column */}
           <div>
-            <h4 className="text-sm font-semibold text-white mb-4">Stay Updated</h4>
+            <h4 className="text-sm font-semibold text-white mb-4">Talk to us</h4>
             <p className="text-sm text-white/60 mb-4 leading-relaxed">
-              Get the latest on healthcare process improvement and product updates.
+              Questions about your data, security review or a pilot? We reply to every message.
             </p>
-            <div className="space-y-2">
-              <label htmlFor="footer-email" className="sr-only">Email address</label>
-              <input
-                id="footer-email"
-                type="email"
-                autoComplete="email"
-                placeholder="Enter your email"
-                className="w-full px-4 min-h-[44px] text-base bg-white/[0.06] border border-white/15 rounded-full text-white placeholder-white/45 focus:outline-none focus:ring-2 focus:ring-cyan-400 transition-shadow"
-              />
-              <button type="button" className="pm-btn pm-btn--light w-full !min-h-[44px]">
-                Subscribe
-              </button>
-            </div>
-            <div className="flex items-center space-x-3 mt-6">
-              <a href="#" aria-label="SigmaSense on LinkedIn" className="w-11 h-11 flex items-center justify-center bg-white/[0.06] hover:bg-white/[0.12] rounded-full transition-colors cursor-pointer">
-                <i aria-hidden="true" className="ri-linkedin-fill text-sm text-white/80"></i>
-              </a>
-              <a href="#" aria-label="SigmaSense on X (Twitter)" className="w-11 h-11 flex items-center justify-center bg-white/[0.06] hover:bg-white/[0.12] rounded-full transition-colors cursor-pointer">
-                <i aria-hidden="true" className="ri-twitter-x-line text-sm text-white/80"></i>
-              </a>
-              <a href="#" aria-label="SigmaSense on YouTube" className="w-11 h-11 flex items-center justify-center bg-white/[0.06] hover:bg-white/[0.12] rounded-full transition-colors cursor-pointer">
-                <i aria-hidden="true" className="ri-youtube-line text-sm text-white/80"></i>
-              </a>
-            </div>
+            <a href="/#contact" className="pm-btn pm-btn--light w-full !min-h-[44px] justify-center">
+              Contact us
+            </a>
           </div>
         </div>
 
@@ -253,21 +205,7 @@ export default function Footer() {
 
             <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
               <a 
-                href="#" 
-                className="text-sm text-white/80 hover:text-white transition-colors cursor-pointer"
-              >
-                Privacy Program
-              </a>
-              <span className="w-1 h-1 bg-white/40 rounded-full"></span>
-              <a 
-                href="#" 
-                className="text-sm text-white/80 hover:text-white transition-colors cursor-pointer"
-              >
-                Legal
-              </a>
-              <span className="w-1 h-1 bg-white/40 rounded-full"></span>
-              <a 
-                href="#" 
+                href="/#security" 
                 className="text-sm text-white/80 hover:text-white transition-colors cursor-pointer"
               >
                 Security

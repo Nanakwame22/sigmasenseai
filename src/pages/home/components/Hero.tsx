@@ -123,7 +123,7 @@ export default function Hero() {
               className="group mb-8 inline-flex items-center gap-3 rounded-full border border-white/10 bg-white/[0.04] py-1.5 pl-1.5 pr-4 text-sm text-white/70 backdrop-blur transition hover:border-white/20 hover:text-white cursor-pointer"
             >
               <span className="rounded-full bg-gradient-to-r from-teal-400 to-sky-400 px-2.5 py-0.5 text-xs font-semibold text-ink-950">New</span>
-              Autonomous KPI protection is live
+              Hourly KPI checks and daily summaries
               <i className="ri-arrow-right-s-line transition-transform group-hover:translate-x-0.5" />
             </button>
 
@@ -135,8 +135,8 @@ export default function Hero() {
             </h1>
 
             <p className="mt-7 max-w-xl text-lg leading-relaxed text-white/60 lg:text-xl">
-              SigmaSense senses, analyzes, predicts and corrects performance in real time, bringing Six Sigma rigor to every
-              KPI without adding headcount.
+              SigmaSense watches every KPI, finds what is driving it and predicts where it is heading, then guides your team
+              through the fix with Six Sigma rigor, without adding headcount.
             </p>
 
             <div className="mt-10 flex flex-col gap-3 sm:flex-row">
