@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import { useDataFreshness, timeAgo, cadenceLabel } from '../../hooks/useDataFreshness';
 import { useAuth } from '../../contexts/AuthContext';
 import { addToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
@@ -189,6 +190,9 @@ export default function MetricsPage() {
   const [clearAllConfirmOpen, setClearAllConfirmOpen] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const focusedMetricId = new URLSearchParams(location.search).get('metric');
+  const staleOnly = new URLSearchParams(location.search).get('filter') === 'stale';
+  const { freshness, refresh: refreshFreshness } = useDataFreshness();
+  const isStale = (id: string) => !!freshness?.metrics[id]?.is_stale;
 
   const [formData, setFormData] = useState({
     name: '',
@@ -319,9 +323,21 @@ export default function MetricsPage() {
 
         <div className="mb-4 rounded-xl border border-slate-100 bg-slate-50/80 p-3">
           <div className="flex flex-wrap gap-2">
-            <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${trustTone}`}>
-              Freshness: {formatMetricFreshness(latestHistoryPoint?.timestamp)}
-            </span>
+            {freshness?.metrics[metric.id]?.is_stale ? (
+              <span
+                className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900"
+                title={cadenceLabel(freshness.metrics[metric.id].cadence_seconds)
+                  ? `Usually updates ${cadenceLabel(freshness.metrics[metric.id].cadence_seconds)}`
+                  : 'Not enough history to know its usual schedule'}
+              >
+                <i aria-hidden="true" className="ri-time-line mr-1"></i>
+                Overdue: last reading {timeAgo(freshness.metrics[metric.id].last_at)}
+              </span>
+            ) : (
+              <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${trustTone}`}>
+                Freshness: {formatMetricFreshness(freshness?.metrics[metric.id]?.last_at ?? latestHistoryPoint?.timestamp)}
+              </span>
+            )}
             <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600">
               History: {metric.data_points_count || 0} points
             </span>
@@ -469,13 +485,16 @@ export default function MetricsPage() {
           .select('*', { count: 'exact', head: true })
           .eq('metric_id', metric.id);
 
-        // Get recent 30 data points for sparkline
-        const { data: recentData } = await supabase
+        // Latest 30 data points for the sparkline (newest first from the
+        // database, then put back in time order). Ordering ascending with a
+        // limit returned the OLDEST 30 points, so cards showed stale history.
+        const { data: latestData } = await supabase
           .from('metric_data')
           .select('value, timestamp, source')
           .eq('metric_id', metric.id)
-          .order('timestamp', { ascending: true })
+          .order('timestamp', { ascending: false })
           .limit(30);
+        const recentData = (latestData || []).slice().reverse();
 
         return {
           ...metric,
@@ -486,6 +505,7 @@ export default function MetricsPage() {
       }));
 
       setMetrics(metricsWithData);
+      refreshFreshness();
     } catch (error) {
       console.error('Error fetching metrics:', error);
     } finally {
@@ -1495,19 +1515,35 @@ export default function MetricsPage() {
           <div>
             <div className="mb-4 flex items-center justify-between gap-4">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Active Metrics</h2>
-                <p className="text-sm text-slate-600">Metrics with recent stored history and usable downstream evidence.</p>
+                <h2 className="text-lg font-bold text-slate-900">{staleOnly ? 'Overdue Metrics' : 'Active Metrics'}</h2>
+                <p className="text-sm text-slate-600">
+                  {staleOnly
+                    ? 'These metrics have missed their usual update schedule, so their numbers are out of date.'
+                    : 'Metrics with recent stored history and usable downstream evidence.'}
+                </p>
               </div>
-              <div className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-                {activeMetrics.length} live card{activeMetrics.length === 1 ? '' : 's'}
-              </div>
+              {staleOnly ? (
+                <Link
+                  to="/dashboard/metrics"
+                  className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Show all metrics
+                </Link>
+              ) : (
+                <div className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+                  {activeMetrics.length} live card{activeMetrics.length === 1 ? '' : 's'}
+                </div>
+              )}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {activeMetrics.map(renderMetricCard)}
+              {(staleOnly ? activeMetrics.filter((m) => isStale(m.id)) : activeMetrics).map(renderMetricCard)}
             </div>
+            {staleOnly && freshness && activeMetrics.every((m) => !isStale(m.id)) && (
+              <p className="text-sm text-slate-600">Nothing is overdue. Every metric has received data on schedule.</p>
+            )}
           </div>
 
-          {inactiveMetrics.length > 0 && (
+          {!staleOnly && inactiveMetrics.length > 0 && (
             <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
                 <div>

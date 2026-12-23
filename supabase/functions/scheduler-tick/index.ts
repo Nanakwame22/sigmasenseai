@@ -5,11 +5,13 @@
 //      its control chart (I-MR limits + the eight Nelson run rules) and the
 //      organization's control plan,
 //   3. about once an hour, runs the CPI checks (ED surge, lab escalation,
-//      readmission) for every organization with mapped CPI metrics (cpi.ts),
+//      readmission) for every organization with mapped CPI metrics (cpi.ts)
+//      and flags metrics that stopped receiving data (freshness.ts),
 //   4. delivers new alerts to members who set notification preferences,
 // and records what it did in scheduler_runs.
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { CPI_INTERVAL_MINUTES, runCpiChecks } from "./cpi.ts";
+import { checkFreshness } from "./freshness.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -421,6 +423,11 @@ Deno.serve(async (req) => {
       const { result, created } = await runCpiChecks(db);
       toDeliver.push(...created);
       return { ran: true, ...result };
+    });
+    await step("freshness", async () => {
+      const { result, created } = await checkFreshness(db);
+      toDeliver.push(...created);
+      return result;
     });
   } else {
     summary.cpi = { ran: false, reason: "ran within the last hour" };

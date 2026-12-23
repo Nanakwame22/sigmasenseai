@@ -5,6 +5,8 @@ import MetricTrendChart from './components/MetricTrendChart';
 import KPIHealthGrid from './components/KPIHealthGrid';
 import OperationalTrustPanel from '../../components/common/OperationalTrustPanel';
 import GettingStartedChecklist from './components/GettingStartedChecklist';
+import DataFreshnessNotice from './components/DataFreshnessNotice';
+import { useDataFreshness, shortDate, timeAgo } from '../../hooks/useDataFreshness';
 
 const cardVariants = {
   hidden: { opacity: 0, y: 18 },
@@ -67,6 +69,9 @@ function formatLastUpdated(date: Date) {
 export default function DashboardHome() {
   const navigate = useNavigate();
   const { stats, loading, error, isRealtimeConnected, lastUpdated } = useDashboardData();
+  const { freshness } = useDataFreshness();
+  // "Live" only when the connection is up AND at least one metric is current.
+  const allStale = !!freshness && freshness.metrics_with_data > 0 && freshness.stale_count === freshness.metrics_with_data;
 
   if (loading) {
     return (
@@ -163,7 +168,12 @@ export default function DashboardHome() {
           <div>
             <div className="flex items-center gap-3 mb-1.5">
               <h1 className="text-2xl font-semibold text-white tracking-[-0.02em]">Operations Intelligence</h1>
-              {isRealtimeConnected && (
+              {allStale && freshness?.newest_at ? (
+                <div className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-400/15 border border-amber-300/30 rounded-full">
+                  <i aria-hidden="true" className="ri-time-line text-amber-300 text-xs"></i>
+                  <span className="text-xs font-semibold text-amber-200">Data from {shortDate(freshness.newest_at)}</span>
+                </div>
+              ) : isRealtimeConnected && (
                 <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/15 border border-emerald-400/30 rounded-full">
                   <div aria-hidden="true" className="w-1.5 h-1.5 bg-emerald-400 rounded-full"></div>
                   <span className="text-xs font-semibold text-emerald-300">Live</span>
@@ -175,7 +185,9 @@ export default function DashboardHome() {
               <span className="text-white/20">·</span>
               <span className="flex items-center gap-1">
                 <i className="ri-time-line"></i>
-                Updated {formatLastUpdated(lastUpdated)}
+                {freshness?.newest_at
+                  ? `Latest reading ${timeAgo(freshness.newest_at)}`
+                  : `Refreshed ${formatLastUpdated(lastUpdated)}`}
               </span>
             </div>
             {/* Quick stats row */}
@@ -203,13 +215,15 @@ export default function DashboardHome() {
         </div>
       </div>
 
+      <DataFreshnessNotice freshness={freshness} />
+
       <GettingStartedChecklist />
 
       <OperationalTrustPanel
         title="Dashboard signals are based on live metric history"
         subtitle="Use this panel to verify freshness and understand what is feeding the operating view before acting on alerts or KPI movement."
         chips={[
-          { label: 'Updated', value: formatLastUpdated(lastUpdated), tone: 'teal' },
+          { label: 'Page refreshed', value: formatLastUpdated(lastUpdated), tone: 'teal' },
           { label: 'Trend Series', value: `${stats.metricTrendSeries.length} live`, tone: 'emerald' },
           { label: 'KPI Grid', value: `${stats.kpiHealthGrid.length} tracked`, tone: 'slate' },
         ]}
