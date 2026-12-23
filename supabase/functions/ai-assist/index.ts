@@ -88,6 +88,32 @@ function pearson(a: number[], b: number[]) {
   return da && db ? num / Math.sqrt(da * db) : null;
 }
 
+// ---------- direction and health (same rules as aiEngine.lowerIsBetter and lib/metricHealth) ----------
+const LOWER_STRONG = ['risk', 'wait', 'delay', 'defect', 'error', 'readmission', 'no-show', 'no show', 'cost', 'incident', 'injury', 'length of stay', 'backlog', 'scrap', 'rework', 'turnaround', 'overdue', 'left without', 'leave without', 'complaint', 'fall', 'infection', 'mortality', 'denial'];
+const HIGHER = ['satisfaction', 'yield', 'utilization', 'throughput', 'compliance', 'adherence', 'revenue', 'productivity', 'on-time', 'on time', 'accuracy', 'uptime', 'availability', 'quality score', 'nps'];
+const LOWER_WEAK = ['rate', 'time', 'minutes', 'hours', 'days'];
+function lowerIsBetter(name: string): boolean | null {
+  const n = name.toLowerCase();
+  if (LOWER_STRONG.some((k) => n.includes(k))) return true;
+  if (HIGHER.some((k) => n.includes(k))) return false;
+  if (LOWER_WEAK.some((k) => n.includes(k))) return true;
+  return null;
+}
+const betterDirection = (name: string) => {
+  const l = lowerIsBetter(name);
+  return l === null ? 'unknown' : l ? 'lower' : 'higher';
+};
+/** 0-100 attainment of target; null when no real target (0 = unset) or unknown direction. */
+function healthPct(name: string, current: unknown, target: unknown): number | null {
+  const c = Number(current), t = Number(target);
+  if (current === null || current === undefined || !Number.isFinite(c)) return null;
+  if (target === null || target === undefined || !Number.isFinite(t) || t === 0) return null;
+  const lower = lowerIsBetter(name);
+  if (lower === null) return null;
+  if (lower) return c <= t ? 100 : Math.max(0, round(100 - ((c - t) / Math.abs(t)) * 100, 1)!);
+  return Math.max(0, Math.min(100, round((c / t) * 100, 1)!));
+}
+
 // ---------- shared instructions ----------
 const BASE_RULES = `You are the analytics assistant inside SigmaSense, a process-improvement platform used by hospital and operations teams.
 Rules:
@@ -155,10 +181,12 @@ async function explainAlert(
     const values = series.map((p) => p.value);
     const recent = values.slice(-7);
     const prior = values.slice(-14, -7);
+    // Windows count days that have readings, ending at the newest reading,
+    // which may be well before today (see newest_reading_age_days).
     readingStats = {
-      last_60_days: stats(values),
-      last_7_days: stats(recent),
-      previous_7_days: stats(prior),
+      latest_60_days_with_data: stats(values),
+      latest_7_days_with_data: stats(recent),
+      previous_7_days_with_data: stats(prior),
       latest: series.at(-1) ?? null,
       newest_reading_age_days: series.length
         ? round((Date.now() - new Date(series.at(-1)!.date).getTime()) / 86_400_000, 1)
@@ -221,11 +249,12 @@ async function explainAlert(
     },
     metric: metric && {
       name: metric.name, unit: metric.unit, category: metric.category,
-      target: metric.target_value, upper_threshold: metric.upper_threshold,
+      better_direction: betterDirection(String(metric.name ?? '')),
+      target: Number(metric.target_value) === 0 ? null : metric.target_value, upper_threshold: metric.upper_threshold,
       lower_threshold: metric.lower_threshold, baseline: metric.baseline_value,
     },
     readings: readingStats,
-    daily_series_last_60_days: series,
+    daily_series_latest_60_days_with_data: series,
     metrics_that_moved_together: related.slice(0, 3),
     earlier_alerts_on_this_metric_90_days: history ?? [],
   };
@@ -266,7 +295,7 @@ const TOOLS: OpenAI.Responses.FunctionTool[] = [
   {
     type: 'function',
     name: 'get_metric_history',
-    description: 'Daily averages and summary statistics for one metric over the last N days.',
+    description: 'Daily averages and summary statistics for one metric over the N days up to its newest reading (data may have stopped before today).',
     parameters: {
       type: 'object',
       properties: {
@@ -281,7 +310,7 @@ const TOOLS: OpenAI.Responses.FunctionTool[] = [
   {
     type: 'function',
     name: 'compare_periods',
-    description: 'Compare a metric\'s last N days with the N days before that: averages, spread, change.',
+    description: 'Compare a metric\'s latest N days (ending at its newest reading) with the N days before that: averages, spread, change, dates.',
     parameters: {
       type: 'object',
       properties: {
@@ -336,16 +365,29 @@ async function findMetric(db: SupabaseClient, orgId: string, name: unknown) {
   return like?.[0] ?? null;
 }
 
-async function readings(db: SupabaseClient, metricId: string, days: number) {
+/** Readings for the `days` before the metric's newest reading (not before today:
+ *  data may have stopped updating). */
+async function anchoredReadings(db: SupabaseClient, metricId: string, days: number) {
+  const { data: last } = await db
+    .from('metric_data')
+    .select('timestamp')
+    .eq('metric_id', metricId)
+    .order('timestamp', { ascending: false })
+    .limit(1);
+  const newest = last?.[0]?.timestamp as string | undefined;
+  if (!newest) return { rows: [] as Array<{ value: number; timestamp: string }>, newest: null as string | null };
+  const end = new Date(newest).getTime();
   const { data } = await db
     .from('metric_data')
     .select('value, timestamp')
     .eq('metric_id', metricId)
-    .gte('timestamp', new Date(Date.now() - days * 86_400_000).toISOString())
+    .gte('timestamp', new Date(end - days * 86_400_000).toISOString())
+    .lte('timestamp', newest)
     .order('timestamp', { ascending: true })
     .limit(5000);
-  return (data ?? []) as Array<{ value: number; timestamp: string }>;
+  return { rows: (data ?? []) as Array<{ value: number; timestamp: string }>, newest };
 }
+const ageDays = (iso: string | null) => (iso ? round((Date.now() - new Date(iso).getTime()) / 86_400_000, 1) : null);
 
 async function runTool(db: SupabaseClient, orgId: string, name: string, args: Record<string, unknown>) {
   switch (name) {
@@ -356,32 +398,53 @@ async function runTool(db: SupabaseClient, orgId: string, name: string, args: Re
         .eq('organization_id', orgId)
         .order('name')
         .limit(100);
-      return { metrics: data ?? [] };
+      return {
+        note: 'target null = no target set. better = which direction is good. health_pct = attainment of target (100 = meeting it), null when it cannot be scored.',
+        metrics: (data ?? []).map((m) => ({
+          name: m.name, unit: m.unit, category: m.category, current: m.current_value,
+          target: Number(m.target_value) === 0 ? null : m.target_value,
+          better: betterDirection(String(m.name ?? '')),
+          health_pct: healthPct(String(m.name ?? ''), m.current_value, m.target_value),
+          updated_at: m.updated_at,
+        })),
+      };
     }
     case 'get_metric_history': {
       const m = await findMetric(db, orgId, args.metric_name);
       if (!m) return { error: `No metric named "${args.metric_name}". Call list_metrics for exact names.` };
       const days = clampInt(args.days, 1, 365, 30);
-      const daily = dailyAverages(await readings(db, m.id, days));
+      const { rows, newest } = await anchoredReadings(db, m.id, days);
+      const daily = dailyAverages(rows);
       return {
-        metric: m.name, unit: m.unit, target: m.target_value, days,
+        metric: m.name, unit: m.unit, better: betterDirection(String(m.name)),
+        target: Number(m.target_value) === 0 ? null : m.target_value,
+        days_before_newest_reading: days, newest_reading: newest, newest_reading_age_days: ageDays(newest),
         summary: stats(daily.map((p) => p.value)),
         daily: daily.slice(-120),
-        note: daily.length ? undefined : 'No readings in this period.',
+        note: newest ? undefined : 'This metric has no readings.',
       };
     }
     case 'compare_periods': {
       const m = await findMetric(db, orgId, args.metric_name);
       if (!m) return { error: `No metric named "${args.metric_name}". Call list_metrics for exact names.` };
       const days = clampInt(args.days, 1, 180, 14);
-      const rows = await readings(db, m.id, days * 2);
-      const cut = Date.now() - days * 86_400_000;
+      const { rows, newest } = await anchoredReadings(db, m.id, days * 2);
+      if (!newest) return { metric: m.name, note: 'This metric has no readings.' };
+      const cut = new Date(newest).getTime() - days * 86_400_000;
       const recent = rows.filter((r) => new Date(r.timestamp).getTime() >= cut).map((r) => Number(r.value));
       const prior = rows.filter((r) => new Date(r.timestamp).getTime() < cut).map((r) => Number(r.value));
       const a = stats(recent) as { n: number; mean?: number };
       const b = stats(prior) as { n: number; mean?: number };
       const change = a.n && b.n && b.mean ? round(((a.mean! - b.mean!) / Math.abs(b.mean!)) * 100, 1) : null;
-      return { metric: m.name, unit: m.unit, target: m.target_value, period_days: days, last_period: a, previous_period: b, change_percent: change };
+      return {
+        metric: m.name, unit: m.unit, better: betterDirection(String(m.name)),
+        target: Number(m.target_value) === 0 ? null : m.target_value,
+        period_days: days,
+        latest_period: { ...a, from: new Date(cut).toISOString().slice(0, 10), to: newest.slice(0, 10) },
+        previous_period: { ...b, to: new Date(cut).toISOString().slice(0, 10) },
+        change_percent: change,
+        newest_reading_age_days: ageDays(newest),
+      };
     }
     case 'list_alerts': {
       const days = clampInt(args.days, 1, 180, 30);
@@ -428,7 +491,7 @@ async function ask(
     const response = await openai.responses.create({
       model: MODEL,
       instructions: `${BASE_RULES}
-Task: answer questions about this organization's operational data. Use the tools to look up every number you state; start with list_metrics when you need metric names. If a question needs data the tools cannot provide, say what is missing.
+Task: answer questions about this organization's operational data. Format: plain text, no Markdown (no **, #, tables); use short paragraphs or lines starting with "- ". Judge good or bad using each metric's better direction; a lower value is good for lower-is-better metrics. Use the tools to look up every number you state; start with list_metrics when you need metric names. If a question needs data the tools cannot provide, say what is missing.
 Today is ${new Date().toISOString().slice(0, 10)}.`,
       input,
       tools: TOOLS,
