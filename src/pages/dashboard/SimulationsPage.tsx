@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import InsightSummary from '../../components/common/InsightSummary';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
+import { buildForecast, isMeasuredAccuracy } from '../../services/forecasting';
 
 interface ForecastPoint {
   date: string;
@@ -21,11 +22,7 @@ interface Forecast {
   model_type?: string;
   forecast_horizon?: number;
   forecast_data: ForecastPoint[];
-  accuracy_metrics?: {
-    mae?: number;
-    rmse?: number;
-    mape?: number;
-  };
+  accuracy_metrics?: unknown;
   created_at: string;
 }
 
@@ -219,32 +216,18 @@ export default function SimulationsPage() {
 
         if (dataError || !metricData || metricData.length < 3) continue;
 
-        const values = metricData.map((d: any) => d.value);
-        const mean = values.reduce((a: number, b: number) => a + b, 0) / values.length;
-        const variance = values.reduce((sum: number, val: number) => sum + Math.pow(val - mean, 2), 0) / values.length;
-        const stdDev = Math.sqrt(variance);
-
-        const n = values.length;
-        const xValues = Array.from({ length: n }, (_, i) => i);
-        const xMean = (n - 1) / 2;
-        const numerator = xValues.reduce((sum: number, x: number, i: number) => sum + (x - xMean) * (values[i] - mean), 0);
-        const denominator = xValues.reduce((sum: number, x: number) => sum + Math.pow(x - xMean, 2), 0);
-        const slope = denominator !== 0 ? numerator / denominator : 0;
-
-        // Build forecast_data as JSONB array
-        const forecastPoints: ForecastPoint[] = [];
-        for (let i = 1; i <= 30; i++) {
-          const forecastDate = new Date();
-          forecastDate.setDate(forecastDate.getDate() + i);
-          const predictedValue = mean + slope * (n + i);
-          const confidenceInterval = stdDev * 1.96;
-          forecastPoints.push({
-            date: forecastDate.toISOString(),
-            predicted_value: Math.max(0, predictedValue),
-            confidence_lower: Math.max(0, predictedValue - confidenceInterval),
-            confidence_upper: predictedValue + confidenceInterval,
-          });
-        }
+        const result = buildForecast(
+          metricData.map((d: any) => ({ timestamp: d.timestamp, value: Number(d.value) })),
+          'linear',
+          30,
+          0.95,
+        );
+        const forecastPoints: ForecastPoint[] = result.forecast.map((p) => ({
+          date: p.date,
+          predicted_value: p.value,
+          confidence_lower: p.lower,
+          confidence_upper: p.upper,
+        }));
 
         // Delete old forecasts for this metric
         await supabase
@@ -258,16 +241,14 @@ export default function SimulationsPage() {
           .insert({
             organization_id: organization.id,
             metric_id: metric.id,
-            name: `${metric.name} — 30-Day Forecast`,
+            name: `${metric.name}: next 30 readings`,
             model_type: 'linear_regression',
             forecast_horizon: 30,
             confidence_level: 0.95,
+            historical_data: result.historical,
             forecast_data: forecastPoints,
-            accuracy_metrics: {
-              mae: stdDev * 0.8,
-              rmse: stdDev,
-              mape: mean !== 0 ? (stdDev / Math.abs(mean)) * 100 : 0,
-            },
+            // Holdout-tested figures, or none when there is too little history to test.
+            accuracy_metrics: result.accuracy,
             status: 'completed',
             created_by: user.id,
           });
@@ -307,24 +288,20 @@ export default function SimulationsPage() {
     }
   };
 
+  // Only forecasts tested on held-back readings count. Older forecasts stored
+  // made-up figures and are reported as untested until regenerated.
   const calculateModelAccuracy = () => {
     if (forecastData.length === 0) return null;
-
-    const accuracyMetrics = forecastData
-      .filter(f => f.accuracy_metrics)
-      .map(f => f.accuracy_metrics!);
-
-    if (accuracyMetrics.length === 0) return null;
-
-    const avgMAE = accuracyMetrics.reduce((sum, m) => sum + (m.mae || 0), 0) / accuracyMetrics.length;
-    const avgRMSE = accuracyMetrics.reduce((sum, m) => sum + (m.rmse || 0), 0) / accuracyMetrics.length;
-    const avgMAPE = accuracyMetrics.reduce((sum, m) => sum + (m.mape || 0), 0) / accuracyMetrics.length;
-
+    const measured = forecastData.map((f) => f.accuracy_metrics).filter(isMeasuredAccuracy);
+    const withMape = measured.filter((m) => m.mape !== null);
+    const avg = (list: number[]) => list.reduce((sum, v) => sum + v, 0) / Math.max(list.length, 1);
     return {
-      mae: avgMAE,
-      rmse: avgRMSE,
-      mape: avgMAPE,
-      accuracy: Math.max(0, 100 - avgMAPE),
+      measuredCount: measured.length,
+      total: forecastData.length,
+      mae: measured.length ? avg(measured.map((m) => Number(m.mae))) : null,
+      rmse: measured.length ? avg(measured.map((m) => Number(m.rmse))) : null,
+      mape: withMape.length ? avg(withMape.map((m) => Number(m.mape))) : null,
+      accuracy: withMape.length ? Math.max(0, 100 - avg(withMape.map((m) => Number(m.mape)))) : null,
     };
   };
 
@@ -369,7 +346,7 @@ export default function SimulationsPage() {
   const criticalAnomalies = anomalies.filter((anomaly) => anomaly.severity?.toLowerCase() === 'critical').length;
   const summaryTitle = forecastData.length > 0 ? 'What This Means In Plain English' : 'Simulation Readiness Summary';
   const summaryText = forecastData.length > 0
-    ? `The platform has active forecasts for ${forecastData.length} metric${forecastData.length === 1 ? '' : 's'} and is tracking ${anomalies.length} recent anomaly${anomalies.length === 1 ? '' : 'ies'}. Overall model accuracy is ${modelAccuracy ? `${modelAccuracy.accuracy.toFixed(1)}%` : 'still being established'}, so this page is useful for spotting directional risk and emerging pressure points.`
+    ? `The platform has active forecasts for ${forecastData.length} metric${forecastData.length === 1 ? '' : 's'} and is tracking ${anomalies.length} recent anomaly${anomalies.length === 1 ? '' : 'ies'}. ${modelAccuracy?.accuracy != null ? `Tested on readings they had not seen, the forecasts are off by ${modelAccuracy.mape!.toFixed(1)}% on average.` : 'Forecast accuracy has not been measured yet; regenerate the forecasts to test them against recent readings.'}`
     : `This page is ready to support predictive simulations, but it needs more trained forecasts before it can show strong forward-looking guidance.`;
   const summaryDriver = topDriver
     ? `${topDriver.metricName} is the strongest current driver, showing a projected ${topDriver.forecastChangePct >= 0 ? 'increase' : 'decrease'} of ${Math.abs(topDriver.forecastChangePct).toFixed(1)}% and ${topDriver.anomalyCount} recent anomaly${topDriver.anomalyCount === 1 ? '' : 'ies'}.`
@@ -462,39 +439,46 @@ export default function SimulationsPage() {
 
       {/* Model Accuracy Overview */}
       {modelAccuracy && (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-sm font-medium text-gray-600">Model Accuracy</h3>
-              <i className="ri-check-line text-green-600"></i>
+        <div className="space-y-2">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-medium text-gray-600">Forecast Accuracy</h3>
+                <i className="ri-check-line text-green-600"></i>
+              </div>
+              <p className="text-3xl font-bold text-gray-900">{modelAccuracy.accuracy != null ? `${modelAccuracy.accuracy.toFixed(1)}%` : '—'}</p>
+              <p className="text-xs text-gray-500 mt-1">100 − average % error on held-back readings</p>
             </div>
-            <p className="text-3xl font-bold text-gray-900">{modelAccuracy.accuracy.toFixed(1)}%</p>
-            <p className="text-xs text-gray-500 mt-1">Average across all models</p>
-          </div>
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-sm font-medium text-gray-600">MAE</h3>
-              <i className="ri-bar-chart-line text-indigo-600"></i>
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-medium text-gray-600">MAE</h3>
+                <i className="ri-bar-chart-line text-indigo-600"></i>
+              </div>
+              <p className="text-3xl font-bold text-gray-900">{modelAccuracy.mae != null ? modelAccuracy.mae.toFixed(2) : '—'}</p>
+              <p className="text-xs text-gray-500 mt-1">Average miss, in the metric's units</p>
             </div>
-            <p className="text-3xl font-bold text-gray-900">{modelAccuracy.mae.toFixed(2)}</p>
-            <p className="text-xs text-gray-500 mt-1">Mean Absolute Error</p>
-          </div>
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-sm font-medium text-gray-600">RMSE</h3>
-              <i className="ri-line-chart-line text-indigo-600"></i>
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-medium text-gray-600">RMSE</h3>
+                <i className="ri-line-chart-line text-indigo-600"></i>
+              </div>
+              <p className="text-3xl font-bold text-gray-900">{modelAccuracy.rmse != null ? modelAccuracy.rmse.toFixed(2) : '—'}</p>
+              <p className="text-xs text-gray-500 mt-1">Like MAE, but big misses count more</p>
             </div>
-            <p className="text-3xl font-bold text-gray-900">{modelAccuracy.rmse.toFixed(2)}</p>
-            <p className="text-xs text-gray-500 mt-1">Root Mean Square Error</p>
-          </div>
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-sm font-medium text-gray-600">Active Forecasts</h3>
-              <i className="ri-calendar-line text-indigo-600"></i>
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-medium text-gray-600">Tested Forecasts</h3>
+                <i className="ri-calendar-line text-indigo-600"></i>
+              </div>
+              <p className="text-3xl font-bold text-gray-900">{modelAccuracy.measuredCount} of {modelAccuracy.total}</p>
+              <p className="text-xs text-gray-500 mt-1">Checked against held-back readings</p>
             </div>
-            <p className="text-3xl font-bold text-gray-900">{forecastData.length}</p>
-            <p className="text-xs text-gray-500 mt-1">Models trained</p>
           </div>
+          {modelAccuracy.measuredCount < modelAccuracy.total && (
+            <p className="text-xs text-amber-700">
+              {modelAccuracy.total - modelAccuracy.measuredCount} forecast{modelAccuracy.total - modelAccuracy.measuredCount === 1 ? ' was' : 's were'} made before accuracy was tested, or {modelAccuracy.total - modelAccuracy.measuredCount === 1 ? 'has' : 'have'} under 10 readings. Regenerate to test {modelAccuracy.total - modelAccuracy.measuredCount === 1 ? 'it' : 'them'}.
+            </p>
+          )}
         </div>
       )}
 

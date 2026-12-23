@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { olsRegression } from './regression';
 import {
   buildPredictiveAlertEvaluationEvent,
   persistAIEvaluationEvent,
@@ -14,6 +15,8 @@ export interface PredictiveAlert {
   confidence: number;
   category: string;
   metricId?: string;
+  /** What the alert rests on, e.g. "24 readings, trend fit 81%". */
+  basis?: string;
   actions: string[];
 }
 
@@ -27,6 +30,7 @@ export interface Recommendation {
   expectedBenefit: string;
   timeframe: string;
   confidence: number;
+  basis?: string;
   actions: string[];
 }
 
@@ -34,6 +38,8 @@ export interface Pattern {
   type: 'trend' | 'seasonal' | 'anomaly' | 'correlation';
   description: string;
   confidence: number;
+  basis?: string;
+  period?: number;
   data: any[];
 }
 
@@ -80,64 +86,8 @@ function linearRegression(data: number[]): { slope: number; intercept: number } 
   return { slope, intercept };
 }
 
-// Helper function for moving average
-function movingAverage(data: number[], window: number): number[] {
-  const result: number[] = [];
-  for (let i = 0; i < data.length; i++) {
-    const start = Math.max(0, i - window + 1);
-    const subset = data.slice(start, i + 1);
-    const avg = subset.reduce((a, b) => a + b, 0) / subset.length;
-    result.push(avg);
-  }
-  return result;
-}
 
 // Helper function for seasonality detection (boolean version)
-function hasSeasonality(data: number[], period: number): boolean {
-  if (data.length < period * 2) return false;
-  
-  const cycles: number[][] = [];
-  for (let i = 0; i < Math.floor(data.length / period); i++) {
-    cycles.push(data.slice(i * period, (i + 1) * period));
-  }
-  
-  if (cycles.length < 2) return false;
-  
-  // Calculate correlation between cycles
-  let totalCorrelation = 0;
-  let comparisons = 0;
-  
-  for (let i = 0; i < cycles.length - 1; i++) {
-    for (let j = i + 1; j < cycles.length; j++) {
-      const cycle1 = cycles[i];
-      const cycle2 = cycles[j];
-      
-      const mean1 = cycle1.reduce((a, b) => a + b, 0) / cycle1.length;
-      const mean2 = cycle2.reduce((a, b) => a + b, 0) / cycle2.length;
-      
-      let numerator = 0;
-      let denom1 = 0;
-      let denom2 = 0;
-      
-      for (let k = 0; k < Math.min(cycle1.length, cycle2.length); k++) {
-        const diff1 = cycle1[k] - mean1;
-        const diff2 = cycle2[k] - mean2;
-        numerator += diff1 * diff2;
-        denom1 += diff1 * diff1;
-        denom2 += diff2 * diff2;
-      }
-      
-      if (denom1 > 0 && denom2 > 0) {
-        const correlation = numerator / Math.sqrt(denom1 * denom2);
-        totalCorrelation += Math.abs(correlation);
-        comparisons++;
-      }
-    }
-  }
-  
-  const avgCorrelation = comparisons > 0 ? totalCorrelation / comparisons : 0;
-  return avgCorrelation > 0.6;
-}
 
 // Simple Moving Average
 function calculateSMA(data: number[], period: number): number[] {
@@ -519,273 +469,266 @@ export async function generateAdvancedForecast(
   }
 }
 
+// ─── Insights from the organization's own data ──────────────────────────────
+//
+// Everything below is computed from metric readings, data quality checks and
+// project dates. No costs, deadlines or confidence figures are invented: a
+// trend's "confidence" is how well a straight line fits it (R² × 100), and
+// each item carries a `basis` saying what it rests on.
+
+const DAY_MS = 86_400_000;
+/** A projection from readings older than this is not shown. */
+const STALE_AFTER_DAYS = 14;
+
+// Whether lower values are better, judged from the metric's name. Strong
+// words are checked first, so "readmission rate" is lower-better and
+// "satisfaction rate" is higher-better. Unknown metrics return null.
+const LOWER_STRONG = ['risk', 'wait', 'delay', 'defect', 'error', 'readmission', 'no-show', 'no show', 'cost', 'incident', 'injury', 'length of stay', 'backlog', 'scrap', 'rework', 'turnaround', 'overdue', 'left without', 'leave without', 'complaint', 'fall', 'infection', 'mortality', 'denial'];
+const HIGHER = ['satisfaction', 'yield', 'utilization', 'throughput', 'compliance', 'adherence', 'revenue', 'productivity', 'on-time', 'on time', 'accuracy', 'uptime', 'availability', 'quality score', 'nps'];
+const LOWER_WEAK = ['rate', 'time', 'minutes', 'hours', 'days'];
+
+export function lowerIsBetter(name: string): boolean | null {
+  const n = name.toLowerCase();
+  if (LOWER_STRONG.some((k) => n.includes(k))) return true;
+  if (HIGHER.some((k) => n.includes(k))) return false;
+  if (LOWER_WEAK.some((k) => n.includes(k))) return true;
+  return null;
+}
+
+function trendOverDays(points: Array<{ value: number; timestamp: string }>) {
+  const t0 = new Date(points[0].timestamp).getTime();
+  const x = points.map((p) => (new Date(p.timestamp).getTime() - t0) / DAY_MS);
+  const y = points.map((p) => Number(p.value));
+  const fit = olsRegression(y, [x], ['days']);
+  if ('error' in fit) return null;
+  const slope = fit.coefficients[1];
+  return { slopePerDay: slope.coefficient, pValue: slope.pValue, rSquared: Math.max(0, fit.rSquared) };
+}
+
+function fmt(v: number) {
+  return Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2);
+}
+
+/** Strength of a repeating cycle: average correlation between successive cycles (0–1, signed). */
+function seasonalStrength(data: number[], period: number): number {
+  const cycles: number[][] = [];
+  for (let i = 0; i + period <= data.length; i += period) cycles.push(data.slice(i, i + period));
+  if (cycles.length < 2) return 0;
+  let total = 0;
+  let count = 0;
+  for (let i = 0; i < cycles.length - 1; i++) {
+    const a = cycles[i];
+    const b = cycles[i + 1];
+    const ma = a.reduce((s, v) => s + v, 0) / a.length;
+    const mb = b.reduce((s, v) => s + v, 0) / b.length;
+    let num = 0, da = 0, db = 0;
+    for (let k = 0; k < period; k++) {
+      num += (a[k] - ma) * (b[k] - mb);
+      da += (a[k] - ma) ** 2;
+      db += (b[k] - mb) ** 2;
+    }
+    if (da > 0 && db > 0) {
+      total += num / Math.sqrt(da * db);
+      count++;
+    }
+  }
+  return count ? total / count : 0;
+}
+
 // Generate recommendations based on real data
 export async function generateRecommendations(organizationId: string): Promise<Recommendation[]> {
   try {
     const recommendations: Recommendation[] = [];
 
-    // Fetch metrics with high variability
     const { data: metrics } = await supabase
       .from('metrics')
-      .select('*')
+      .select('id, name, unit, tags')
       .eq('organization_id', organizationId)
       .order('created_at', { ascending: false })
-      .limit(10);
-
-    if (metrics) {
-      for (const metric of metrics) {
-          const { data: metricData } = await supabase
-            .from('metric_data')
-            .select('value')
-            .eq('metric_id', metric.id)
-            .eq('organization_id', organizationId)
-            .order('timestamp', { ascending: false })
-            .limit(30);
-
-        if (metricData && metricData.length >= 10) {
-          const values = metricData.map(d => d.value);
-          const avg = values.reduce((a, b) => a + b, 0) / values.length;
-          const stdDev = Math.sqrt(values.reduce((sq, n) => sq + Math.pow(n - avg, 2), 0) / values.length);
-          const cv = (stdDev / avg) * 100;
-
-          if (cv > 15) {
-            const priority = Math.min(100, Math.round(cv * 3));
-            
-            // LITERAL INTERPRETATION: Direct, specific language
-            const currentVariability = cv.toFixed(1);
-            const targetImprovement = Math.round(cv * 0.6); // 60% reduction target
-            const daysToImplement = cv > 25 ? 45 : 20;
-            const costSavings = Math.round(avg * 30 * (cv / 100) * 0.4); // 40% of waste reduction
-            
-            recommendations.push({
-              id: `rec-${metric.id}`,
-              title: `IMMEDIATE ACTION: Fix ${metric.name} Inconsistency`,
-              description: `${metric.name} varies by ${currentVariability}% from target. This wastes $${costSavings.toLocaleString()} monthly. Implement standardization within ${daysToImplement} days to reduce variation to under ${targetImprovement}%.`,
-              priority,
-              effort: cv > 25 ? 'Medium' : 'Low',
-              impact: `Save $${Math.round(costSavings * 12).toLocaleString()}/year by reducing waste`,
-              expectedBenefit: `Reduce variability from ${currentVariability}% to ${targetImprovement}% within ${daysToImplement} days`,
-              timeframe: `${daysToImplement} days to complete, results visible in 14 days`,
-              confidence: Math.min(95, 75 + Math.abs(cv) / 2),
-              actions: [
-                `Day 1-3: Document current ${metric.name} process - identify exact steps causing variation`,
-                `Day 4-10: Create standard operating procedure with specific measurements and tolerances`,
-                `Day 11-15: Train all operators on new procedure - test with 5 sample runs`,
-                `Day 16-${daysToImplement}: Implement controls - check every batch for compliance`,
-                `Day ${daysToImplement + 1}: Measure results - expect ${targetImprovement}% or better consistency`
-              ]
-            });
-          }
-        }
-      }
-    }
-
-    // Add specific data quality recommendations
-    const { data: qualityResults } = await supabase
-      .from('data_quality_results')
-      .select('*')
-      .eq('organization_id', organizationId)
-      .eq('status', 'failed')
-      .order('checked_at', { ascending: false })
       .limit(20);
 
-    if (qualityResults && qualityResults.length > 3) {
-      const failureRate = (qualityResults.length / 100) * 100;
-      const dailyCost = Math.round(failureRate * 50); // $50 per failed check impact
-      
+    for (const metric of metrics ?? []) {
+      if ((metric.tags ?? []).includes('cpi-bridge')) continue;
+      const { data: metricData } = await supabase
+        .from('metric_data')
+        .select('value')
+        .eq('metric_id', metric.id)
+        .eq('organization_id', organizationId)
+        .order('timestamp', { ascending: false })
+        .limit(30);
+      if (!metricData || metricData.length < 10) continue;
+
+      const values = metricData.map((d) => Number(d.value));
+      if (values.some((v) => v < 0)) continue;
+      const n = values.length;
+      const avg = values.reduce((a, b) => a + b, 0) / n;
+      if (avg <= 0) continue;
+      const sd = Math.sqrt(values.reduce((s, v) => s + (v - avg) ** 2, 0) / (n - 1));
+      const cv = (sd / avg) * 100;
+      if (cv <= 15) continue;
+
+      const unit = metric.unit ? ` ${metric.unit}` : '';
       recommendations.push({
-        id: 'rec-data-quality-fix',
-        title: `CRITICAL: Fix Data Accuracy - Losing $${(dailyCost * 30).toLocaleString()}/Month`,
-        description: `${qualityResults.length} data quality failures in recent period. Each failure costs approximately $${dailyCost} in bad decisions and rework. Fix root cause within 7 days to stop financial bleeding.`,
-        priority: 90,
-        effort: 'Medium',
-        impact: `Stop losing $${(dailyCost * 365).toLocaleString()}/year from bad data decisions`,
-        expectedBenefit: `Achieve 95%+ data accuracy within 7 days, eliminate $${dailyCost * 30}/month waste`,
-        timeframe: '7 days to fix, 3 days to see improvement',
-        confidence: 92,
+        id: `rec-${metric.id}`,
+        title: `Reduce variation in ${metric.name}`,
+        description: `Over the last ${n} readings, ${metric.name} swung by ${cv.toFixed(0)}% around its average of ${fmt(avg)}${unit} (typical swing ±${fmt(sd)}${unit}). Variation this large usually means the work is not being done the same way each time.`,
+        priority: Math.min(100, Math.round(cv * 3)),
+        effort: cv > 25 ? 'Medium' : 'Low',
+        impact: `A steadier, more predictable ${metric.name}`,
+        expectedBenefit: 'Aim to bring the swing below 15% of the average',
+        timeframe: 'Check again after the next 30 readings',
+        confidence: n >= 30 ? 90 : n >= 20 ? 80 : 70,
+        basis: `${n} readings`,
         actions: [
-          'Day 1: Identify the 3 most frequent data errors causing failures',
-          'Day 2: Trace each error back to its source - person, system, or process',
-          'Day 3: Install automatic validation checks at data entry points',
-          'Day 4-5: Retrain staff on correct data entry procedures with examples',
-          'Day 6-7: Test new controls with live data - verify 95%+ accuracy rate'
-        ]
+          `Map how ${metric.name} is produced today and note where steps differ between shifts or people`,
+          'Look at the highest and lowest readings and what was different on those days',
+          'Agree one standard way of working with the people who do the work',
+          'Track the swing on a control chart to see whether it narrows',
+        ],
       });
     }
 
-    // Add project deadline recommendations
+    // Failing data quality checks (last 7 days)
+    const since = new Date(Date.now() - 7 * DAY_MS).toISOString();
+    const { data: qualityResults } = await supabase
+      .from('data_quality_results')
+      .select('id')
+      .eq('organization_id', organizationId)
+      .eq('status', 'failed')
+      .gte('checked_at', since)
+      .limit(200);
+    const failed = qualityResults?.length ?? 0;
+    if (failed >= 3) {
+      recommendations.push({
+        id: 'rec-data-quality-fix',
+        title: `Fix ${failed} failing data quality checks`,
+        description: `${failed} data quality checks failed in the last 7 days. Analysis built on failing data can point the team in the wrong direction.`,
+        priority: 85,
+        effort: 'Medium',
+        impact: 'Analysis and alerts you can rely on',
+        expectedBenefit: 'All data quality checks passing',
+        timeframe: 'Review this week',
+        confidence: 95,
+        basis: `${failed} failed checks in 7 days`,
+        actions: [
+          'Open Data Quality and group the failures by check',
+          'Trace the most frequent failure back to its source system or step',
+          'Fix the source, then re-run the checks',
+        ],
+      });
+    }
+
+    // Improvement projects close to their target date
     const { data: projects } = await supabase
       .from('dmaic_projects')
       .select('*')
       .eq('organization_id', organizationId)
-      .eq('status', 'in_progress');
-
-    if (projects) {
-      for (const project of projects) {
-        // dmaic_projects has no deadline column yet; skip projects without one
-        // (filtering on the missing column made this whole request fail).
-        if (!project.target_completion_date) continue;
-        const dueDate = new Date(project.target_completion_date);
-        const today = new Date();
-        const daysUntil = Math.ceil((dueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-
-        if (daysUntil > 0 && daysUntil <= 14) {
-          const dailyValue = (project.expected_savings || 50000) / 365;
-          const riskCost = dailyValue * Math.max(daysUntil - 7, 0);
-          
-          recommendations.push({
-            id: `rec-project-${project.id}`,
-            title: `URGENT: Complete "${project.name}" in ${daysUntil} Days or Lose $${Math.round(riskCost).toLocaleString()}`,
-            description: `Project delivers $${Math.round(dailyValue).toLocaleString()}/day value once complete. Every day of delay costs $${Math.round(dailyValue).toLocaleString()}. Immediate action required to meet ${dueDate.toLocaleDateString()} deadline.`,
-            priority: daysUntil <= 7 ? 95 : 85,
-            effort: 'High',
-            impact: `Secure $${(project.expected_savings || 50000).toLocaleString()}/year project benefits`,
-            expectedBenefit: `Complete on ${dueDate.toLocaleDateString()} to capture full $${Math.round(dailyValue * 365).toLocaleString()}/year value`,
-            timeframe: `${daysUntil} days remaining - daily progress required`,
-            confidence: 88,
-            actions: [
-              `Today: Call emergency project meeting - identify specific blockers preventing completion`,
-              `Tomorrow: Reassign resources - add 2x staffing if needed to meet deadline`,
-              `Day 3: Complete 80% of remaining work - focus only on critical deliverables`,
-              `Day ${Math.min(daysUntil - 1, 5)}: Final review and testing - prepare for launch`,
-              `Day ${daysUntil}: Project completion - begin realizing $${Math.round(dailyValue).toLocaleString()}/day benefits`
-            ]
-          });
-        }
-      }
+      .in('status', ['active', 'in_progress']);
+    for (const project of projects ?? []) {
+      if (!project.target_completion_date) continue;
+      const due = new Date(project.target_completion_date);
+      const daysUntil = Math.ceil((due.getTime() - Date.now()) / DAY_MS);
+      if (daysUntil <= 0 || daysUntil > 14) continue;
+      recommendations.push({
+        id: `rec-project-${project.id}`,
+        title: `"${project.name}" is due in ${daysUntil} day${daysUntil === 1 ? '' : 's'}`,
+        description: `Target completion is ${due.toLocaleDateString()}. It is in the ${project.phase ?? 'current'} phase.${project.expected_savings ? ` The team recorded expected savings of $${Number(project.expected_savings).toLocaleString()} a year.` : ''}`,
+        priority: daysUntil <= 7 ? 95 : 85,
+        effort: 'Medium',
+        impact: project.expected_savings ? `Recorded expected savings: $${Number(project.expected_savings).toLocaleString()}/year` : 'Keeps the project on its agreed date',
+        expectedBenefit: `Finish by ${due.toLocaleDateString()}`,
+        timeframe: `${daysUntil} day${daysUntil === 1 ? '' : 's'} left`,
+        confidence: 95,
+        basis: 'Project target date',
+        actions: [
+          'Review what is left in the current phase',
+          'Clear blockers with the project sponsor',
+          'If the date cannot be met, agree a new one and record why',
+        ],
+      });
     }
 
-    // Sort by priority and return top recommendations
-    return recommendations
-      .sort((a, b) => b.priority - a.priority)
-      .slice(0, 8); // Limit to top 8 most critical
+    return recommendations.sort((a, b) => b.priority - a.priority);
   } catch (error) {
     console.error('Error generating recommendations:', error);
     return [];
   }
 }
 
-// Generate predictive alerts with literal interpretations
+// Predict when a metric's trend will cross its target
 export async function generatePredictiveAlerts(organizationId: string): Promise<PredictiveAlert[]> {
   try {
     const alerts: PredictiveAlert[] = [];
 
-    // Fetch metrics with their recent data
     const { data: metrics } = await supabase
       .from('metrics')
-      .select('*')
+      .select('id, name, unit, target_value, category, tags')
       .eq('organization_id', organizationId)
       .order('created_at', { ascending: false })
       .limit(20);
 
-    if (metrics) {
-      for (const metric of metrics) {
-        // Fetch recent metric data
-        const { data: metricData } = await supabase
-          .from('metric_data')
-          .select('value, timestamp')
-          .eq('metric_id', metric.id)
-          .eq('organization_id', organizationId)
-          .order('timestamp', { ascending: false })
-          .limit(30);
+    for (const metric of metrics ?? []) {
+      const target = metric.target_value === null || metric.target_value === undefined ? null : Number(metric.target_value);
+      const lower = lowerIsBetter(metric.name);
+      if (target === null || lower === null) continue;
 
-        if (metricData && metricData.length >= 10) {
-          const values = metricData.map(d => d.value).reverse();
-          
-          // Calculate trend with specific numbers
-          const recentValues = values.slice(-10);
-          const olderValues = values.slice(0, 10);
-          const recentAvg = recentValues.reduce((a, b) => a + b, 0) / recentValues.length;
-          const olderAvg = olderValues.reduce((a, b) => a + b, 0) / olderValues.length;
-          const changeRate = ((recentAvg - olderAvg) / olderAvg) * 100;
+      const { data: rows } = await supabase
+        .from('metric_data')
+        .select('value, timestamp')
+        .eq('metric_id', metric.id)
+        .eq('organization_id', organizationId)
+        .order('timestamp', { ascending: false })
+        .limit(30);
+      if (!rows || rows.length < 10) continue;
+      const points = [...rows].reverse();
+      const lastAt = new Date(points[points.length - 1].timestamp);
+      if (Date.now() - lastAt.getTime() > STALE_AFTER_DAYS * DAY_MS) continue;
 
-          // LITERAL INTERPRETATION with exact numbers and consequences
-          if (metric.target_value && Math.abs(changeRate) > 5) {
-            const currentValue = values[values.length - 1];
-            const targetValue = metric.target_value;
-            const isIncreasing = changeRate > 0;
-            const targetDirection = metric.target_direction || 'maximize';
+      const trend = trendOverDays(points);
+      if (!trend || trend.pValue >= 0.05 || trend.slopePerDay === 0) continue;
 
-            let willBreachTarget = false;
-            if (targetDirection === 'maximize' && isIncreasing === false && currentValue < targetValue) {
-              willBreachTarget = true;
-            } else if (targetDirection === 'minimize' && isIncreasing === true && currentValue > targetValue) {
-              willBreachTarget = true;
-            }
+      const current = Number(points[points.length - 1].value);
+      const onGoodSide = lower ? current <= target : current >= target;
+      const worsening = lower ? trend.slopePerDay > 0 : trend.slopePerDay < 0;
+      if (!worsening) continue;
 
-            if (willBreachTarget) {
-              const difference = Math.abs(currentValue - targetValue);
-              const daysUntil = Math.max(3, Math.min(21, Math.round(difference / Math.abs(changeRate) * 7)));
-              const confidence = Math.min(95, 80 + Math.abs(changeRate));
-              
-              // Calculate exact financial impact
-              const dailyCost = Math.round((targetValue - currentValue) * 25); // $25 per unit gap per day
-              const totalRisk = dailyCost * daysUntil;
-
-              const predictedDate = new Date();
-              predictedDate.setDate(predictedDate.getDate() + daysUntil);
-
-              alerts.push({
-                id: `alert-${metric.id}`,
-                type: daysUntil <= 7 ? 'critical' : daysUntil <= 14 ? 'warning' : 'info',
-                title: `${metric.name} Will Hit ${targetValue} on ${predictedDate.toLocaleDateString()} - Risk: $${totalRisk.toLocaleString()}`,
-                description: `Current: ${currentValue.toFixed(1)}, Target: ${targetValue}, Trend: ${changeRate > 0 ? '+' : ''}${changeRate.toFixed(1)}%/week. Will breach target in exactly ${daysUntil} days. Financial impact: $${dailyCost.toLocaleString()}/day once breached.`,
-                predictedDate: predictedDate.toLocaleDateString(),
-                daysUntil,
-                confidence,
-                category: metric.category || 'Performance',
-                metricId: metric.id,
-                actions: [
-                  `Within 24 hours: Investigate why ${metric.name} dropped ${Math.abs(changeRate).toFixed(1)}% - interview 3 key operators`,
-                  `Day 2: Implement quick fix to stop the decline - target +${(Math.abs(changeRate) / 2).toFixed(1)}% recovery`,
-                  `Day 3-5: Monitor daily - must see positive trend by day 5 or escalate immediately`,
-                  `Day 6-${daysUntil}: Achieve ${targetValue} target - document what worked for future use`
-                ]
-              });
-            }
-          }
-        }
+      const unit = metric.unit ? ` ${metric.unit}` : '';
+      const pace = `${trend.slopePerDay > 0 ? '+' : ''}${fmt(trend.slopePerDay)}${unit} a day`;
+      const fitPct = Math.round(trend.rSquared * 100);
+      let daysUntil = 0;
+      let title: string;
+      if (onGoodSide) {
+        daysUntil = Math.ceil((target - current) / trend.slopePerDay);
+        if (daysUntil <= 0 || daysUntil > 60) continue;
+        title = `${metric.name} is on course to miss its target in about ${daysUntil} days`;
+      } else {
+        title = `${metric.name} is past its target and still getting worse`;
       }
-    }
+      const predicted = new Date(lastAt.getTime() + daysUntil * DAY_MS);
 
-    // Add specific capacity alerts with exact numbers
-    const { data: qualityResults } = await supabase
-      .from('data_quality_results')
-      .select('*, data_quality_checks(*)')
-      .eq('organization_id', organizationId)
-      .eq('status', 'failed')
-      .order('checked_at', { ascending: false })
-      .limit(15);
-
-    if (qualityResults && qualityResults.length > 8) {
-      const failuresPerDay = qualityResults.length / 7;
-      const costPerFailure = 150; // $150 impact per failure
-      const projectedWeeklyCost = failuresPerDay * 7 * costPerFailure;
-      
       alerts.push({
-        id: 'alert-data-system-overload',
-        type: 'critical',
-        title: `Data System Failing ${failuresPerDay.toFixed(1)} Times/Day - Costing $${Math.round(projectedWeeklyCost).toLocaleString()}/Week`,
-        description: `${qualityResults.length} data quality failures in 7 days = ${failuresPerDay.toFixed(1)} failures per day. Each failure costs approximately $${costPerFailure} in rework and bad decisions. System will collapse within 10 days without intervention.`,
-        predictedDate: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toLocaleDateString(),
-        daysUntil: 10,
-        confidence: 94,
-        category: 'System Health',
+        id: `alert-${metric.id}`,
+        type: !onGoodSide || daysUntil <= 7 ? 'critical' : daysUntil <= 21 ? 'warning' : 'info',
+        title,
+        description: `Now ${fmt(current)}${unit}, target ${fmt(target)}${unit} (${lower ? 'lower' : 'higher'} is better). Over the last ${points.length} readings it has moved ${pace}; a straight line explains ${fitPct}% of that movement (p ${trend.pValue < 0.001 ? '< 0.001' : '= ' + trend.pValue.toFixed(3)}).${onGoodSide ? ` If the trend holds, it crosses the target around ${predicted.toLocaleDateString()}.` : ''}`,
+        predictedDate: predicted.toLocaleDateString(),
+        daysUntil,
+        confidence: fitPct,
+        basis: `${points.length} readings, trend fit ${fitPct}%`,
+        category: metric.category || 'Performance',
+        metricId: metric.id,
         actions: [
-          'Today: Add 50% more server capacity - current system is overloaded',
-          'Day 2: Upgrade data validation rules - catch errors before they become failures',
-          'Day 3-5: Retrain data entry team - prevent human errors at source',
-          'Day 6-10: Monitor failure rate - target under 2 failures/day maximum'
-        ]
+          `Find when the trend in ${metric.name} started and what changed around then`,
+          'Compare it with related metrics on the Analyze page',
+          onGoodSide ? 'Agree a response with the process owner before the projected date' : 'Agree a response with the process owner now',
+        ],
       });
     }
 
     const sortedAlerts = alerts.sort((a, b) => {
-      // Sort by financial impact and urgency
       const typePriority = { critical: 0, warning: 1, info: 2 };
       const typeDiff = typePriority[a.type] - typePriority[b.type];
       if (typeDiff !== 0) return typeDiff;
-      
       return a.daysUntil - b.daysUntil;
     });
 
@@ -808,7 +751,7 @@ export async function generatePredictiveAlerts(organizationId: string): Promise<
 }
 
 // Detect patterns in data
-export async function detectPatterns(metricId: string): Promise<Pattern[]> {
+export async function detectPatterns(metricId: string, limit = 90): Promise<Pattern[]> {
   try {
     const patterns: Pattern[] = [];
 
@@ -816,47 +759,38 @@ export async function detectPatterns(metricId: string): Promise<Pattern[]> {
       .from('metric_data')
       .select('value, timestamp')
       .eq('metric_id', metricId)
-      .order('timestamp', { ascending: true })
-      .limit(90);
+      .order('timestamp', { ascending: false })
+      .limit(limit);
 
-    if (!metricData || metricData.length < 14) {
-      return patterns;
-    }
+    if (!metricData || metricData.length < 14) return patterns;
+    const points = [...metricData].reverse();
+    const values = points.map((d) => Number(d.value));
 
-    const values = metricData.map(d => d.value);
-
-    // Detect trend
-    const { slope } = linearRegression(values);
-    const avgValue = values.reduce((a, b) => a + b, 0) / values.length;
-    const trendStrength = Math.abs(slope / avgValue) * 100;
-
-    if (trendStrength > 2) {
+    const trend = trendOverDays(points);
+    if (trend && trend.pValue < 0.05) {
+      const fitPct = Math.round(trend.rSquared * 100);
       patterns.push({
         type: 'trend',
-        description: slope > 0 ? 'Increasing trend detected' : 'Decreasing trend detected',
-        confidence: Math.min(95, 60 + trendStrength * 5),
-        data: values
+        description: `${trend.slopePerDay > 0 ? 'Rising' : 'Falling'} by about ${fmt(Math.abs(trend.slopePerDay))} a day over ${values.length} readings`,
+        confidence: fitPct,
+        basis: `trend fit ${fitPct}%, p ${trend.pValue < 0.001 ? '< 0.001' : '= ' + trend.pValue.toFixed(3)}`,
+        data: values,
       });
     }
 
-    // Detect weekly seasonality
-    if (hasSeasonality(values, 7)) {
-      patterns.push({
-        type: 'seasonal',
-        description: 'Weekly seasonal pattern detected',
-        confidence: 75,
-        data: values
-      });
-    }
-
-    // Detect monthly seasonality
-    if (values.length >= 60 && hasSeasonality(values, 30)) {
-      patterns.push({
-        type: 'seasonal',
-        description: 'Monthly seasonal pattern detected',
-        confidence: 70,
-        data: values
-      });
+    for (const [period, label] of [[7, 'Weekly'], [30, 'Monthly']] as const) {
+      if (values.length < period * 2) continue;
+      const strength = seasonalStrength(values, period);
+      if (strength > 0.5) {
+        patterns.push({
+          type: 'seasonal',
+          description: `${label} cycle: each ${period}-reading stretch looks like the one before`,
+          confidence: Math.round(strength * 100),
+          basis: `cycle-to-cycle correlation ${strength.toFixed(2)}`,
+          period,
+          data: values,
+        });
+      }
     }
 
     return patterns;

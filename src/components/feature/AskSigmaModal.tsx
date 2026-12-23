@@ -522,7 +522,7 @@ export default function AskSigmaModal({ isOpen, onClose }: AskSigmaModalProps) {
                   <p className="text-xs text-gray-600 mb-2">{alert.description}</p>
                   <div className="flex flex-wrap gap-3 text-xs text-gray-500 mb-3">
                     <span><i className="ri-calendar-line mr-1"></i>{alert.predictedDate}</span>
-                    <span><i className="ri-bar-chart-line mr-1"></i>{alert.confidence.toFixed(0)}% confidence</span>
+                    <span><i className="ri-bar-chart-line mr-1"></i>{alert.basis ?? `${alert.confidence.toFixed(0)}% trend fit`}</span>
                     <span><i className="ri-price-tag-3-line mr-1"></i>{alert.category}</span>
                   </div>
                   <ul className="space-y-1">
@@ -564,7 +564,7 @@ export default function AskSigmaModal({ isOpen, onClose }: AskSigmaModalProps) {
                   <div className="flex flex-wrap gap-3 text-xs text-gray-500 mb-3">
                     <span><i className="ri-time-line mr-1"></i>{rec.timeframe}</span>
                     <span><i className="ri-tools-line mr-1"></i>{rec.effort} effort</span>
-                    <span><i className="ri-bar-chart-line mr-1"></i>{rec.confidence.toFixed(0)}% confidence</span>
+                    <span><i className="ri-bar-chart-line mr-1"></i>{rec.basis ? `Based on ${rec.basis}` : `${rec.confidence.toFixed(0)}% evidence`}</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 mb-3">
                     <div className="p-2 bg-white rounded-lg">

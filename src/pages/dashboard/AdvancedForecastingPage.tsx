@@ -7,6 +7,7 @@ import { useToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { Link } from 'react-router-dom';
 import InsightSummary from '../../components/common/InsightSummary';
+import { buildForecast, toModelKey, isMeasuredAccuracy } from '../../services/forecasting';
 import {
   buildForecastEvaluationEvent,
   persistAIEvaluationEvent,
@@ -43,13 +44,6 @@ const standardDeviation = (values: number[]) => {
   return Math.sqrt(values.reduce((sum, value) => sum + Math.pow(value - mean, 2), 0) / values.length);
 };
 
-const getConfidenceMultiplier = (confidenceLevel: number) => {
-  if (confidenceLevel >= 99) return 2.58;
-  if (confidenceLevel >= 95) return 1.96;
-  if (confidenceLevel >= 90) return 1.64;
-  return 1.28;
-};
-
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 const getMetricLabel = (metricId: string | null, metrics: Metric[]) =>
@@ -58,11 +52,12 @@ const getMetricLabel = (metricId: string | null, metrics: Metric[]) =>
 const getModelDisplayName = (modelType: string) => {
   switch (modelType) {
     case 'arima':
+    case 'linear_regression':
       return 'Linear Trend';
     case 'prophet':
       return 'Trend + Weekday Pattern';
     case 'exponential':
-      return 'Exponential Smoothing';
+      return "Holt's Exponential Smoothing";
     default:
       return modelType;
   }
@@ -216,7 +211,7 @@ export default function AdvancedForecastingPage() {
 
     return {
       summary,
-      driver: `The model's recent average error is ${forecast.accuracy_metrics.mape}%, and the forecast is using ${confidenceBand} with a ${forecast.confidence_level}% confidence level.`,
+      driver: `Tested on the ${forecast.accuracy_metrics.holdout_points} most recent readings it had not seen, the model was off by ${forecast.accuracy_metrics.mape != null ? `${forecast.accuracy_metrics.mape}%` : `${forecast.accuracy_metrics.mae} units`} on average, and the forecast is using ${confidenceBand} with a ${forecast.confidence_level}% confidence level.`,
       guidance: mape > 15
         ? 'Use the trend to guide staffing, capacity, or risk conversations, but avoid making high-stakes commitments until more history improves forecast accuracy.'
         : 'Use the projected range to plan ahead, then compare actuals against the forecast regularly so you can adjust quickly if the trend changes.',
@@ -245,7 +240,13 @@ export default function AdvancedForecastingPage() {
           .eq('organization_id', organization.id)
       ]);
 
-      if (forecastsRes.data) setForecasts(forecastsRes.data);
+      // Forecasts made before accuracy was measured on held-back readings
+      // stored invented figures; show them as untested rather than display those.
+      if (forecastsRes.data) {
+        setForecasts(forecastsRes.data.map((f: Forecast) => (
+          isMeasuredAccuracy(f.accuracy_metrics) ? f : { ...f, accuracy_metrics: null }
+        )));
+      }
       if (metricsRes.data) {
         setMetrics(metricsRes.data);
         
@@ -301,114 +302,17 @@ export default function AdvancedForecastingPage() {
       throw new Error(`Not enough historical data. Found ${metricData.length} data points, need at least 3. Please add more data points for this metric.`);
     }
 
-    const historical = metricData.map(item => ({
-      date: new Date(item.timestamp).toISOString().split('T')[0],
-      value: item.value
-    }));
-
-    const values = metricData.map(d => d.value);
-    const n = values.length;
-    const lastDate = new Date(metricData[metricData.length - 1].timestamp);
-    const baselineMean = average(values);
-    const stdDev = standardDeviation(values);
-    const confidenceMultiplier = getConfidenceMultiplier(confidenceLevel);
-
-    let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0;
-    for (let i = 0; i < n; i++) {
-      sumX += i;
-      sumY += values[i];
-      sumXY += i * values[i];
-      sumX2 += i * i;
-    }
-
-    const slopeDenominator = (n * sumX2 - sumX * sumX);
-    const slope = slopeDenominator === 0 ? 0 : (n * sumXY - sumX * sumY) / slopeDenominator;
-    const intercept = (sumY - slope * sumX) / n;
-
-    const seasonalBuckets = metricData.reduce<Record<number, number[]>>((buckets, item) => {
-      const bucket = new Date(item.timestamp).getDay();
-      if (!buckets[bucket]) buckets[bucket] = [];
-      buckets[bucket].push(item.value);
-      return buckets;
-    }, {});
-
-    const smoothedValues: number[] = [];
-    const alpha = 0.35;
-    values.forEach((value, index) => {
-      if (index === 0) {
-        smoothedValues.push(value);
-        return;
-      }
-      smoothedValues.push(alpha * value + (1 - alpha) * smoothedValues[index - 1]);
-    });
-
-    const lastSmoothed = smoothedValues[smoothedValues.length - 1] ?? values[values.length - 1];
-    const recentWindow = values.slice(-Math.min(7, values.length));
-    const recentAverage = average(recentWindow);
-    const recentMomentum = recentWindow.length > 1
-      ? (recentWindow[recentWindow.length - 1] - recentWindow[0]) / (recentWindow.length - 1)
-      : 0;
-
-    const forecast = [];
-    
-    for (let i = 1; i <= horizon; i++) {
-      const forecastDate = new Date(lastDate);
-      forecastDate.setDate(forecastDate.getDate() + i);
-
-      const weekdayAverage = average(seasonalBuckets[forecastDate.getDay()] || []);
-      let forecastValue = intercept + slope * (n + i - 1);
-
-      if (modelType === 'prophet') {
-        const seasonalAdjustment = weekdayAverage ? weekdayAverage - baselineMean : 0;
-        forecastValue = intercept + slope * (n + i - 1) + seasonalAdjustment;
-      } else if (modelType === 'exponential') {
-        forecastValue = lastSmoothed + recentMomentum * i;
-      }
-
-      const intervalSpread = confidenceMultiplier * stdDev * Math.sqrt(1 + i / Math.max(n, 1));
-      const boundedValue = Math.max(0, forecastValue);
-      
-      forecast.push({
-        date: forecastDate.toISOString().split('T')[0],
-        value: boundedValue,
-        lower: Math.max(0, boundedValue - intervalSpread),
-        upper: boundedValue + intervalSpread
-      });
-    }
-
-    return { historical, forecast };
-  };
-
-  const calculateAccuracy = (historical: any[], forecast: any[]) => {
-    // Use last 20% of historical data for validation
-    const validationSize = Math.floor(historical.length * 0.2);
-    const trainData = historical.slice(0, -validationSize);
-    const validationData = historical.slice(-validationSize);
-    
-    if (validationData.length === 0) {
-      return {
-        mape: '0.00',
-        rmse: '0.00',
-        mae: '0.00',
-        r_squared: '0.000'
-      };
-    }
-
-    // Calculate simple metrics
-    const errors = validationData.map((actual, i) => {
-      const predicted = trainData[trainData.length - 1]?.value || actual.value;
-      return Math.abs(actual.value - predicted);
-    });
-
-    const mae = errors.reduce((a, b) => a + b, 0) / errors.length;
-    const mape = (mae / (validationData.reduce((sum, d) => sum + d.value, 0) / validationData.length)) * 100;
-    const rmse = Math.sqrt(errors.reduce((sum, e) => sum + e * e, 0) / errors.length);
-    
+    const result = buildForecast(
+      metricData.map((item) => ({ timestamp: item.timestamp, value: Number(item.value) })),
+      toModelKey(modelType),
+      horizon,
+      confidenceLevel,
+    );
+    const day = (iso: string) => iso.split('T')[0];
     return {
-      mape: mape.toFixed(2),
-      rmse: rmse.toFixed(2),
-      mae: mae.toFixed(2),
-      r_squared: (1 - (mape / 100)).toFixed(3)
+      historical: result.historical.map((p) => ({ date: day(p.date), value: p.value })),
+      forecast: result.forecast.map((p) => ({ date: day(p.date), value: p.value, lower: p.lower, upper: p.upper })),
+      accuracy: result.accuracy,
     };
   };
 
@@ -420,13 +324,12 @@ export default function AdvancedForecastingPage() {
 
     try {
       setLoading(true);
-      const { historical, forecast } = await generateForecast(
+      const { historical, forecast, accuracy } = await generateForecast(
         formData.metric_id,
         formData.forecast_horizon,
         formData.model_type,
         formData.confidence_level
       );
-      const accuracy = calculateAccuracy(historical, forecast);
 
       const { data: createdForecast, error } = await supabase.from('forecasts').insert({
         organization_id: organization.id,
@@ -516,9 +419,8 @@ export default function AdvancedForecastingPage() {
     try {
       for (const metric of eligibleMetrics) {
         try {
-          const { historical, forecast } = await generateForecast(metric.id, 30, 'arima', 95);
-          const accuracy = calculateAccuracy(historical, forecast);
-
+          const { historical, forecast, accuracy } = await generateForecast(metric.id, 30, 'arima', 95);
+    
           const { data: createdForecast, error } = await supabase.from('forecasts').insert({
             organization_id: organization.id,
             name: `${metric.name} - 30 Day Forecast`,
@@ -923,7 +825,7 @@ export default function AdvancedForecastingPage() {
                     )}
                   </div>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    {forecast.model_type.toUpperCase()} • {forecast.forecast_horizon} days
+                    {getModelDisplayName(forecast.model_type)} • {forecast.forecast_horizon} days
                   </p>
                 </div>
               </div>
@@ -942,6 +844,12 @@ export default function AdvancedForecastingPage() {
                 </button>
               </div>
             </div>
+
+            {!forecast.accuracy_metrics && (
+              <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                Accuracy not tested yet. It needs 10 or more readings, or this forecast was made before testing was added; create it again to measure it.
+              </p>
+            )}
 
             {/* Accuracy Metrics with Interpretations */}
             {forecast.accuracy_metrics && (
@@ -984,10 +892,10 @@ export default function AdvancedForecastingPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="bg-gray-50 rounded-lg p-3">
                     <div className="text-xs text-gray-500">MAPE (Accuracy)</div>
-                    <div className="text-lg font-semibold text-gray-900">{forecast.accuracy_metrics.mape}%</div>
+                    <div className="text-lg font-semibold text-gray-900">{forecast.accuracy_metrics.mape != null ? `${forecast.accuracy_metrics.mape}%` : 'n/a'}</div>
                   </div>
                   <div className="bg-gray-50 rounded-lg p-3">
-                    <div className="text-xs text-gray-500">R² (Fit Quality)</div>
+                    <div className="text-xs text-gray-500">R² on held-back readings</div>
                     <div className="text-lg font-semibold text-gray-900">{forecast.accuracy_metrics.r_squared}</div>
                   </div>
                 </div>
@@ -1224,7 +1132,7 @@ export default function AdvancedForecastingPage() {
               <div>
                 <h2 className="text-xl font-bold text-gray-900">{selectedForecast.name}</h2>
                 <p className="text-sm text-gray-500 mt-1">
-                  {selectedForecast.model_type.toUpperCase()} • {selectedForecast.forecast_horizon} days ahead
+                  {getModelDisplayName(selectedForecast.model_type)} • {selectedForecast.forecast_horizon} days ahead
                 </p>
               </div>
               <button
@@ -1248,7 +1156,7 @@ export default function AdvancedForecastingPage() {
                 <div className="grid grid-cols-4 gap-4">
                   <div className="bg-blue-50 rounded-lg p-4">
                     <div className="text-xs text-blue-600 font-medium">MAPE</div>
-                    <div className="text-2xl font-bold text-blue-900 mt-1">{selectedForecast.accuracy_metrics.mape}%</div>
+                    <div className="text-2xl font-bold text-blue-900 mt-1">{selectedForecast.accuracy_metrics.mape != null ? `${selectedForecast.accuracy_metrics.mape}%` : 'n/a'}</div>
                     <div className="text-xs text-blue-600 mt-1">Mean Absolute % Error</div>
                   </div>
                   <div className="bg-purple-50 rounded-lg p-4">
@@ -1264,7 +1172,7 @@ export default function AdvancedForecastingPage() {
                   <div className="bg-green-50 rounded-lg p-4">
                     <div className="text-xs text-green-600 font-medium">R²</div>
                     <div className="text-2xl font-bold text-green-900 mt-1">{selectedForecast.accuracy_metrics.r_squared}</div>
-                    <div className="text-xs text-green-600 mt-1">Coefficient of Determination</div>
+                    <div className="text-xs text-green-600 mt-1">On readings the model did not see</div>
                   </div>
                 </div>
 
@@ -1395,7 +1303,7 @@ export default function AdvancedForecastingPage() {
 
                     {/* Model-Specific Insights */}
                     <div className="bg-white border border-gray-200 rounded-lg p-4">
-                      <h4 className="font-medium mb-2">🔧 Model Information: {selectedForecast.model_type.toUpperCase()}</h4>
+                      <h4 className="font-medium mb-2">🔧 Model Information: {getModelDisplayName(selectedForecast.model_type)}</h4>
                       <div className="text-sm text-gray-600">
                         {selectedForecast.model_type === 'arima' && (
                           <div>
@@ -1406,13 +1314,13 @@ export default function AdvancedForecastingPage() {
                         {selectedForecast.model_type === 'prophet' && (
                           <div>
                             <p><strong>Best for:</strong> Data with seasonal patterns and holidays</p>
-                            <p className="text-xs mt-1 text-gray-500">Adds each weekday’s average difference from the overall mean to the linear trend, so weekly cycles carry into the forecast.</p>
+                            <p className="text-xs mt-1 text-gray-500">Fits a straight-line trend, then adds each weekday’s average gap from that trend, so weekly cycles carry into the forecast.</p>
                           </div>
                         )}
                         {selectedForecast.model_type === 'exponential' && (
                           <div>
                             <p><strong>Best for:</strong> Recent values that matter more than older ones</p>
-                            <p className="text-xs mt-1 text-gray-500">Weights recent values most (smoothing factor 0.35) and continues the recent week’s momentum.</p>
+                            <p className="text-xs mt-1 text-gray-500">Holt’s method: tracks a smoothed level and a smoothed trend (factors 0.35 and 0.15), so recent readings count most, and extends that trend.</p>
                           </div>
                         )}
                       </div>

@@ -82,7 +82,7 @@ export default function AIInsightsPage() {
           ? 'There are no predictive alerts right now, which usually means SigmaSense is not seeing a strong short-term risk signal in the monitored data.'
           : `The AI is flagging ${predictiveAlerts.length} possible issue${predictiveAlerts.length === 1 ? '' : 's'} before they fully happen, so this tab should be treated as an early warning queue.`,
         driver: topAlert
-          ? `The highest-priority alert is "${topAlert.title}" with ${topAlert.confidence.toFixed(0)}% confidence and a predicted time horizon of ${topAlert.daysUntil} days.`
+          ? `The highest-priority alert is "${topAlert.title}" (${topAlert.basis ?? `${topAlert.confidence.toFixed(0)}% trend fit`}${topAlert.daysUntil > 0 ? `, about ${topAlert.daysUntil} days out` : ', already past target'}).`
           : 'When alerts appear here, they combine recent data patterns with model confidence to estimate what may need attention soon.',
         guidance: predictiveAlerts.length === 0
           ? 'Keep refreshing this page as new data arrives, especially before shift changes, operational reviews, or handoffs.'
@@ -129,7 +129,7 @@ export default function AIInsightsPage() {
         ? 'No meaningful recurring pattern is visible yet, so the system does not have enough signal to say a trend is repeating.'
         : `The AI is detecting ${patterns.length} repeat pattern${patterns.length === 1 ? '' : 's'} in your data, which helps explain whether recent changes are random or part of a larger trend.`,
       driver: topPattern
-        ? `The strongest visible pattern is a ${topPattern.type} signal with ${topPattern.confidence.toFixed(0)}% confidence${topPattern.period ? ` repeating about every ${topPattern.period} days` : ''}.`
+        ? `The strongest visible pattern is a ${topPattern.type} signal (${topPattern.basis ?? `strength ${topPattern.confidence.toFixed(0)}%`})${topPattern.period ? `, repeating about every ${topPattern.period} readings` : ''}.`
         : 'Pattern detection gets stronger as the platform sees more historical metric behavior over time.',
       guidance: patterns.length === 0
         ? 'Add more historical metric data if you want the system to identify seasonality, recurring spikes, or repeating drops with more confidence.'
@@ -421,7 +421,7 @@ export default function AIInsightsPage() {
       return {
         label: 'Decision-ready',
         className: 'bg-emerald-100 text-emerald-700',
-        explanation: 'This signal is high confidence and close enough in time to act on directly.',
+        explanation: 'The trend fits the readings closely and the target is close, so it is worth acting on now.',
       };
     }
 
@@ -490,8 +490,8 @@ export default function AIInsightsPage() {
 
   const getAlertEvidence = (alert: any) => {
     const evidence = [
-      `${alert.confidence.toFixed(0)}% model confidence`,
-      `${alert.daysUntil} day prediction horizon`,
+      alert.basis ?? `${alert.confidence.toFixed(0)}% trend fit`,
+      alert.daysUntil > 0 ? `About ${alert.daysUntil} days to the target` : 'Already past the target',
       alert.category || 'Operational category detected',
     ];
 
@@ -504,7 +504,7 @@ export default function AIInsightsPage() {
 
   const getAlertCaution = (alert: any) => {
     if (alert.confidence < 75) {
-      return 'Confidence is moderate, so confirm the source metric and recent local conditions before acting.';
+      return 'The trend only loosely fits a straight line, so confirm the source metric and recent local conditions before acting.';
     }
 
     if (alert.daysUntil > 14) {
@@ -515,7 +515,7 @@ export default function AIInsightsPage() {
   };
 
   const getRecommendationEvidence = (rec: any) => [
-    `${rec.confidence.toFixed(0)}% recommendation confidence`,
+    rec.basis ? `Based on ${rec.basis}` : `${rec.confidence.toFixed(0)}% evidence strength`,
     `${rec.priority}/100 priority`,
     `${rec.effort} implementation effort`,
     rec.timeframe,
@@ -534,10 +534,10 @@ export default function AIInsightsPage() {
   };
 
   const getPatternEvidence = (pattern: any) => {
-    const evidence = [`${pattern.confidence.toFixed(0)}% pattern confidence`];
+    const evidence = [pattern.basis ?? `${pattern.confidence.toFixed(0)}% pattern strength`];
 
     if (pattern.period) {
-      evidence.push(`Repeats about every ${pattern.period} days`);
+      evidence.push(`Repeats about every ${pattern.period} readings`);
     }
 
     evidence.push(`${pattern.type} behavior detected`);
@@ -739,7 +739,7 @@ export default function AIInsightsPage() {
                         <div className="flex items-center gap-2 mb-2">
                           <h3 className="text-base font-semibold">{alert.title}</h3>
                           <span className="px-2 py-0.5 bg-white rounded-full text-xs font-medium">
-                            {alert.confidence.toFixed(0)}% confidence
+                            {alert.confidence.toFixed(0)}% trend fit
                           </span>
                           <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${trust.className}`}>
                             {trust.label}
@@ -926,7 +926,7 @@ export default function AIInsightsPage() {
                       </div>
                       <div className="text-right">
                         <div className="text-2xl font-bold text-teal-600">{pattern.confidence.toFixed(0)}%</div>
-                        <div className="text-xs text-gray-500">Confidence</div>
+                        <div className="text-xs text-gray-500">{pattern.type === 'trend' ? 'Trend fit' : 'Cycle strength'}</div>
                         <div className={`mt-2 inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${trust.className}`}>
                           {trust.label}
                         </div>

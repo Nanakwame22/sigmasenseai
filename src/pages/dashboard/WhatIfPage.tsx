@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, BarChart, Bar, PieChart, Pie, Cell, AreaChart, Area } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import ResponsiveContainer from '../../components/common/ChartContainer';
 import { useToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import InsightSummary from '../../components/common/InsightSummary';
+import { computeWhatIf } from '../../services/whatIfModel';
 import { Link } from 'react-router-dom';
 
 interface WhatIfScenario {
@@ -192,146 +193,22 @@ export default function WhatIfPage() {
     }
   };
 
-  const calculateAdvancedScenario = (variables: any[], timeHorizon: number = 12, confidenceLevel: number = 0.7) => {
-    const results = {
-      current: {
-        revenue: 0,
-        cost: 0,
-        profit: 0,
-        margin: 0,
-        roi: 0
-      },
-      scenario: {
-        revenue: 0,
-        cost: 0,
-        profit: 0,
-        margin: 0,
-        roi: 0
-      },
-      changes: {
-        revenue: 0,
-        cost: 0,
-        profit: 0,
-        margin: 0,
-        roi: 0
-      },
-      sensitivity: {} as any,
-      risk_assessment: {
-        overall_risk: 'medium',
-        risk_factors: [],
-        probability_success: confidenceLevel
-      }
-    };
-
-    // Advanced calculations with weighted impact
-    const price = variables.find(v => v.name.toLowerCase().includes('price'));
-    const volume = variables.find(v => v.name.toLowerCase().includes('volume'));
-    const cost = variables.find(v => v.name.toLowerCase().includes('cost'));
-
-    if (price && volume && cost) {
-      // Current scenario
-      results.current.revenue = price.current * volume.current;
-      results.current.cost = cost.current * volume.current;
-      results.current.profit = results.current.revenue - results.current.cost;
-      results.current.margin = (results.current.profit / results.current.revenue) * 100;
-      results.current.roi = (results.current.profit / results.current.cost) * 100;
-
-      // Scenario with confidence adjustments
-      const confidenceAdjustment = 0.5 + (confidenceLevel * 0.5);
-      results.scenario.revenue = price.scenario * volume.scenario * confidenceAdjustment;
-      results.scenario.cost = cost.scenario * volume.scenario * confidenceAdjustment;
-      results.scenario.profit = results.scenario.revenue - results.scenario.cost;
-      results.scenario.margin = (results.scenario.profit / results.scenario.revenue) * 100;
-      results.scenario.roi = (results.scenario.profit / results.scenario.cost) * 100;
-
-      // Changes calculation
-      Object.keys(results.changes).forEach(key => {
-        if (results.current[key as keyof typeof results.current] !== 0) {
-          results.changes[key as keyof typeof results.changes] = 
-            ((results.scenario[key as keyof typeof results.scenario] - results.current[key as keyof typeof results.current]) / 
-             results.current[key as keyof typeof results.current]) * 100;
-        }
-      });
-
-      // Sensitivity analysis
-      results.sensitivity = variables.reduce((acc, variable) => {
-        const impact = ((variable.scenario - variable.current) / variable.current) * (variable.weight || 1);
-        acc[variable.name] = {
-          impact: impact * 100,
-          weight: variable.weight || 1,
-          contribution: impact * (variable.weight || 1) * results.changes.profit
-        };
-        return acc;
-      }, {});
-    }
-
-    // Generate enhanced projection with multiple scenarios
-    const projection = [];
-    const monthlyGrowthRate = Math.pow(1.02, 1); // 2% monthly base growth
-    
-    for (let month = 0; month <= timeHorizon; month++) {
-      const optimistic = results.scenario.profit * Math.pow(monthlyGrowthRate * 1.1, month);
-      const realistic = results.scenario.profit * Math.pow(monthlyGrowthRate, month);
-      const pessimistic = results.scenario.profit * Math.pow(monthlyGrowthRate * 0.9, month);
-      const current = results.current.profit * Math.pow(monthlyGrowthRate * 0.98, month);
-
-      projection.push({
-        month: month === 0 ? 'Now' : `M${month}`,
-        current: Math.round(current),
-        realistic: Math.round(realistic),
-        optimistic: Math.round(optimistic),
-        pessimistic: Math.round(pessimistic),
-        cumulative_difference: Math.round((realistic - current) * month)
-      });
-    }
-
-    // Risk assessment
-    const totalChange = Math.abs(results.changes.profit || 0);
-    if (totalChange > 50) {
-      results.risk_assessment.overall_risk = 'high';
-    } else if (totalChange > 20) {
-      results.risk_assessment.overall_risk = 'medium';
-    } else {
-      results.risk_assessment.overall_risk = 'low';
-    }
-
-    return { ...results, projection };
-  };
-
   const buildMetricBackedVariables = (metricId: string, currentVariables = formData.variables) => {
     const metric = metricsWithData.find((entry) => entry.id === metricId);
     if (!metric) {
       return currentVariables;
     }
 
+    // One variable: the metric itself, from its latest value to its target.
     const baselineValue = metric.latestValue ?? metric.averageValue ?? 0;
-    const targetValue = metric.targetValue ?? baselineValue * 1.1;
-    const improvementPercent = baselineValue > 0
-      ? ((targetValue - baselineValue) / baselineValue) * 100
-      : 10;
-    const observedVolume = Math.max(metric.dataCount, 1);
-
+    const targetValue = metric.targetValue ?? baselineValue;
     return [
       {
         name: metric.name,
         current: Number(baselineValue.toFixed(2)),
         scenario: Number(targetValue.toFixed(2)),
         unit: metric.unit || 'units',
-        weight: 0.5,
-      },
-      {
-        name: 'Expected Change',
-        current: 0,
-        scenario: Number(improvementPercent.toFixed(1)),
-        unit: '%',
-        weight: 0.25,
-      },
-      {
-        name: 'Observed Volume',
-        current: observedVolume,
-        scenario: observedVolume,
-        unit: 'records',
-        weight: 0.25,
+        weight: 1,
       },
     ];
   };
@@ -344,20 +221,22 @@ export default function WhatIfPage() {
     }));
   };
 
-  const getScenarioSummary = (scenario: WhatIfScenario) => {
-    const metricLabel = metrics.find((metric) => metric.id === scenario.base_metric_id)?.name;
-    const profitChange = Number(scenario.results?.changes?.profit || 0);
-    const roiChange = Number(scenario.results?.changes?.roi || 0);
-    const riskLevel = scenario.risk_assessment?.overall_risk || 'medium';
+  // Results are always recalculated from the saved variables, so every
+  // scenario uses the current model.
+  const scenarioModel = (scenario: WhatIfScenario) =>
+    computeWhatIf(scenario.variables || [], scenario.risk_assessment?.time_horizon || 12, scenario.confidence_level || 0.7);
 
+  const getScenarioSummary = (scenario: WhatIfScenario) => {
+    const r = scenarioModel(scenario);
+    const metricLabel = metrics.find((metric) => metric.id === scenario.base_metric_id)?.name;
+    const conf = Math.round((scenario.confidence_level || 0.7) * 100);
+    const lead = [...r.variables].filter((v) => v.changePct !== null).sort((a, b) => Math.abs(b.changePct!) - Math.abs(a.changePct!))[0];
     return {
-      summary: metricLabel
-        ? `${scenario.name} tests how ${metricLabel} could move under the proposed assumptions. Based on the current setup, the modeled net impact shifts by about ${Math.abs(profitChange).toFixed(1)}%, ${profitChange >= 0 ? 'in a favorable direction' : 'in a negative direction'}.`
-        : `${scenario.name} compares the current operating picture with the proposed one and estimates the likely downstream impact if those assumptions hold.`,
-      driver: `The strongest directional signal here is a ${roiChange >= 0 ? 'gain' : 'drop'} in return of ${Math.abs(roiChange).toFixed(1)}%, with an overall ${riskLevel} risk profile.`,
-      guidance: riskLevel === 'high'
-        ? 'Treat this as a higher-risk scenario and validate the most sensitive assumptions before acting on it.'
-        : 'Use this as a practical planning aid, then confirm the largest assumption changes with the operational team before execution.',
+      summary: r.financial
+        ? `If these assumptions hold, profit per period moves from $${Math.round(r.financial.current.profit).toLocaleString()} to $${Math.round(r.financial.scenario.profit).toLocaleString()} (${r.financial.changes.profit >= 0 ? '+' : ''}${r.financial.changes.profit.toFixed(1)}%).`
+        : `${scenario.name}${metricLabel ? ` tests a change to ${metricLabel}` : ''}: the variables move by ${r.weightedChangePct >= 0 ? '+' : ''}${r.weightedChangePct.toFixed(1)}% on a weighted average.`,
+      driver: lead ? `The largest assumed change is ${lead.name} (${lead.changePct! >= 0 ? '+' : ''}${lead.changePct!.toFixed(1)}%). ${r.riskReason}` : r.riskReason,
+      guidance: `You rated your confidence in these assumptions at ${conf}%. Check the largest assumption with the people who run the process before acting on it.`,
     };
   };
 
@@ -365,11 +244,7 @@ export default function WhatIfPage() {
     if (!user || !organizationId || !formData.name.trim()) return;
 
     try {
-      const results = calculateAdvancedScenario(
-        formData.variables, 
-        formData.time_horizon, 
-        formData.confidence_level
-      );
+      const results = computeWhatIf(formData.variables, formData.time_horizon, formData.confidence_level);
 
       const assumptions = formData.variables.map(v => ({
         variable: v.name,
@@ -393,7 +268,7 @@ export default function WhatIfPage() {
         confidence_level: formData.confidence_level,
         risk_assessment: {
           risk_factors: formData.risk_factors,
-          overall_risk: results.risk_assessment.overall_risk,
+          overall_risk: results.risk,
           time_horizon: formData.time_horizon
         }
       });
@@ -1090,7 +965,7 @@ export default function WhatIfPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Time Horizon (Months)</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Time Horizon (periods, e.g. months)</label>
                   <input
                     type="number"
                     min="3"
@@ -1305,166 +1180,102 @@ export default function WhatIfPage() {
               className="mb-6"
             />
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-              <div className="bg-blue-50 rounded-lg p-4">
-                <div className="text-xs text-blue-600 mb-1">Revenue Change</div>
-                <div className={`text-2xl font-bold ${selectedScenario.results.changes?.revenue >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {selectedScenario.results.changes?.revenue >= 0 ? '+' : ''}{selectedScenario.results.changes?.revenue?.toFixed(1) || '0.0'}%
-                </div>
-                <div className="text-xs text-gray-600 mt-1">
-                  ${selectedScenario.results.scenario?.revenue?.toLocaleString() || '0'}
-                </div>
-              </div>
-              <div className="bg-purple-50 rounded-lg p-4">
-                <div className="text-xs text-purple-600 mb-1">Profit Change</div>
-                <div className={`text-2xl font-bold ${selectedScenario.results.changes?.profit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {selectedScenario.results.changes?.profit >= 0 ? '+' : ''}{selectedScenario.results.changes?.profit?.toFixed(1) || '0.0'}%
-                </div>
-                <div className="text-xs text-gray-600 mt-1">
-                  ${selectedScenario.results.scenario?.profit?.toLocaleString() || '0'}
-                </div>
-              </div>
-              <div className="bg-green-50 rounded-lg p-4">
-                <div className="text-xs text-green-600 mb-1">ROI Change</div>
-                <div className={`text-2xl font-bold ${selectedScenario.results.changes?.roi >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {selectedScenario.results.changes?.roi >= 0 ? '+' : ''}{selectedScenario.results.changes?.roi?.toFixed(1) || '0.0'}%
-                </div>
-                <div className="text-xs text-gray-600 mt-1">
-                  {selectedScenario.results.scenario?.roi?.toFixed(1) || '0.0'}% ROI
-                </div>
-              </div>
-              <div className="bg-orange-50 rounded-lg p-4">
-                <div className="text-xs text-orange-600 mb-1">Margin Change</div>
-                <div className={`text-2xl font-bold ${selectedScenario.results.changes?.margin >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {selectedScenario.results.changes?.margin >= 0 ? '+' : ''}{selectedScenario.results.changes?.margin?.toFixed(1) || '0.0'}pp
-                </div>
-                <div className="text-xs text-gray-600 mt-1">
-                  {selectedScenario.results.scenario?.margin?.toFixed(1) || '0.0'}% margin
-                </div>
-              </div>
-            </div>
+            {(() => {
+              const r = scenarioModel(selectedScenario);
+              const money = (v: number) => `$${Math.round(v).toLocaleString()}`;
+              const signed = (v: number, suffix = '%') => `${v >= 0 ? '+' : ''}${v.toFixed(1)}${suffix}`;
+              const tone = (v: number) => (v >= 0 ? 'text-green-600' : 'text-red-600');
+              const confPct = Math.round((selectedScenario.confidence_level || 0.7) * 100);
+              return (
+                <>
+                  {r.financial ? (
+                    <>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-2">
+                        {([
+                          ['Revenue', 'revenue', '%', 'bg-blue-50', 'text-blue-600'],
+                          ['Profit', 'profit', '%', 'bg-purple-50', 'text-purple-600'],
+                          ['Return on cost', 'roi', 'pp', 'bg-green-50', 'text-green-600'],
+                          ['Margin', 'margin', 'pp', 'bg-orange-50', 'text-orange-600'],
+                        ] as const).map(([label, key, unit, bg, fg]) => (
+                          <div key={key} className={`${bg} rounded-lg p-4`}>
+                            <div className={`text-xs ${fg} mb-1`}>{label} change</div>
+                            <div className={`text-2xl font-bold ${tone(r.financial!.changes[key])}`}>{signed(r.financial!.changes[key], unit)}</div>
+                            <div className="text-xs text-gray-600 mt-1">
+                              {unit === 'pp' ? `${r.financial!.current[key].toFixed(1)}% → ${r.financial!.scenario[key].toFixed(1)}%` : `${money(r.financial!.current[key])} → ${money(r.financial!.scenario[key])}`}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-xs text-gray-500 mb-6">
+                        Per period, from price × volume and cost × volume. At {confPct}% confidence each change could land {100 - confPct}% smaller or larger, which puts profit between {money(r.financial.low.profit)} and {money(r.financial.high.profit)}.
+                      </p>
 
-            {/* Current vs Scenario Comparison */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-              <div className="bg-gray-50 rounded-lg p-4">
-                <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                  <i className="ri-line-chart-line"></i>
-                  Current State
-                </h3>
-                <div className="space-y-3">
-                  {Object.entries(selectedScenario.results.current).map(([key, value]) => (
-                    <div key={key} className="flex justify-between items-center">
-                      <span className="text-sm text-gray-600 capitalize">
-                        {key.replace('_', ' ')}:
-                      </span>
-                      <span className="text-sm font-semibold text-gray-900">
-                        {key.includes('margin') || key.includes('roi') 
-                          ? `${(value as number).toFixed(1)}%`
-                          : `$${(value as number).toLocaleString()}`
-                        }
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="bg-teal-50 rounded-lg p-4">
-                <h3 className="font-semibold text-teal-900 mb-3 flex items-center gap-2">
-                  <i className="ri-trending-up-line"></i>
-                  Scenario State
-                </h3>
-                <div className="space-y-3">
-                  {Object.entries(selectedScenario.results.scenario).map(([key, value]) => (
-                    <div key={key} className="flex justify-between items-center">
-                      <span className="text-sm text-teal-700 capitalize">
-                        {key.replace('_', ' ')}:
-                      </span>
-                      <div className="text-right">
-                        <span className="text-sm font-semibold text-teal-900">
-                          {key.includes('margin') || key.includes('roi') 
-                            ? `${(value as number).toFixed(1)}%`
-                            : `$${(value as number).toLocaleString()}`
-                          }
-                        </span>
-                        <div className={`text-xs ${selectedScenario.results.changes[key] >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                          ({selectedScenario.results.changes[key] >= 0 ? '+' : ''}{selectedScenario.results.changes[key]?.toFixed(1)}
-                          {key.includes('margin') ? 'pp' : '%'})
+                      {r.projection.length > 1 && (
+                        <div className="bg-white border border-gray-200 rounded-lg p-4 mb-6">
+                          <h3 className="font-semibold text-gray-900 mb-1 flex items-center gap-2">
+                            <i className="ri-line-chart-line"></i>
+                            Cumulative profit difference vs today
+                          </h3>
+                          <p className="text-xs text-gray-500 mb-4">Over {r.projection.length - 1} periods, assuming the change holds every period. No growth is assumed.</p>
+                          <div className="h-72">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <LineChart data={r.projection} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+                                <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                                <XAxis dataKey="period" stroke="#6B7280" tick={{ fontSize: 12 }} />
+                                <YAxis stroke="#6B7280" tick={{ fontSize: 12 }} tickFormatter={(value) => `$${Number(value).toLocaleString()}`} />
+                                <Tooltip
+                                  contentStyle={{ backgroundColor: '#FFF', border: '1px solid #E5E7EB', borderRadius: '8px' }}
+                                  formatter={(value: any, name: string) => [`$${Number(value).toLocaleString()}`, name]}
+                                />
+                                <Legend />
+                                <Line type="monotone" dataKey="expected" stroke="#14B8A6" strokeWidth={3} name="Expected" dot={false} />
+                                <Line type="monotone" dataKey="high" stroke="#10B981" strokeWidth={2} strokeDasharray="3 3" name="High end" dot={false} />
+                                <Line type="monotone" dataKey="low" stroke="#EF4444" strokeWidth={2} strokeDasharray="3 3" name="Low end" dot={false} />
+                              </LineChart>
+                            </ResponsiveContainer>
+                          </div>
                         </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="mb-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="bg-teal-50 rounded-lg p-4">
+                        <div className="text-xs text-teal-700 mb-1">Weighted change</div>
+                        <div className={`text-2xl font-bold ${tone(r.weightedChangePct)}`}>{signed(r.weightedChangePct)}</div>
+                        <div className="text-xs text-gray-600 mt-1">Average of each variable's change, using your weights</div>
+                      </div>
+                      <div className="md:col-span-2 bg-gray-50 rounded-lg p-4 text-sm text-gray-600">
+                        Dollar figures appear when a scenario includes a price, a volume and a cost. For other scenarios SigmaSense compares each variable's current and proposed value without inventing a financial effect.
                       </div>
                     </div>
-                  ))}
-                </div>
-              </div>
-            </div>
+                  )}
 
-            {/* Projection Chart */}
-            {selectedScenario.results.projection && (
-              <div className="bg-white border border-gray-200 rounded-lg p-4 mb-6">
-                <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                  <i className="ri-line-chart-line"></i>
-                  {selectedScenario.risk_assessment?.time_horizon || 12}-Month Projection
-                </h3>
-                <div className="h-80">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={selectedScenario.results.projection} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-                      <XAxis dataKey="month" stroke="#6B7280" tick={{ fontSize: 12 }} />
-                      <YAxis stroke="#6B7280" tick={{ fontSize: 12 }} tickFormatter={(value) => `$${value.toLocaleString()}`} />
-                      <Tooltip 
-                        contentStyle={{ backgroundColor: '#FFF', border: '1px solid #E5E7EB', borderRadius: '8px' }}
-                        formatter={(value: any, name: string) => [`$${value.toLocaleString()}`, name.charAt(0).toUpperCase() + name.slice(1)]}
-                      />
-                      <Legend />
-                      <Line type="monotone" dataKey="current" stroke="#6B7280" strokeWidth={2} strokeDasharray="5 5" name="Current" />
-                      <Line type="monotone" dataKey="realistic" stroke="#14B8A6" strokeWidth={3} name="Realistic" />
-                      <Line type="monotone" dataKey="optimistic" stroke="#10B981" strokeWidth={2} strokeDasharray="3 3" name="Optimistic" />
-                      <Line type="monotone" dataKey="pessimistic" stroke="#EF4444" strokeWidth={2} strokeDasharray="3 3" name="Pessimistic" />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-            )}
-
-            {/* Sensitivity Analysis */}
-            {selectedScenario.results.sensitivity && (
-              <div className="bg-white border border-gray-200 rounded-lg p-4 mb-6">
-                <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                  <i className="ri-pulse-line"></i>
-                  Sensitivity Analysis
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {Object.entries(selectedScenario.results.sensitivity).map(([variable, data]: [string, any]) => (
-                    <div key={variable} className="bg-gray-50 rounded-lg p-3">
-                      <div className="flex justify-between items-center mb-2">
-                        <span className="font-medium text-gray-900">{variable}</span>
-                        <span className="text-sm text-gray-500">Weight: {Math.round((data.weight || 0) * 100)}%</span>
-                      </div>
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-sm">
-                          <span className="text-gray-600">Direct Impact:</span>
-                          <span className={`font-semibold ${data.impact >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                            {data.impact >= 0 ? '+' : ''}{data.impact?.toFixed(1)}%
-                          </span>
+                  {/* Sensitivity */}
+                  <div className="bg-white border border-gray-200 rounded-lg p-4 mb-6">
+                    <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                      <i className="ri-pulse-line"></i>
+                      Change by variable
+                    </h3>
+                    <div className="space-y-3">
+                      {r.variables.map((v) => (
+                        <div key={v.name}>
+                          <div className="flex justify-between text-sm mb-1">
+                            <span className="font-medium text-gray-900">{v.name}</span>
+                            <span className={v.changePct === null ? 'text-gray-500' : `font-semibold ${tone(v.changePct)}`}>
+                              {v.changePct === null ? 'from 0' : signed(v.changePct)}
+                            </span>
+                          </div>
+                          <div className="w-full bg-gray-200 rounded-full h-2">
+                            <div className={`h-2 rounded-full ${v.changePct !== null && v.changePct < 0 ? 'bg-rose-400' : 'bg-teal-500'}`} style={{ width: `${Math.min(Math.abs(v.changePct ?? 0), 100)}%` }} />
+                          </div>
+                          <div className="text-xs text-gray-500 mt-1">{v.current} → {v.scenario} {v.unit}{r.mode === 'general' ? ` · weight ${v.weight}` : ''}</div>
                         </div>
-                        <div className="flex justify-between text-sm">
-                          <span className="text-gray-600">Contribution:</span>
-                          <span className={`font-semibold ${data.contribution >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                            {data.contribution >= 0 ? '+' : ''}{data.contribution?.toFixed(1)}%
-                          </span>
-                        </div>
-                      </div>
-                      {/* Visual impact bar */}
-                      <div className="mt-2 w-full bg-gray-200 rounded-full h-2">
-                        <div 
-                          className={`h-2 rounded-full ${Math.abs(data.impact) > 20 ? 'bg-red-500' : Math.abs(data.impact) > 10 ? 'bg-yellow-500' : 'bg-green-500'}`}
-                          style={{ width: `${Math.min(Math.abs(data.impact), 100)}%` }}
-                        ></div>
-                      </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
+                  </div>
+                </>
+              );
+            })()}
 
             {/* Variables & Risk Assessment */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -1513,11 +1324,12 @@ export default function WhatIfPage() {
                           selectedScenario.risk_assessment.overall_risk === 'medium' ? 'bg-yellow-100 text-yellow-700' :
                           'bg-red-100 text-red-700'
                         }`}>
-                          {selectedScenario.risk_assessment.overall_risk?.toUpperCase()}
+                          {scenarioModel(selectedScenario).risk.toUpperCase()}
                         </span>
                       </div>
+                      <p className="mb-2 text-xs text-gray-500">{scenarioModel(selectedScenario).riskReason}</p>
                       <div className="flex justify-between items-center">
-                        <span className="text-sm text-gray-600">Success Probability:</span>
+                        <span className="text-sm text-gray-600">Your confidence in the assumptions:</span>
                         <span className="text-sm font-semibold text-gray-900">
                           {Math.round((selectedScenario.confidence_level || 0.7) * 100)}%
                         </span>
@@ -1541,7 +1353,7 @@ export default function WhatIfPage() {
                       <div className="flex justify-between items-center">
                         <span className="text-sm text-gray-600">Time Horizon:</span>
                         <span className="text-sm font-semibold text-gray-900">
-                          {selectedScenario.risk_assessment.time_horizon || 12} months
+                          {selectedScenario.risk_assessment.time_horizon || 12} periods
                         </span>
                       </div>
                     </div>

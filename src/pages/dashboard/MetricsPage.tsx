@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase';
 import { useDataFreshness, timeAgo, cadenceLabel } from '../../hooks/useDataFreshness';
 import { useAuth } from '../../contexts/AuthContext';
 import { addToast } from '../../hooks/useToast';
+import { planLimitMessage } from '../../contexts/PlanContext';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { LineChart, Line } from 'recharts';
 import ResponsiveContainer from '../../components/common/ChartContainer';
@@ -1115,190 +1116,20 @@ export default function MetricsPage() {
     }
   };
 
+  // Uses the same sample-data loader as the dashboard checklist: everything it
+  // adds is tagged as sample, kept out of alerts and freshness checks, and
+  // removable in one click with "Remove sample data".
   const handleSeedDemoData = async () => {
     if (!organizationId) return;
-
+    setSeeding(true);
     try {
-      setSeeding(true);
-      addToast('Creating sandbox demo metrics with sample historical data...', 'info');
-
-      // Define 5 realistic metrics with different characteristics
-      const demoMetrics = [
-        {
-          name: 'Monthly Revenue',
-          description: 'Total monthly revenue across all product lines',
-          current_value: 285000,
-          target_value: 300000,
-          unit: 'USD',
-          category: 'financial',
-          trend_type: 'upward', // Positive growth trend
-          base_value: 250000,
-          volatility: 0.08
-        },
-        {
-          name: 'Customer Satisfaction Score',
-          description: 'Average customer satisfaction rating from surveys',
-          current_value: 4.2,
-          target_value: 4.5,
-          unit: 'score',
-          category: 'quality',
-          trend_type: 'stable', // Stable with minor fluctuations
-          base_value: 4.1,
-          volatility: 0.05
-        },
-        {
-          name: 'Defect Rate',
-          description: 'Percentage of products with defects per batch',
-          current_value: 2.8,
-          target_value: 2.0,
-          unit: '%',
-          category: 'quality',
-          trend_type: 'downward', // Improving (decreasing defects)
-          base_value: 3.5,
-          volatility: 0.15
-        },
-        {
-          name: 'Order Fulfillment Time',
-          description: 'Average time from order placement to delivery',
-          current_value: 3.2,
-          target_value: 2.5,
-          unit: 'days',
-          category: 'operations',
-          trend_type: 'improving', // Decreasing trend (better)
-          base_value: 4.0,
-          volatility: 0.12
-        },
-        {
-          name: 'Employee Productivity',
-          description: 'Average units produced per employee per hour',
-          current_value: 42,
-          target_value: 50,
-          unit: 'units/hr',
-          category: 'operations',
-          trend_type: 'upward', // Increasing productivity
-          base_value: 35,
-          volatility: 0.10
-        }
-      ];
-
-      // Insert metrics
-      const { data: insertedMetrics, error: metricsError } = await supabase
-        .from('metrics')
-        .insert(
-          demoMetrics.map(m => ({
-            name: m.name,
-            description: m.description,
-            current_value: m.current_value,
-            target_value: m.target_value,
-            unit: m.unit,
-            organization_id: organizationId
-          }))
-        )
-        .select();
-
-      if (metricsError) throw metricsError;
-
-      if (!insertedMetrics || insertedMetrics.length === 0) {
-        throw new Error('Failed to insert metrics');
-      }
-
-      // Generate historical data points for each metric (60-90 days)
-      const allDataPoints = [];
-      const now = new Date();
-
-      for (let i = 0; i < insertedMetrics.length; i++) {
-        const metric = insertedMetrics[i];
-        const config = demoMetrics[i];
-        const daysOfHistory = 60 + Math.floor(Math.random() * 31); // 60-90 days
-
-        for (let dayOffset = daysOfHistory - 1; dayOffset >= 0; dayOffset--) {
-          const timestamp = new Date(now);
-          timestamp.setDate(timestamp.getDate() - dayOffset);
-          timestamp.setHours(9, 0, 0, 0); // Set to 9 AM for consistency
-
-          // Calculate progress through the time period (0 to 1)
-          const progress = (daysOfHistory - dayOffset) / daysOfHistory;
-
-          // Base value with trend
-          let trendValue = config.base_value;
-          
-          if (config.trend_type === 'upward') {
-            // Gradual increase over time
-            trendValue = config.base_value + (config.current_value - config.base_value) * progress;
-          } else if (config.trend_type === 'downward' || config.trend_type === 'improving') {
-            // Gradual decrease over time
-            trendValue = config.base_value - (config.base_value - config.current_value) * progress;
-          } else if (config.trend_type === 'stable') {
-            // Mostly stable with slight drift
-            trendValue = config.base_value + (config.current_value - config.base_value) * progress * 0.3;
-          }
-
-          // Add natural daily variation
-          const dailyVariation = 1 + (Math.random() - 0.5) * config.volatility * 2;
-          let value = trendValue * dailyVariation;
-
-          // Add intentional outliers (5-7 outliers per metric across the time period)
-          const outlierProbability = 0.08; // 8% chance of outlier
-          if (Math.random() < outlierProbability) {
-            // Create significant deviation (2-3 standard deviations)
-            const outlierMultiplier = Math.random() > 0.5 ? 1.3 : 0.7;
-            value = value * outlierMultiplier;
-          }
-
-          // Add weekly patterns (slightly higher/lower on certain days)
-          const dayOfWeek = timestamp.getDay();
-          if (dayOfWeek === 1) { // Monday effect
-            value *= 0.95;
-          } else if (dayOfWeek === 5) { // Friday effect
-            value *= 1.05;
-          }
-
-          // Round to appropriate precision
-          if (config.unit === 'USD') {
-            value = Math.round(value);
-          } else if (config.unit === 'score') {
-            value = Math.round(value * 10) / 10;
-          } else if (config.unit === '%') {
-            value = Math.round(value * 10) / 10;
-          } else if (config.unit === 'days') {
-            value = Math.round(value * 10) / 10;
-          } else {
-            value = Math.round(value);
-          }
-
-          // Ensure positive values
-          value = Math.max(value, 0.1);
-
-          allDataPoints.push({
-            metric_id: metric.id,
-            value: value,
-            timestamp: timestamp.toISOString(),
-            organization_id: organizationId
-          });
-        }
-      }
-
-      // Insert all data points in batches (Supabase has limits)
-      const batchSize = 1000;
-      for (let i = 0; i < allDataPoints.length; i += batchSize) {
-        const batch = allDataPoints.slice(i, i + batchSize);
-        const { error: dataError } = await supabase
-          .from('metric_data')
-          .insert(batch);
-
-        if (dataError) throw dataError;
-      }
-
-      // Refresh metrics list
+      const { error } = await supabase.rpc('ss_load_sample_data', { p_org: organizationId });
+      if (error) throw error;
       await fetchMetrics();
-
-      addToast(
-        `Successfully created ${insertedMetrics.length} sandbox demo metrics with ${allDataPoints.length} sample historical data points. These are for exploration only and do not represent live operational data.`,
-        'success'
-      );
+      addToast('Sample data added. It is labelled as sample, does not trigger alerts, and you can remove it from the dashboard at any time.', 'success', 7000);
     } catch (error: any) {
-      console.error('Error seeding demo data:', error);
-      addToast(`Failed to create sandbox demo data: ${error.message}`, 'error');
+      console.error('Error loading sample data:', error);
+      addToast(planLimitMessage(error) ?? `Could not add sample data: ${error?.message ?? 'please try again.'}`, 'error');
     } finally {
       setSeeding(false);
     }
@@ -1336,12 +1167,12 @@ export default function MetricsPage() {
               {seeding ? (
                 <>
                   <i className="ri-loader-4-line animate-spin"></i>
-                  Generating...
+                  Adding...
                 </>
               ) : (
                 <>
                   <i className="ri-magic-line"></i>
-                  Create Sandbox Demo Data
+                  Add sample data
                 </>
               )}
             </button>
@@ -1416,7 +1247,7 @@ export default function MetricsPage() {
         <div className="text-center py-12 bg-white rounded-lg border border-gray-200">
           <i className="ri-line-chart-line text-5xl text-gray-400 mb-4"></i>
           <h3 className="text-lg font-semibold text-gray-900 mb-2">No metrics yet</h3>
-          <p className="text-gray-600 mb-4">Get started by importing real metrics or adding your first metric manually. Sandbox demo data is available below if you want a safe sample environment.</p>
+          <p className="text-gray-600 mb-4">Get started by importing real metrics or adding your first metric manually. Or add sample data below to explore first.</p>
           <div className="flex gap-3 justify-center">
             <button
               onClick={() => setShowImportModal(true)}
@@ -1438,7 +1269,7 @@ export default function MetricsPage() {
               <i className="ri-lightbulb-line text-purple-600 text-xl mr-3 mt-0.5"></i>
               <div className="text-left flex-1">
                 <div className="flex items-center justify-between gap-4 mb-2">
-                  <p className="text-sm text-purple-900 font-medium">Sandbox Demo Mode</p>
+                  <p className="text-sm text-purple-900 font-medium">Explore with sample data</p>
                   <span className="px-2 py-1 text-xs font-semibold uppercase tracking-wide bg-purple-100 text-purple-700 rounded-full border border-purple-200">
                     Sample Only
                   </span>
@@ -1447,19 +1278,19 @@ export default function MetricsPage() {
                 <ul className="text-sm text-purple-800 space-y-1">
                   <li className="flex items-start">
                     <i className="ri-check-line text-purple-600 mr-2 mt-0.5"></i>
-                    <span>Creates 5 realistic metrics (Revenue, Customer Satisfaction, Defect Rate, Fulfillment Time, Productivity)</span>
+                    <span>Adds 5 hospital operations metrics: ED wait time, no-show rate, staff utilization, readmission rate and length of stay</span>
                   </li>
                   <li className="flex items-start">
                     <i className="ri-check-line text-purple-600 mr-2 mt-0.5"></i>
-                    <span>Generates 60-90 days of historical data for each metric with natural trends and patterns</span>
+                    <span>Gives each one 30 days of made-up daily readings, plus a worked DMAIC project</span>
                   </li>
                   <li className="flex items-start">
                     <i className="ri-check-line text-purple-600 mr-2 mt-0.5"></i>
-                    <span>Includes intentional outliers to trigger anomaly detection</span>
+                    <span>Everything is labelled as sample and never triggers alerts or summaries</span>
                   </li>
                   <li className="flex items-start">
                     <i className="ri-check-line text-purple-600 mr-2 mt-0.5"></i>
-                    <span>Creates a safe sample environment for exploring Forecasting, Anomaly Detection, and Recommendations</span>
+                    <span>Remove it all in one click from the dashboard when you are ready for real data</span>
                   </li>
                 </ul>
                 <div className="mt-4">
@@ -1471,12 +1302,12 @@ export default function MetricsPage() {
                     {seeding ? (
                       <>
                         <i className="ri-loader-4-line animate-spin mr-2"></i>
-                        Creating Sandbox Data...
+                        Adding sample data...
                       </>
                     ) : (
                       <>
                         <i className="ri-flask-line mr-2"></i>
-                        Create Sandbox Demo Data
+                        Add sample data
                       </>
                     )}
                   </button>
