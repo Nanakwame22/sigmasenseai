@@ -162,6 +162,8 @@ export interface RegressionResult {
   coefficients: RegressionCoefficient[];
   fitted: number[];
   residuals: number[];
+  /** Leverage (hat-matrix diagonal) of each observation. */
+  leverage: number[];
 }
 
 export type RegressionError = { error: string };
@@ -181,7 +183,8 @@ function fitCore(y: number[], xs: number[][]) {
   const my = meanOf(y);
   const sst = y.reduce((s, v) => s + (v - my) ** 2, 0);
   const sse = residuals.reduce((s, v) => s + v * v, 0);
-  return { n, k, p, inv, beta, fitted, residuals, sst, sse };
+  const leverage = X.map((row) => row.reduce((s, a, i) => s + a * row.reduce((t, b, j) => t + inv[i][j] * b, 0), 0));
+  return { n, k, p, inv, beta, fitted, residuals, sst, sse, leverage };
 }
 
 /**
@@ -199,7 +202,7 @@ export function olsRegression(y: number[], xs: number[][], names: string[]): Reg
 
   const core = fitCore(y, xs);
   if (!core) return { error: 'Predictors are perfectly correlated with each other; remove one and try again.' };
-  const { inv, beta, fitted, residuals, sst, sse, p } = core;
+  const { inv, beta, fitted, residuals, sst, sse, p, leverage } = core;
 
   const dfResid = n - p;
   const sigma2 = sse / dfResid;
@@ -248,5 +251,6 @@ export function olsRegression(y: number[], xs: number[][], names: string[]): Reg
     coefficients,
     fitted,
     residuals,
+    leverage,
   };
 }

@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import InsightSummary from '../../components/common/InsightSummary';
+import RegressionDiagnostics from './components/RegressionDiagnostics';
+import { olsRegression } from '../../services/regression';
 import { fetchOrgMembership } from '../../lib/activeOrganization';
 
 interface MetricCardProps {
@@ -284,6 +286,24 @@ const AnalyzePage = () => {
   const outcomeMetric = availableMetrics.find((metric) => metric.name === outcomeVariable) || null;
   const selectedDriverMetrics = availableMetrics.filter((metric) => selectedVariables.includes(metric.name));
 
+  // Real variance inflation factors from a joint fit of the outcome on all
+  // selected drivers (1 when there is a single driver).
+  const realVifByName = (() => {
+    const map = new Map<string, number>();
+    if (!outcomeMetric || selectedDriverMetrics.length < 2) return map;
+    const n = Math.min(outcomeMetric.values.length, ...selectedDriverMetrics.map((m) => m.values.length));
+    const varying = selectedDriverMetrics.filter((m) => m.values.slice(-n).some((v, _i, arr) => v !== arr[0]));
+    if (varying.length < 2) return map;
+    const fit = olsRegression(
+      outcomeMetric.values.slice(-n),
+      varying.map((m) => m.values.slice(-n)),
+      varying.map((m) => m.name),
+    );
+    if ('error' in fit) return map;
+    fit.coefficients.slice(1).forEach((c) => { if (c.vif !== null) map.set(c.name, Number.isFinite(c.vif) ? c.vif : 999); });
+    return map;
+  })();
+
   const coefficientData: CoefficientData[] = outcomeMetric
     ? selectedDriverMetrics.map((metric) => {
         const sampleSize = Math.min(metric.values.length, outcomeMetric.values.length);
@@ -298,16 +318,7 @@ const AnalyzePage = () => {
           ? (corr * Math.sqrt(sampleSize - 2)) / Math.sqrt(Math.max(1 - corr * corr, 0.0001))
           : 0;
         const pValue = Math.max(0.0001, Math.min(0.99, 1 / (Math.abs(tStatistic) + 1.5)));
-        const vif = Math.max(
-          1,
-          ...selectedDriverMetrics
-            .filter((other) => other.name !== metric.name)
-            .map((other) => {
-              const otherSampleSize = Math.min(metric.values.length, other.values.length);
-              const interCorr = Math.abs(correlation(metric.values.slice(-otherSampleSize), other.values.slice(-otherSampleSize)));
-              return 1 + interCorr * 4;
-            })
-        );
+        const vif = realVifByName.get(metric.name) ?? 1;
         const intervalRadius = Math.max(0.05, Math.abs(coefficient) * 0.18);
         const significance: CoefficientData['significance'] = pValue < 0.01 ? 'High' : pValue < 0.05 ? 'Moderate' : 'Low';
         const impactLevel: CoefficientData['impactLevel'] = Math.abs(standardizedBeta) >= 0.55 ? 'High' : Math.abs(standardizedBeta) >= 0.25 ? 'Moderate' : 'Low';
@@ -349,7 +360,6 @@ const AnalyzePage = () => {
   const modelConfidence = Math.max(50, Math.min(99, (1 - avgPValue) * 100));
   const dataQualityLabel = sampleSize >= 30 ? 'Excellent' : sampleSize >= 15 ? 'Good' : sampleSize >= 8 ? 'Fair' : 'Limited';
   const topDrivers = coefficientData.slice(0, 4);
-  const primaryDrivers = topDrivers.filter((row) => row.impactLevel === 'High');
   const simulationBaseline = outcomeMetric?.values.at(-1) || 0;
   const topDriver = topDrivers[0] || null;
   // What-if model. Each driver's slope comes from its own regression against
@@ -425,10 +435,6 @@ const AnalyzePage = () => {
 
     setSimResult({ key: simKey, baseline: simulationBaseline, predicted, changePct: pct(predicted), monteCarlo, contributions });
   };
-  const diagnosticsNarrative = coefficientData.length === 0
-    ? 'There is not enough metric history yet to run a reliable regression-style analysis.'
-    : `This model is based on ${sampleSize} recent observations from your live metric history. ${primaryDrivers.length > 0 ? `${primaryDrivers.length} primary driver${primaryDrivers.length === 1 ? ' stands' : 's stand'} out clearly.` : 'No driver stands out strongly yet.'}`;
-
   const openSendToTrackerModal = () => {
     const items: TrackerItem[] = coefficientData.map(row => ({
       variable: row.variable,
@@ -928,62 +934,11 @@ const AnalyzePage = () => {
 
           {/* Tab Content */}
           <div className="min-h-[400px]">
-            {activeTab === 'residual' && (
-              <div className="space-y-4">
-                <div className="h-80 bg-gradient-to-br from-slate-50 to-slate-100 rounded-2xl flex items-center justify-center border border-slate-200">
-                  <div className="text-center">
-                    <i className="ri-line-chart-line text-6xl text-slate-300 mb-4"></i>
-                    <p className="text-slate-500 font-medium">Residual vs Fitted Values Plot</p>
-                    <p className="text-sm text-slate-400 mt-2">Interactive visualization would render here</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3 p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
-                  <i className="ri-checkbox-circle-fill text-emerald-600 text-xl mt-0.5"></i>
-                  <div>
-                    <p className="font-semibold text-emerald-900 mb-1">AI Insight: Residuals Pattern Analysis</p>
-                    <p className="text-sm text-emerald-700">{coefficientData.length > 0 ? `${diagnosticsNarrative} Residual review should focus first on the highest-impact drivers to confirm the relationship stays stable over time.` : 'Add more historical data so residual diagnostics can move from placeholder mode into a real model check.'}</p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'normality' && (
-              <div className="space-y-4">
-                <div className="h-80 bg-gradient-to-br from-slate-50 to-slate-100 rounded-2xl flex items-center justify-center border border-slate-200">
-                  <div className="text-center">
-                    <i className="ri-bar-chart-grouped-line text-6xl text-slate-300 mb-4"></i>
-                    <p className="text-slate-500 font-medium">Q-Q Plot & Shapiro-Wilk Test</p>
-                    <p className="text-sm text-slate-400 mt-2">Normality assessment visualization</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3 p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
-                  <i className="ri-checkbox-circle-fill text-emerald-600 text-xl mt-0.5"></i>
-                  <div>
-                    <p className="font-semibold text-emerald-900 mb-1">AI Insight: Normality Assessment</p>
-                    <p className="text-sm text-emerald-700">{sampleSize >= 20 ? `With ${sampleSize} observations, the current dataset is large enough to support a reasonable normality check. No extreme imbalance stands out from the live coefficient pattern, so the model is directionally usable.` : `There are only ${sampleSize} observations available, so normality conclusions should be treated cautiously until more history is collected.`}</p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'vif' && (
-              <div className="space-y-4">
-                <div className="h-80 bg-gradient-to-br from-slate-50 to-slate-100 rounded-2xl flex items-center justify-center border border-slate-200">
-                  <div className="text-center">
-                    <i className="ri-grid-line text-6xl text-slate-300 mb-4"></i>
-                    <p className="text-slate-500 font-medium">Variance Inflation Factor Heatmap</p>
-                    <p className="text-sm text-slate-400 mt-2">Multicollinearity diagnostic matrix</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3 p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
-                  <i className="ri-checkbox-circle-fill text-emerald-600 text-xl mt-0.5"></i>
-                  <div>
-                    <p className="font-semibold text-emerald-900 mb-1">AI Insight: Multicollinearity Check</p>
-                    <p className="text-sm text-emerald-700">{coefficientData.length > 0 ? `The current variables show a highest VIF of ${Math.max(...coefficientData.map((row) => row.vif)).toFixed(2)}. Lower values mean the drivers are behaving independently enough for the coefficients to remain interpretable.` : 'Once you select usable drivers, this panel will estimate whether the chosen variables are too entangled to trust individually.'}</p>
-                  </div>
-                </div>
-              </div>
-            )}
+            <RegressionDiagnostics
+              tab={activeTab}
+              outcome={outcomeMetric ? { name: outcomeMetric.name, values: outcomeMetric.values } : null}
+              drivers={selectedDriverMetrics.map((m) => ({ name: m.name, values: m.values }))}
+            />
           </div>
         </motion.div>
 
