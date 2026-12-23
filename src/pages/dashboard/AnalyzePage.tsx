@@ -5,7 +5,7 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import InsightSummary from '../../components/common/InsightSummary';
 import RegressionDiagnostics from './components/RegressionDiagnostics';
-import { olsRegression } from '../../services/regression';
+import { olsRegression, type RegressionResult } from '../../services/regression';
 import { fetchOrgMembership } from '../../lib/activeOrganization';
 
 interface MetricCardProps {
@@ -72,6 +72,7 @@ interface CoefficientData {
   standardizedBeta: number;
   tStatistic: number;
   pValue: number;
+  standardError: number;
   vif: number;
   confidenceInterval: string;
   significance: 'High' | 'Moderate' | 'Low';
@@ -198,37 +199,6 @@ const AnalyzePage = () => {
     });
   }, [availableMetrics, outcomeVariable]);
 
-  const mean = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
-  const standardDeviation = (values: number[]) => {
-    if (values.length < 2) return 0;
-    const avg = mean(values);
-    return Math.sqrt(values.reduce((sum, value) => sum + Math.pow(value - avg, 2), 0) / values.length);
-  };
-
-  const correlation = (left: number[], right: number[]) => {
-    const count = Math.min(left.length, right.length);
-    if (count < 3) return 0;
-    const leftSlice = left.slice(-count);
-    const rightSlice = right.slice(-count);
-    const leftMean = mean(leftSlice);
-    const rightMean = mean(rightSlice);
-
-    let numerator = 0;
-    let leftVariance = 0;
-    let rightVariance = 0;
-
-    for (let index = 0; index < count; index += 1) {
-      const leftDelta = leftSlice[index] - leftMean;
-      const rightDelta = rightSlice[index] - rightMean;
-      numerator += leftDelta * rightDelta;
-      leftVariance += leftDelta * leftDelta;
-      rightVariance += rightDelta * rightDelta;
-    }
-
-    const denominator = Math.sqrt(leftVariance * rightVariance);
-    return denominator === 0 ? 0 : numerator / denominator;
-  };
-
   const loadAnalysisData = async () => {
     if (!organization?.id) return;
 
@@ -286,51 +256,48 @@ const AnalyzePage = () => {
   const outcomeMetric = availableMetrics.find((metric) => metric.name === outcomeVariable) || null;
   const selectedDriverMetrics = availableMetrics.filter((metric) => selectedVariables.includes(metric.name));
 
-  // Real variance inflation factors from a joint fit of the outcome on all
-  // selected drivers (1 when there is a single driver).
-  const realVifByName = (() => {
-    const map = new Map<string, number>();
-    if (!outcomeMetric || selectedDriverMetrics.length < 2) return map;
-    const n = Math.min(outcomeMetric.values.length, ...selectedDriverMetrics.map((m) => m.values.length));
-    const varying = selectedDriverMetrics.filter((m) => m.values.slice(-n).some((v, _i, arr) => v !== arr[0]));
-    if (varying.length < 2) return map;
-    const fit = olsRegression(
-      outcomeMetric.values.slice(-n),
-      varying.map((m) => m.values.slice(-n)),
-      varying.map((m) => m.name),
+  // One least-squares fit of the outcome on every selected driver that
+  // actually changes over the shared window. The coefficient table, the model
+  // summary, the diagnostics and the what-if lab all read from it.
+  const analysisWindow = outcomeMetric && selectedDriverMetrics.length > 0
+    ? Math.min(outcomeMetric.values.length, ...selectedDriverMetrics.map((m) => m.values.length))
+    : 0;
+  const fittedDrivers = selectedDriverMetrics.filter((m) => m.values.slice(-analysisWindow).some((v, _i, arr) => v !== arr[0]));
+  const flatDrivers = selectedDriverMetrics.filter((m) => !fittedDrivers.includes(m)).map((m) => m.name);
+  const modelFit: RegressionResult | null = (() => {
+    if (!outcomeMetric || fittedDrivers.length === 0) return null;
+    const result = olsRegression(
+      outcomeMetric.values.slice(-analysisWindow),
+      fittedDrivers.map((m) => m.values.slice(-analysisWindow)),
+      fittedDrivers.map((m) => m.name),
     );
-    if ('error' in fit) return map;
-    fit.coefficients.slice(1).forEach((c) => { if (c.vif !== null) map.set(c.name, Number.isFinite(c.vif) ? c.vif : 999); });
-    return map;
+    return 'error' in result ? null : result;
+  })();
+  const fitError: string | null = (() => {
+    if (!outcomeMetric || selectedDriverMetrics.length === 0) return null;
+    if (fittedDrivers.length === 0) return `None of the selected drivers change over the last ${analysisWindow} readings, so there is nothing to fit.`;
+    const result = olsRegression(
+      outcomeMetric.values.slice(-analysisWindow),
+      fittedDrivers.map((m) => m.values.slice(-analysisWindow)),
+      fittedDrivers.map((m) => m.name),
+    );
+    return 'error' in result ? result.error : null;
   })();
 
-  const coefficientData: CoefficientData[] = outcomeMetric
-    ? selectedDriverMetrics.map((metric) => {
-        const sampleSize = Math.min(metric.values.length, outcomeMetric.values.length);
-        const alignedPredictor = metric.values.slice(-sampleSize);
-        const alignedOutcome = outcomeMetric.values.slice(-sampleSize);
-        const predictorStd = standardDeviation(alignedPredictor);
-        const outcomeStd = standardDeviation(alignedOutcome);
-        const corr = correlation(alignedPredictor, alignedOutcome);
-        const standardizedBeta = corr;
-        const coefficient = predictorStd > 0 ? corr * (outcomeStd / predictorStd) : 0;
-        const tStatistic = sampleSize > 2 && Math.abs(corr) < 1
-          ? (corr * Math.sqrt(sampleSize - 2)) / Math.sqrt(Math.max(1 - corr * corr, 0.0001))
-          : 0;
-        const pValue = Math.max(0.0001, Math.min(0.99, 1 / (Math.abs(tStatistic) + 1.5)));
-        const vif = realVifByName.get(metric.name) ?? 1;
-        const intervalRadius = Math.max(0.05, Math.abs(coefficient) * 0.18);
-        const significance: CoefficientData['significance'] = pValue < 0.01 ? 'High' : pValue < 0.05 ? 'Moderate' : 'Low';
+  const coefficientData: CoefficientData[] = modelFit
+    ? modelFit.coefficients.slice(1).map((c) => {
+        const standardizedBeta = c.standardizedBeta ?? 0;
+        const significance: CoefficientData['significance'] = c.pValue < 0.01 ? 'High' : c.pValue < 0.05 ? 'Moderate' : 'Low';
         const impactLevel: CoefficientData['impactLevel'] = Math.abs(standardizedBeta) >= 0.55 ? 'High' : Math.abs(standardizedBeta) >= 0.25 ? 'Moderate' : 'Low';
-
         return {
-          variable: metric.name,
-          coefficient,
+          variable: c.name,
+          coefficient: c.coefficient,
           standardizedBeta,
-          tStatistic,
-          pValue,
-          vif,
-          confidenceInterval: `[${(coefficient - intervalRadius).toFixed(2)}, ${(coefficient + intervalRadius).toFixed(2)}]`,
+          tStatistic: Number.isFinite(c.tStatistic) ? c.tStatistic : 0,
+          pValue: c.pValue,
+          standardError: c.standardError,
+          vif: c.vif === null ? 1 : Number.isFinite(c.vif) ? c.vif : 999,
+          confidenceInterval: `[${c.ci95[0].toFixed(2)}, ${c.ci95[1].toFixed(2)}]`,
           significance,
           impactLevel,
         };
@@ -338,46 +305,28 @@ const AnalyzePage = () => {
       .sort((left, right) => Math.abs(right.standardizedBeta) - Math.abs(left.standardizedBeta))
     : [];
 
-  const sampleSize = outcomeMetric?.sampleSize || 0;
-  const rSquared = coefficientData.length > 0
-    ? Math.min(0.98, coefficientData.reduce((sum, row) => sum + row.standardizedBeta * row.standardizedBeta, 0) / coefficientData.length)
-    : 0;
-  const adjustedRSquared = coefficientData.length > 0 && sampleSize > coefficientData.length + 1
-    ? 1 - (1 - rSquared) * ((sampleSize - 1) / Math.max(sampleSize - coefficientData.length - 1, 1))
-    : rSquared;
-  const avgPValue = coefficientData.length > 0
-    ? coefficientData.reduce((sum, row) => sum + row.pValue, 0) / coefficientData.length
-    : 1;
-  const fStatistic = coefficientData.length > 0
-    ? (rSquared / Math.max(coefficientData.length, 1)) / Math.max((1 - rSquared) / Math.max(sampleSize - coefficientData.length - 1, 1), 0.0001)
-    : 0;
-  const outcomeStd = outcomeMetric ? standardDeviation(outcomeMetric.values) : 0;
-  const meanAbsError = coefficientData.length > 0
-    ? coefficientData.reduce((sum, row) => sum + Math.abs(row.coefficient), 0) / coefficientData.length
-    : 0;
-  const aic = sampleSize > 0 ? sampleSize * Math.log(Math.max(outcomeStd * outcomeStd, 0.0001)) + 2 * Math.max(coefficientData.length, 1) : 0;
-  const bic = sampleSize > 0 ? sampleSize * Math.log(Math.max(outcomeStd * outcomeStd, 0.0001)) + Math.log(sampleSize) * Math.max(coefficientData.length, 1) : 0;
-  const modelConfidence = Math.max(50, Math.min(99, (1 - avgPValue) * 100));
+  const sampleSize = modelFit?.n ?? analysisWindow;
+  const rSquared = modelFit ? Math.max(0, modelFit.rSquared) : 0;
+  const adjustedRSquared = modelFit ? modelFit.adjustedRSquared : 0;
+  const fStatistic = modelFit ? modelFit.fStatistic : 0;
+  const modelPValue = modelFit ? modelFit.fPValue : 1;
+  const modelSignificant = modelFit !== null && modelPValue < 0.05;
+  const residualSE = modelFit ? modelFit.residualStandardError : 0;
+  const paramCount = modelFit ? modelFit.predictors + 1 : 1;
+  const sse = modelFit ? residualSE * residualSE * Math.max(modelFit.n - paramCount, 1) : 0;
+  const aic = modelFit && sse > 0 ? modelFit.n * Math.log(sse / modelFit.n) + 2 * paramCount : 0;
+  const bic = modelFit && sse > 0 ? modelFit.n * Math.log(sse / modelFit.n) + Math.log(modelFit.n) * paramCount : 0;
   const dataQualityLabel = sampleSize >= 30 ? 'Excellent' : sampleSize >= 15 ? 'Good' : sampleSize >= 8 ? 'Fair' : 'Limited';
   const topDrivers = coefficientData.slice(0, 4);
   const simulationBaseline = outcomeMetric?.values.at(-1) || 0;
   const topDriver = topDrivers[0] || null;
-  // What-if model. Each driver's slope comes from its own regression against
-  // the outcome; its standard error comes from the same fit. Combined changes
-  // add the separate effects, so they are approximate when drivers overlap.
+  // What-if model: slopes and their standard errors come from the joint fit.
   const simDrivers = topDrivers.slice(0, 3).map((row) => {
     const metric = selectedDriverMetrics.find((m) => m.name === row.variable);
-    const n = metric && outcomeMetric ? Math.min(metric.values.length, outcomeMetric.values.length) : 0;
-    const r = row.standardizedBeta;
-    const predictorStd = metric ? standardDeviation(metric.values.slice(-n)) : 0;
-    const outcomeStdForDriver = outcomeMetric ? standardDeviation(outcomeMetric.values.slice(-n)) : 0;
-    const slopeSe = n > 2 && predictorStd > 0
-      ? (outcomeStdForDriver / predictorStd) * Math.sqrt(Math.max(1 - r * r, 0) / (n - 2))
-      : Math.abs(row.coefficient);
     return {
       variable: row.variable,
       coefficient: row.coefficient,
-      slopeSe,
+      slopeSe: row.standardError,
       currentValue: metric?.values.at(-1) ?? 0,
       changePct: driverChanges[row.variable] ?? 0,
     };
@@ -628,9 +577,11 @@ const AnalyzePage = () => {
 
           {/* Right Side Badges */}
           <div className="flex items-center gap-4 mt-6">
-            <div className="flex items-center gap-2 px-4 py-2 bg-emerald-50 border border-emerald-200 rounded-xl">
-              <i className="ri-shield-check-line text-emerald-600"></i>
-              <span className="text-sm font-medium text-emerald-700">AI Confidence: {modelConfidence.toFixed(0)}%</span>
+            <div className={`flex items-center gap-2 px-4 py-2 rounded-xl border ${modelSignificant ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}>
+              <i className={modelSignificant ? 'ri-shield-check-line text-emerald-600' : 'ri-error-warning-line text-amber-600'}></i>
+              <span className={`text-sm font-medium ${modelSignificant ? 'text-emerald-700' : 'text-amber-800'}`}>
+                {!modelFit ? 'No model yet' : modelSignificant ? `Model is significant (p ${modelPValue < 0.001 ? '< 0.001' : '= ' + modelPValue.toFixed(3)})` : `Model not significant (p = ${modelPValue.toFixed(3)})`}
+              </span>
             </div>
             <div className="flex items-center gap-2 px-4 py-2 bg-blue-50 border border-blue-200 rounded-xl">
               <i className="ri-database-2-line text-blue-600"></i>
@@ -750,11 +701,13 @@ const AnalyzePage = () => {
           >
             <InsightSummary
               title="What This Means In Plain English"
-              summary={coefficientData.length > 0
-                ? `This analysis is using live metric history to explain changes in ${outcomeVariable}. Right now, it can explain about ${(rSquared * 100).toFixed(1)}% of the movement in that outcome, which means the selected drivers are giving you a meaningful picture of what is pushing the process up or down.`
-                : 'There is not enough historical metric data yet to produce a reliable analysis. Add more data points or choose a metric with deeper history to unlock the full Analyze view.'}
+              summary={!modelFit
+                ? (fitError ?? 'There is not enough historical metric data yet to produce a reliable analysis. Add more data points or choose a metric with deeper history to unlock the full Analyze view.')
+                : modelSignificant
+                  ? `The selected drivers explain about ${(rSquared * 100).toFixed(0)}% of the movement in ${outcomeVariable} over the last ${sampleSize} readings, and that is unlikely to be chance (p ${modelPValue < 0.001 ? '< 0.001' : '= ' + modelPValue.toFixed(3)}).`
+                  : `The selected drivers explain only about ${(rSquared * 100).toFixed(0)}% of the movement in ${outcomeVariable} over the last ${sampleSize} readings, and that could easily be chance (p = ${modelPValue.toFixed(3)}). They are not yet a reliable explanation; try other drivers or gather more history.`}
               driver={topDriver
-                ? `${topDriver.variable} is currently the strongest driver, with a standardized effect of ${topDriver.standardizedBeta.toFixed(2)} and a ${topDriver.coefficient >= 0 ? 'positive' : 'negative'} directional relationship to ${outcomeVariable}.`
+                ? `${topDriver.variable} has the largest effect (standardized ${topDriver.standardizedBeta.toFixed(2)}): when it rises, ${outcomeVariable} tends to ${topDriver.coefficient >= 0 ? 'rise' : 'fall'}${topDriver.pValue < 0.05 ? '' : ', though this is not statistically significant yet'}.${flatDrivers.length ? ` Left out because they do not change: ${flatDrivers.join(', ')}.` : ''}`
                 : undefined}
               guidance={coefficientData.length > 0
                 ? 'Use the high-impact variables below as your candidate root causes, then send the strongest ones into Improve or Action Tracker once the team agrees they are operationally actionable.'
@@ -782,29 +735,29 @@ const AnalyzePage = () => {
                 label="F-Statistic"
                 value={fStatistic.toFixed(1)}
                 tooltip="Higher values generally indicate the model explains more than random noise across the selected variables."
-                aiInsight={fStatistic >= 10 ? 'Model beats noise clearly' : fStatistic >= 3 ? 'Some real signal present' : 'Weak overall signal'}
-                status={fStatistic >= 10 ? 'excellent' : fStatistic >= 3 ? 'good' : 'warning'}
+                aiInsight={modelPValue < 0.01 ? 'Model beats noise clearly' : modelPValue < 0.05 ? 'Some real signal present' : 'Weak overall signal'}
+                status={modelPValue < 0.01 ? 'excellent' : modelPValue < 0.05 ? 'good' : 'warning'}
               />
               <MetricCard
                 label="Model P-Value"
-                value={avgPValue < 0.001 ? '<0.001' : avgPValue.toFixed(4)}
-                tooltip="Lower values indicate stronger evidence that the observed relationships are not just random chance."
-                aiInsight={avgPValue < 0.01 ? 'Strong statistical evidence' : avgPValue < 0.05 ? 'Moderate evidence' : 'Needs more data'}
-                status={avgPValue < 0.01 ? 'excellent' : avgPValue < 0.05 ? 'good' : 'warning'}
+                value={modelPValue < 0.001 ? '<0.001' : modelPValue.toFixed(4)}
+                tooltip="From the F-test: the chance of seeing a fit this good if none of the drivers mattered. Below 0.05 is the usual bar."
+                aiInsight={modelPValue < 0.01 ? 'Strong statistical evidence' : modelPValue < 0.05 ? 'Moderate evidence' : 'Could be chance'}
+                status={modelPValue < 0.01 ? 'excellent' : modelPValue < 0.05 ? 'good' : 'warning'}
               />
               <MetricCard
                 label="AIC / BIC"
                 value={`${aic.toFixed(0)} / ${bic.toFixed(0)}`}
-                tooltip="These are information criteria for comparing models with different complexity. Lower is generally better."
+tooltip="Information criteria for comparing models of this outcome with different drivers. Lower is better; only compare models of the same outcome and readings."
                 aiInsight="Complexity tradeoff score"
                 status="good"
               />
               <MetricCard
-                label="Confidence Level"
-                value={`${modelConfidence.toFixed(0)}%`}
-                tooltip={`Confidence is based on current p-values, sample depth, and stability of the selected drivers across ${sampleSize} observations.`}
-                aiInsight="Current evidence confidence"
-                status="good"
+                label="Typical Prediction Error"
+                value={residualSE.toFixed(2)}
+                tooltip={`Residual standard error: predictions of ${outcomeVariable || 'the outcome'} are usually within about this much of the actual value, across ${sampleSize} readings.`}
+                aiInsight="Residual standard error"
+                status={modelSignificant ? 'good' : 'warning'}
               />
             </div>
 
@@ -1092,7 +1045,7 @@ const AnalyzePage = () => {
                     ))}
                   </div>
                   <p className="mt-3 text-xs text-slate-500">
-                    Based on {sampleSize} readings. Each driver's effect is estimated on its own, so combined changes are approximate, and the relationships show association rather than proof of cause.
+                    Based on one model fitted on {sampleSize} readings with all drivers together{modelSignificant ? '' : ', which explains little of the outcome so far, so treat this as a rough guide'}. The relationships show association, not proof of cause.
                   </p>
                 </div>
               )}
@@ -1114,7 +1067,11 @@ const AnalyzePage = () => {
                 <i className="ri-links-line text-amber-600"></i>
                 Root Cause Bridge
               </h2>
-              <p className="text-sm text-slate-600">Statistically validated drivers ready for Improve phase</p>
+              <p className="text-sm text-slate-600">
+                {coefficientData.some((d) => d.pValue < 0.05)
+                  ? 'Drivers with a statistically significant link to the outcome are ready for the Improve phase.'
+                  : 'No driver has a statistically significant link yet. Treat these as leads to investigate, not confirmed root causes.'}
+              </p>
             </div>
             <div className="flex items-center gap-3">
               <motion.button
@@ -1149,8 +1106,8 @@ const AnalyzePage = () => {
             <div key={driver.variable} className="p-4 bg-white rounded-xl border border-amber-200">
               <div className="flex items-center justify-between mb-2">
                 <span className="font-semibold text-slate-900">{driver.variable}</span>
-                <span className={`px-3 py-1 text-xs font-semibold rounded-full border ${driver.impactLevel === 'High' ? 'bg-rose-100 text-rose-700 border-rose-300' : driver.impactLevel === 'Moderate' ? 'bg-blue-100 text-blue-700 border-blue-300' : 'bg-slate-100 text-slate-600 border-slate-300'}`}>
-                  {index < 2 ? 'Primary Root Cause' : driver.impactLevel === 'Moderate' ? 'Secondary Root Cause' : 'Contributing Factor'}
+                <span className={`px-3 py-1 text-xs font-semibold rounded-full border ${driver.pValue >= 0.05 ? 'bg-slate-100 text-slate-600 border-slate-300' : driver.impactLevel === 'High' ? 'bg-rose-100 text-rose-700 border-rose-300' : 'bg-blue-100 text-blue-700 border-blue-300'}`}>
+                  {driver.pValue >= 0.05 ? 'Not significant yet' : index === 0 || driver.impactLevel === 'High' ? 'Likely root cause' : 'Contributing factor'}
                 </span>
               </div>
               <div className="text-sm text-slate-600">Coefficient: {driver.coefficient >= 0 ? '+' : ''}{driver.coefficient.toFixed(2)} | p = {driver.pValue.toFixed(4)} | {driver.impactLevel} Impact</div>
@@ -1237,7 +1194,7 @@ const AnalyzePage = () => {
                     </h3>
                     <p className="text-sm text-slate-700 leading-relaxed">
                       {coefficientData.length > 0 ? (
-                        <>Your live analysis currently explains <strong>{(rSquared * 100).toFixed(1)}% of the movement</strong> in {outcomeVariable}. The overall model signal is {avgPValue < 0.01 ? 'strong' : avgPValue < 0.05 ? 'moderate' : 'still emerging'}, based on an F-statistic of {fStatistic.toFixed(1)} across {sampleSize} observations.</>
+                        <>Your live analysis currently explains <strong>{(rSquared * 100).toFixed(1)}% of the movement</strong> in {outcomeVariable}. The overall model signal is {modelPValue < 0.01 ? 'strong' : modelPValue < 0.05 ? 'moderate' : 'too weak to rule out chance'} (F = {fStatistic.toFixed(1)}, p = {modelPValue.toFixed(3)}) across {sampleSize} observations.</>
                       ) : (
                         <>There is not enough historical depth yet to produce a reliable model-quality assessment. Add more metric history or select a better-populated outcome variable to unlock a stronger analysis.</>
                       )}
@@ -1303,7 +1260,7 @@ const AnalyzePage = () => {
                     </h3>
                     <p className="text-sm text-slate-700 leading-relaxed mb-3">
                       {topDrivers.length > 0 ? (
-                        <>Statistical analysis shows that <strong>{topDrivers.slice(0, 2).map((driver) => driver.variable).join(' and ')}</strong> are the strongest current drivers of {outcomeVariable}. The model is now strong enough to support targeted improvement planning.</>
+                        <>Statistical analysis shows that <strong>{topDrivers.slice(0, 2).map((driver) => driver.variable).join(' and ')}</strong> are the strongest current drivers of {outcomeVariable}. {modelSignificant ? 'The model is strong enough to support targeted improvement planning.' : 'The model is not statistically significant yet, so confirm these on the floor before planning changes around them.'}</>
                       ) : (
                         <>The page needs more live history before it can produce a reliable executive summary.</>
                       )}
