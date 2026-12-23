@@ -155,7 +155,7 @@ export function useDashboardData() {
         { count: forecastsCount },
       ] = await Promise.all([
         supabase.from('metrics').select('*', { count: 'exact', head: true }).eq('organization_id', organizationId),
-        supabase.from('alerts').select('*', { count: 'exact', head: true }).eq('organization_id', organizationId).in('status', ['active', 'acknowledged']),
+        supabase.from('alerts').select('*', { count: 'exact', head: true }).eq('organization_id', organizationId).not('status', 'in', '(resolved,dismissed)'),
         supabase.from('action_items').select('*', { count: 'exact', head: true }).eq('organization_id', organizationId).eq('status', 'completed'),
         supabase.from('anomalies').select('*', { count: 'exact', head: true }).eq('organization_id', organizationId).eq('status', 'active'),
         supabase.from('recommendations').select('*', { count: 'exact', head: true }).eq('organization_id', organizationId).eq('status', 'pending'),
@@ -212,7 +212,7 @@ export function useDashboardData() {
 
         const recentMetricEntries = prioritizedMetrics
           .flatMap((metric: any) =>
-            (metricPointsById.get(metric.id) || []).slice(0, 2).map((point) => ({
+            (metricPointsById.get(metric.id) || []).slice(0, 1).map((point) => ({
               id: point.id,
               name: metric.name,
               value: point.value,
