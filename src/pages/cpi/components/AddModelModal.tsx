@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { supabase } from '../../../lib/supabase';
+import { activeOrgFields } from '../../../lib/activeOrganization';
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
@@ -217,6 +218,7 @@ export default function AddModelModal({ onClose, onAdded }: AddModelModalProps) 
 
     setSaving(true);
     const { error: dbError } = await supabase.from('cpi_models').insert({
+      ...activeOrgFields(),
       name,
       model_key,
       category: resolvedCategory,

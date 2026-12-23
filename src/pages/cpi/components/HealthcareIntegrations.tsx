@@ -292,9 +292,9 @@ export default function HealthcareIntegrations() {
         setSnapshots(map);
       }
 
-      const { data: configRows } = await supabase
+      const { data: configRows } = await scopeToActiveOrg(supabase
         .from('cpi_integration_configs')
-        .select('integration_id, status, last_test_at, last_test_result');
+        .select('integration_id, status, last_test_at, last_test_result'));
       if (configRows) {
         const configMap: Record<string, IntegrationConfigRow> = {};
         configRows.forEach((row: IntegrationConfigRow) => { configMap[row.integration_id] = row; });

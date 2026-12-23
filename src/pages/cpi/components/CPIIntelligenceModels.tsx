@@ -830,9 +830,10 @@ export default function CPIIntelligenceModels() {
 
   // ── Fetch models ─────────────────────────────────────────────────────────
   const fetchModels = useCallback(async () => {
-    const { data, error } = await supabase
+    // Each organization has its own copy of the models.
+    const { data, error } = await scopeToActiveOrg(supabase
       .from('cpi_models')
-      .select('*')
+      .select('*'))
       .order('created_at', { ascending: true });
 
     if (!error && data) {

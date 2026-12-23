@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../lib/supabase';
+import { scopeToActiveOrg } from '../../../lib/activeOrganization';
 
 interface Integration {
   id: string;
@@ -247,9 +248,9 @@ export default function IntegrationConfigModal({ integration, onClose }: Props) 
 
   const loadConfig = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data } = await scopeToActiveOrg(supabase
       .from('cpi_integration_configs')
-      .select('api_key, status, last_test_at, last_test_result')
+      .select('api_key, status, last_test_at, last_test_result'))
       .eq('integration_id', integration.id)
       .maybeSingle();
     setConfig(data);
@@ -299,9 +300,9 @@ export default function IntegrationConfigModal({ integration, onClose }: Props) 
     const newKey = Array.from(crypto.getRandomValues(new Uint8Array(32)))
       .map(b => b.toString(16).padStart(2, '0'))
       .join('');
-    await supabase
+    await scopeToActiveOrg(supabase
       .from('cpi_integration_configs')
-      .update({ api_key: newKey, updated_at: new Date().toISOString() })
+      .update({ api_key: newKey, updated_at: new Date().toISOString() }))
       .eq('integration_id', integration.id);
     await loadConfig();
     setRegenerating(false);
