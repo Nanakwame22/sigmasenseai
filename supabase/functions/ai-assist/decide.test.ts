@@ -1,0 +1,105 @@
+// The investigation agent only proposes actions. A member's approval carries
+// one out, using that member's own database client, so their role and
+// row-level security decide whether it may happen. These tests hold that line.
+import { describe, expect, it } from 'vitest';
+import { fakeSupabase, type Responder } from '../../../src/test/fakeSupabase';
+import { decideAction } from './decide';
+
+type Client = Parameters<typeof decideAction>[0];
+
+const investigation = {
+  id: 'inv-1',
+  alert_id: 'alert-1',
+  metric_id: 'metric-1',
+  report: { hypotheses: [{ cause: 'Late lab draws', category: 'Process', evidence_for: 'x', evidence_against: '', confidence: 'high' }] },
+};
+
+function proposal(over: Record<string, unknown> = {}) {
+  return {
+    id: 'act-1',
+    investigation_id: 'inv-1',
+    organization_id: 'org-1',
+    kind: 'create_action_item',
+    title: 'Check the lab feed',
+    description: 'Readings stopped on Jan 28.',
+    priority: 'high',
+    rationale: 'No new data in 11 months.',
+    due_in_days: 7,
+    status: 'proposed',
+    ...over,
+  };
+}
+
+function setup(userRespond: Responder = () => undefined) {
+  const user = fakeSupabase(call => userRespond(call) ?? (call.op === 'insert' ? { data: { id: 'new-1' } } : undefined));
+  const admin = fakeSupabase(call =>
+    call.table === 'ai_investigations' ? { data: investigation } : undefined,
+  );
+  const run = (p: Record<string, unknown>, decision: string, edits: Record<string, unknown> = {}) =>
+    decideAction(user.client as unknown as Client, admin.client as unknown as Client, 'user-1', p, decision, edits);
+  return { user, admin, run };
+}
+
+const statusUpdates = (admin: ReturnType<typeof fakeSupabase>) =>
+  admin.writes('ai_investigation_actions').map(c => (c.payload as { status: string }).status);
+
+describe('decideAction', () => {
+  it('dismiss changes nothing but the proposal', async () => {
+    const { user, admin, run } = setup();
+    expect(await run(proposal(), 'dismiss')).toEqual({ status: 'dismissed' });
+    expect(user.writes()).toHaveLength(0);
+    expect(statusUpdates(admin)).toEqual(['dismissed']);
+    expect(admin.writes('action_items')).toHaveLength(0);
+  });
+
+  it('approve creates the action item with the member’s own client, not the service client', async () => {
+    const { user, admin, run } = setup();
+    const result = await run(proposal(), 'approve');
+    expect(result).toEqual({ status: 'approved', result_table: 'action_items', result_id: 'new-1' });
+    const [insert] = user.writes('action_items');
+    expect(insert.payload).toEqual(expect.objectContaining({ organization_id: 'org-1', created_by: 'user-1', priority: 'high', title: 'Check the lab feed' }));
+    expect(admin.writes('action_items')).toHaveLength(0);
+    expect(statusUpdates(admin)).toEqual(['approved']);
+    expect(admin.writes('audit_logs')).toHaveLength(1);
+  });
+
+  it('applies the member’s edits but ignores an invalid priority', async () => {
+    const { user, run } = setup();
+    await run(proposal(), 'approve', { title: '  Call the lab  ', priority: 'urgent!!' });
+    expect(user.writes('action_items')[0].payload).toEqual(expect.objectContaining({ title: 'Call the lab', priority: 'high' }));
+  });
+
+  it('leaves the proposal open when the member is not allowed (row-level security)', async () => {
+    const { admin, run } = setup(call =>
+      call.op === 'insert' ? { error: { code: '42501', message: 'new row violates row-level security policy' } } : undefined,
+    );
+    const result = await run(proposal({ kind: 'start_root_cause' }), 'approve');
+    expect(result.status).toBe('proposed');
+    expect(result.error).toMatch(/Only admins/);
+    expect(statusUpdates(admin)).toEqual([]);
+    expect(admin.writes('audit_logs')).toHaveLength(0);
+    expect(admin.writes('root_cause_analyses')).toHaveLength(0);
+  });
+
+  it('does not acknowledge an alert that is already closed', async () => {
+    const { admin, run } = setup(call => (call.table === 'alerts' ? { data: [] } : undefined));
+    const result = await run(proposal({ kind: 'acknowledge_alert' }), 'approve');
+    expect(result).toEqual({ status: 'proposed', error: 'The alert is already closed.' });
+    expect(statusUpdates(admin)).toEqual([]);
+  });
+
+  it('acknowledges an open alert with the member’s client', async () => {
+    const { user, run } = setup(call => (call.table === 'alerts' ? { data: [{ id: 'alert-1' }] } : undefined));
+    const result = await run(proposal({ kind: 'acknowledge_alert' }), 'approve');
+    expect(result).toEqual({ status: 'approved', result_table: 'alerts', result_id: 'alert-1' });
+    expect(user.writes('alerts')[0].filters).toContainEqual(['not', 'status', 'in', '(resolved,dismissed)']);
+  });
+
+  it('refuses a kind of action it does not know', async () => {
+    const { user, admin, run } = setup();
+    const result = await run(proposal({ kind: 'delete_everything' }), 'approve');
+    expect(result).toEqual({ status: 'proposed', error: 'Unknown action.' });
+    expect(user.writes()).toHaveLength(0);
+    expect(statusUpdates(admin)).toEqual([]);
+  });
+});

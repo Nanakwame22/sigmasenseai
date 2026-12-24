@@ -38,6 +38,7 @@
 import OpenAI, { APIError, RateLimitError } from 'npm:openai@7.82.1';
 import { toResponseInputItems } from 'npm:openai@7.82.1/lib/responses/ResponseInputItems.mjs';
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { CLOSED, FISHBONE, decideAction } from './decide.ts';
 
 const MODEL = Deno.env.get('OPENAI_MODEL') || 'gpt-6.2-sol';
 // Estimated price in USD per million tokens, for the cost log. Override with
@@ -640,7 +641,6 @@ declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 
 const INVESTIGATION_ROUNDS = 10;
 const INVESTIGATION_DEADLINE_MS = 115_000;
-const FISHBONE = ['People', 'Process', 'Equipment', 'Materials', 'Environment', 'Management', 'Measurement'] as const;
 
 const INVESTIGATION_TOOLS: OpenAI.Responses.FunctionTool[] = [
   ...TOOLS,
@@ -1015,124 +1015,6 @@ function inBackground(p: Promise<unknown>) {
   else p.catch(() => {});
 }
 
-const CLOSED = ['resolved', 'dismissed'];
-
-/** Carry out (or dismiss) one proposed action for a signed-in member. Writes
- *  use the member's own token, so their normal permissions apply. */
-async function decideAction(
-  userDb: SupabaseClient,
-  admin: SupabaseClient,
-  userId: string,
-  action: Record<string, unknown>,
-  decision: string,
-  edits: Record<string, unknown>,
-) {
-  const decided = { decided_by: userId, decided_at: new Date().toISOString() };
-  if (decision === 'dismiss') {
-    await admin.from('ai_investigation_actions').update({ status: 'dismissed', ...decided }).eq('id', action.id as string);
-    return { status: 'dismissed' };
-  }
-  const { data: inv } = await admin
-    .from('ai_investigations')
-    .select('id, alert_id, metric_id, report')
-    .eq('id', action.investigation_id as string)
-    .single();
-  const title = String(edits.title ?? action.title).trim().slice(0, 160) || String(action.title);
-  const description = String(edits.description ?? action.description).trim().slice(0, 2000);
-  const priority = ['low', 'medium', 'high', 'critical'].includes(String(edits.priority)) ? String(edits.priority) : String(action.priority);
-  const orgId = action.organization_id as string;
-
-  let resultTable: string | null = null;
-  let resultId: string | null = null;
-  let failure: string | null = null;
-
-  if (action.kind === 'create_action_item') {
-    const due = action.due_in_days != null ? new Date(Date.now() + Number(action.due_in_days) * 86_400_000).toISOString() : null;
-    const { data, error } = await userDb.from('action_items').insert({
-      organization_id: orgId,
-      title,
-      description: `${description}\n\nWhy: ${action.rationale}`.trim(),
-      priority,
-      status: 'open',
-      category: 'AI investigation',
-      related_metric_id: inv?.metric_id ?? null,
-      source_type: 'ai_investigation',
-      source_id: inv?.id ?? null,
-      created_by: userId,
-      due_date: due,
-      progress: 0,
-      metadata: { alert_id: inv?.alert_id ?? null, investigation_id: inv?.id ?? null, proposed_by: 'ai_agent', approved_by: userId },
-    }).select('id').single();
-    if (error) failure = 'Could not create the action item.';
-    else { resultTable = 'action_items'; resultId = data.id; }
-  } else if (action.kind === 'start_root_cause') {
-    const hypotheses = ((inv?.report as { hypotheses?: Array<Record<string, string>> })?.hypotheses ?? []);
-    const names = FISHBONE.filter((c) => c !== 'Measurement' || hypotheses.some((h) => h.category === 'Measurement'));
-    const colors = ['#3B82F6', '#8B5CF6', '#EC4899', '#F59E0B', '#10B981', '#EF4444', '#0EA5E9'];
-    const categories = names.map((name, i) => ({
-      name,
-      color: colors[i % colors.length],
-      causes: hypotheses.filter((h) => h.category === name).map((h, j) => ({
-        id: `ai-${i}-${j}`,
-        title: String(h.cause).slice(0, 200),
-        description: String(h.evidence_against ? `${h.evidence_for} Against: ${h.evidence_against}` : h.evidence_for).slice(0, 1000),
-        impact: h.confidence === 'high' ? 'high' : h.confidence === 'medium' ? 'medium' : 'low',
-        likelihood: h.confidence,
-        evidence: String(h.evidence_for).slice(0, 1000),
-        validated: false,
-      })),
-    }));
-    const { data, error } = await userDb.from('root_cause_analyses').insert({
-      organization_id: orgId,
-      title,
-      problem_statement: description || title,
-      description: String(action.rationale ?? ''),
-      analysis_type: 'fishbone',
-      categories,
-      causes: null,
-      root_causes: [],
-      action_items: [],
-      status: 'in_progress',
-      priority,
-      metric_id: inv?.metric_id ?? null,
-      created_by: userId,
-      tags: ['ai-investigation'],
-    }).select('id').single();
-    if (error) failure = error.code === '42501' || /row-level security/i.test(error.message)
-      ? 'Only admins, leaders and process owners can start a root-cause analysis.'
-      : 'Could not start the root-cause analysis.';
-    else { resultTable = 'root_cause_analyses'; resultId = data.id; }
-  } else if (action.kind === 'acknowledge_alert') {
-    if (!inv?.alert_id) failure = 'The alert no longer exists.';
-    else {
-      const { data, error } = await userDb
-        .from('alerts')
-        .update({ status: 'acknowledged', acknowledged_at: new Date().toISOString(), is_read: true })
-        .eq('id', inv.alert_id)
-        .not('status', 'in', `(${CLOSED.join(',')})`)
-        .select('id');
-      if (error) failure = 'Could not acknowledge the alert.';
-      else if (!data?.length) failure = 'The alert is already closed.';
-      else { resultTable = 'alerts'; resultId = inv.alert_id; }
-    }
-  } else {
-    failure = 'Unknown action.';
-  }
-
-  if (failure) {
-    // Leave it proposed so someone with the right role can still approve it.
-    return { status: 'proposed', error: failure };
-  }
-  await admin.from('ai_investigation_actions').update({
-    status: 'approved', title, description, priority, result_table: resultTable, result_id: resultId, error: null, ...decided,
-  }).eq('id', action.id as string);
-  await admin.from('audit_logs').insert({
-    organization_id: orgId, user_id: userId, action: 'ai_action_approved', entity_type: resultTable, entity_id: resultId,
-    entity_name: title, severity: 'info', description: `Approved an AI-proposed action: ${title}`,
-    metadata: { kind: action.kind, investigation_id: inv?.id ?? null },
-  }).then(() => {}, () => {});
-  return { status: 'approved', result_table: resultTable, result_id: resultId };
-}
 
 /** Scheduler entry: start investigations for new high/critical alerts in
  *  organizations that turned auto_investigate on. At most 2 per run. */

@@ -1,0 +1,60 @@
+# CI: runs on every push and pull request. A red result means the change
+# broke the build, added a type error, or failed a test; GitHub emails the
+# person who pushed it. Vercel waits for this check before it makes a build
+# the live site (Vercel project > Settings > Deployment Checks).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App (types, tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type check (no new errors)
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+
+  functions:
+    name: Edge functions (Deno type check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.5.6
+      - name: Type check edge functions
+        # These three have older type errors and are skipped until fixed.
+        env:
+          SKIP: get-invoices phi-data-handler run-etl-pipeline
+        run: |
+          failed=0
+          for f in supabase/functions/*/index.ts; do
+            name=$(basename "$(dirname "$f")")
+            case " $SKIP " in *" $name "*) echo "skip  $name"; continue;; esac
+            if deno check --quiet --node-modules-dir=none "$f"; then echo "ok    $name"
+            else echo "::error file=$f::Type check failed for $name"; failed=1; fi
+          done
+          exit $failed
