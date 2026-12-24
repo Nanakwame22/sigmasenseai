@@ -114,7 +114,7 @@ export function buildAIMIntelligenceHealth(input: {
 
   const lowConfidenceOutputs =
     recommendations.filter((rec) => ['pending', 'in_progress'].includes(rec.status) && (rec.confidence_score || 0) < 65).length +
-    alerts.filter((alert) => alert.status !== 'resolved' && (alert.confidence || 0) < 70).length;
+    alerts.filter((alert) => alert.status !== 'resolved' && alert.status !== 'dismissed' && (alert.confidence || 0) < 70).length;
 
   const overdueVerification = actionItems.filter((item) => {
     const tags = Array.isArray(item.tags) ? item.tags : [];

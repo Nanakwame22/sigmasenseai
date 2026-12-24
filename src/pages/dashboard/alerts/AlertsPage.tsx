@@ -40,20 +40,24 @@ const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string }>
   acknowledged: { label: 'Acknowledged', bg: 'bg-amber-50', text: 'text-amber-700' },
   snoozed: { label: 'Snoozed', bg: 'bg-slate-100', text: 'text-slate-600' },
   resolved: { label: 'Resolved', bg: 'bg-emerald-50', text: 'text-emerald-700' },
+  dismissed: { label: 'Dismissed', bg: 'bg-slate-100', text: 'text-slate-500' },
 };
+
+/** Resolved and dismissed alerts are closed; everything else needs attention. */
+const isClosed = (status?: string) => status === 'resolved' || status === 'dismissed';
 
 const FILTER_TABS = [
   { key: 'all', label: 'All Alerts', icon: 'ri-list-check' },
   { key: 'active', label: 'Active', icon: 'ri-pulse-line' },
   { key: 'critical', label: 'Critical', icon: 'ri-alarm-warning-line' },
-  { key: 'resolved', label: 'Resolved', icon: 'ri-checkbox-circle-line' },
+  { key: 'resolved', label: 'Closed', icon: 'ri-checkbox-circle-line' },
 ];
 
 export default function AlertsPage() {
   const { organization } = useAuth();
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('all');
+  const [activeTab, setActiveTab] = useState('active');
   const [searchQuery, setSearchQuery] = useState('');
   const [severityFilter, setSeverityFilter] = useState('all');
   const [syncing, setSyncing] = useState(false);
@@ -139,9 +143,9 @@ export default function AlertsPage() {
   const filteredAlerts = alerts.filter(alert => {
     const matchesTab =
       activeTab === 'all' ||
-      (activeTab === 'active' && alert.status !== 'resolved') ||
-      (activeTab === 'critical' && alert.severity === 'critical') ||
-      (activeTab === 'resolved' && alert.status === 'resolved');
+      (activeTab === 'active' && !isClosed(alert.status)) ||
+      (activeTab === 'critical' && alert.severity === 'critical' && !isClosed(alert.status)) ||
+      (activeTab === 'resolved' && isClosed(alert.status));
 
     const matchesSeverity = severityFilter === 'all' || alert.severity === severityFilter;
 
@@ -157,20 +161,20 @@ export default function AlertsPage() {
 
   const counts = {
     all: alerts.length,
-    active: alerts.filter(a => a.status !== 'resolved').length,
-    critical: alerts.filter(a => a.severity === 'critical').length,
-    resolved: alerts.filter(a => a.status === 'resolved').length,
-    unread: alerts.filter(a => !a.is_read).length,
+    active: alerts.filter(a => !isClosed(a.status)).length,
+    critical: alerts.filter(a => a.severity === 'critical' && !isClosed(a.status)).length,
+    resolved: alerts.filter(a => isClosed(a.status)).length,
+    unread: alerts.filter(a => !a.is_read && !isClosed(a.status)).length,
   };
 
   // Separate auto-generated anomaly alerts for a subtle badge
-  const autoCount = alerts.filter(a => (a as any).auto_generated && a.status !== 'resolved').length;
+  const autoCount = alerts.filter(a => (a as any).auto_generated && !isClosed(a.status)).length;
 
   const statCards = [
     { label: 'Total Alerts', value: counts.all, icon: 'ri-list-check', color: 'text-slate-700', bg: 'bg-slate-50', border: 'border-slate-200' },
     { label: 'Active', value: counts.active, icon: 'ri-pulse-line', color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200' },
     { label: 'Critical', value: counts.critical, icon: 'ri-alarm-warning-line', color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200' },
-    { label: 'Resolved', value: counts.resolved, icon: 'ri-checkbox-circle-line', color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200' },
+    { label: 'Closed', value: counts.resolved, icon: 'ri-checkbox-circle-line', color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200' },
   ];
 
   return (
@@ -331,12 +335,18 @@ export default function AlertsPage() {
             <i className="ri-notification-off-line text-gray-400 text-2xl"></i>
           </div>
           <p className="text-base font-semibold text-gray-700 mb-1">
-            {searchQuery || severityFilter !== 'all' ? 'No matching alerts' : 'No alerts yet'}
+            {searchQuery || severityFilter !== 'all'
+              ? 'No matching alerts'
+              : alerts.length > 0 && activeTab !== 'resolved'
+                ? 'Nothing needs attention'
+                : 'No alerts yet'}
           </p>
           <p className="text-sm text-gray-400 max-w-xs">
             {searchQuery || severityFilter !== 'all'
               ? 'Try adjusting your filters or search query.'
-              : 'Alerts are created automatically when anomalies are detected, or you can create one manually.'}
+              : alerts.length > 0 && activeTab !== 'resolved'
+                ? `All ${alerts.length} alert${alerts.length === 1 ? ' is' : 's are'} resolved or dismissed. They're under Closed.`
+                : 'Alerts are created automatically when anomalies are detected, or you can create one manually.'}
           </p>
           {!searchQuery && severityFilter === 'all' && (
             <button
@@ -353,7 +363,7 @@ export default function AlertsPage() {
           {filteredAlerts.map(alert => {
             const sev = SEVERITY_CONFIG[alert.severity] || SEVERITY_CONFIG.medium;
             const statusCfg = STATUS_CONFIG[alert.status || 'new'] || STATUS_CONFIG.new;
-            const isResolved = alert.status === 'resolved';
+            const isResolved = isClosed(alert.status);
             const isAutoGenerated = (alert as any).auto_generated;
 
             return (

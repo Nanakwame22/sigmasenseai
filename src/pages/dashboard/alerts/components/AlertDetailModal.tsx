@@ -45,6 +45,7 @@ const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string }>
   acknowledged: { label: 'Acknowledged', bg: 'bg-amber-50', text: 'text-amber-700' },
   snoozed: { label: 'Snoozed', bg: 'bg-slate-100', text: 'text-slate-600' },
   resolved: { label: 'Resolved', bg: 'bg-emerald-50', text: 'text-emerald-700' },
+  dismissed: { label: 'Dismissed', bg: 'bg-slate-100', text: 'text-slate-500' },
 };
 
 const TYPE_ICONS: Record<string, string> = {
