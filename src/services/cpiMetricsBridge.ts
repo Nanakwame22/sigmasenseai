@@ -368,7 +368,12 @@ export class CPIMetricsBridge {
     const metricCurrentValues: Array<{ id: string; current_value: number; actual_value: number }> = [];
 
     for (const domain of domains) {
-      const now = domain.updated_at ?? new Date().toISOString();
+      // Readings only from domains computed live from input metrics: their
+      // updated_at is when those inputs were measured. A saved snapshot's
+      // updated_at is when the scheduler last recomputed it, so storing it
+      // would make months-old inputs look like a fresh reading.
+      if (domain.has_data !== true || !domain.updated_at) continue;
+      const now = domain.updated_at;
 
       // ── Risk score ──────────────────────────────────────────────────────
       const riskKey = `cpi_${domain.domain_id}_risk_score`;
@@ -419,23 +424,30 @@ export class CPIMetricsBridge {
       }
     }
 
-    // Every CPI page load runs this sync. Skip a point when the metric's most
-    // recent point already has the same value from the last hour, so repeat
-    // visits do not stack identical readings.
+    // Every CPI page load runs this sync, and a point's timestamp is when its
+    // input data was measured, not when the page loaded. So a point is new
+    // only if the metric has no reading at that timestamp yet. (Checking the
+    // value over the last hour re-added the same reading on every visit after
+    // an hour: one metric had 98 copies of a single reading.) If the check
+    // fails, write nothing rather than risk duplicates.
     let pointsToWrite = dataPoints;
     if (dataPoints.length > 0) {
-      const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-      const { data: recent } = await supabase
+      const { data: existing, error: existingError } = await supabase
         .from('metric_data')
-        .select('metric_id, value, created_at')
+        .select('metric_id, timestamp')
         .in('metric_id', Array.from(new Set(dataPoints.map(p => p.metric_id))))
-        .gte('created_at', since)
-        .order('created_at', { ascending: false });
-      const latestRecent = new Map<string, number>();
-      for (const row of recent ?? []) {
-        if (!latestRecent.has(row.metric_id as string)) latestRecent.set(row.metric_id as string, Number(row.value));
+        .in('timestamp', Array.from(new Set(dataPoints.map(p => p.timestamp))));
+      if (existingError) {
+        pointsToWrite = [];
+      } else {
+        const seen = new Set((existing ?? []).map(r => `${r.metric_id}|${new Date(r.timestamp as string).getTime()}`));
+        pointsToWrite = dataPoints.filter(p => {
+          const key = `${p.metric_id}|${new Date(p.timestamp).getTime()}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
       }
-      pointsToWrite = dataPoints.filter(p => latestRecent.get(p.metric_id) !== p.value);
     }
 
     // Write data points
@@ -614,9 +626,15 @@ export class CPIMetricsBridge {
 
   // ── Public: run the full sync pipeline ───────────────────────────────────
   async runFullSync(allDomains: CPIDomainSnapshot[], userId: string): Promise<void> {
-    // A domain with no input data carries a placeholder risk of 0. Storing it
-    // would record "0 risk" as a real reading, so only domains with data sync.
-    const domains = allDomains.filter(d => d.has_data !== false);
+    // Only this organization's own numbers become its readings, KPIs and
+    // alerts: domains computed live from its metrics (has_data true), or its
+    // own saved snapshot rows. The shared demo snapshots (organization_id
+    // null, no has_data flag) once slipped through here and were stored as
+    // real readings and alerts. A domain with no input data carries a
+    // placeholder risk of 0 (has_data false) and is skipped too.
+    const domains = allDomains.filter(d =>
+      d.has_data === true || (d.has_data === undefined && d.organization_id === this.orgId),
+    );
     try {
       await this.ensureMetricsRegistered();
       await Promise.all([

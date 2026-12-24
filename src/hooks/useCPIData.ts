@@ -33,6 +33,8 @@ export interface CPIDomainSnapshot {
   /** false when none of the domain's input metrics has a value: risk_score is
    *  a placeholder, not a reading, and must not be shown or stored as one. */
   has_data?: boolean;
+  /** Set on rows read from cpi_domain_snapshots; null for the shared demo rows. */
+  organization_id?: string | null;
 }
 
 export interface CPIFeedItem {
