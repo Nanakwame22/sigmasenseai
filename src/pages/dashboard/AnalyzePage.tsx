@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import InsightSummary from '../../components/common/InsightSummary';
 import RegressionDiagnostics from './components/RegressionDiagnostics';
+import RegressionAIExplanation from '../../components/ai/RegressionAIExplanation';
 import { olsRegression, type RegressionResult } from '../../services/regression';
 import { fetchOrgMembership } from '../../lib/activeOrganization';
 
@@ -845,6 +846,10 @@ tooltip="Information criteria for comparing models of this outcome with differen
                 </table>
               </div>
             </div>
+
+            {modelFit && outcomeVariable && (
+              <RegressionAIExplanation outcome={outcomeVariable} fit={modelFit} flatDrivers={flatDrivers} />
+            )}
           </motion.div>
         </div>
 

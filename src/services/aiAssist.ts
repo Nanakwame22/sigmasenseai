@@ -67,3 +67,28 @@ export function askAI(question: string, history: Array<{ role: 'user' | 'assista
 export function aiQuota() {
   return call<{ quota: AiQuota; model: string; configured: boolean }>({ action: 'quota' });
 }
+
+export interface RegressionExplanation {
+  headline: string;
+  summary: string;
+  drivers: Array<{ name: string; effect: string; strength: 'strong' | 'moderate' | 'weak' | 'not significant'; evidence: string }>;
+  cautions: string[];
+  next_steps: string[];
+  overall_confidence: 'low' | 'medium' | 'high';
+}
+
+export interface RegressionSummaryInput {
+  outcome: string;
+  n: number;
+  r_squared: number;
+  adjusted_r_squared: number;
+  f_p_value: number;
+  residual_standard_error: number;
+  durbin_watson: number;
+  drivers: Array<{ name: string; coefficient: number; standardized_beta: number | null; p_value: number; ci95: [number, number]; vif: number | null }>;
+  flat_drivers: string[];
+}
+
+export function explainRegression(analysis: RegressionSummaryInput) {
+  return call<{ explanation: RegressionExplanation; model?: string }>({ action: 'explain_regression', analysis });
+}

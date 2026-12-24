@@ -8,6 +8,9 @@
 //        -> answers a question about the organization's data by calling
 //           read-only tools (metrics, history, period comparison, alerts,
 //           projects). Returns the answer and the data it used.
+//   POST { action: "explain_regression", analysis }   (header x-organization-id)
+//        -> plain-language reading of a regression the user ran on the Analyze
+//           page (fit, drivers, p-values, VIF); the numbers come from the page.
 //   POST { action: "quota" }   (header x-organization-id)
 //        -> today's usage and what is left.
 //
@@ -281,6 +284,90 @@ Task: explain one alert to the team that received it. Say what happened in numbe
     throw new Error(`AI response ${response.status}${response.incomplete_details?.reason ? `: ${response.incomplete_details.reason}` : ''}`);
   }
   return { explanation: JSON.parse(response.output_text), data_points: series.length, related: related.slice(0, 3) };
+}
+
+// ---------- explain a regression from the Analyze page ----------
+const REGRESSION_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['headline', 'summary', 'drivers', 'cautions', 'next_steps', 'overall_confidence'],
+  properties: {
+    headline: { type: 'string', description: 'One sentence, under 20 words.' },
+    summary: { type: 'string', description: 'Two or three sentences: how well the model explains the outcome and what matters most.' },
+    drivers: {
+      type: 'array',
+      maxItems: 20,
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['name', 'effect', 'strength', 'evidence'],
+        properties: {
+          name: { type: 'string' },
+          effect: { type: 'string', description: 'What a one-unit rise in this driver goes with, in the outcome\'s terms.' },
+          strength: { type: 'string', enum: ['strong', 'moderate', 'weak', 'not significant'] },
+          evidence: { type: 'string', description: 'Coefficient, p-value, standardized beta or confidence interval behind this.' },
+        },
+      },
+    },
+    cautions: { type: 'array', maxItems: 5, items: { type: 'string' }, description: 'Limits: small sample, collinearity (VIF), autocorrelation, correlation is not causation.' },
+    next_steps: { type: 'array', maxItems: 4, items: { type: 'string' } },
+    overall_confidence: { type: 'string', enum: ['low', 'medium', 'high'] },
+  },
+} as const;
+
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const label = (v: unknown) => String(v ?? '').slice(0, 120);
+
+/** Keep only the numbers and names we expect from the Analyze page. */
+function cleanRegression(raw: unknown) {
+  const a = (raw ?? {}) as Record<string, unknown>;
+  const drivers = (Array.isArray(a.drivers) ? a.drivers : []).slice(0, 20).map((d: Record<string, unknown>) => ({
+    name: label(d?.name),
+    better_direction: betterDirection(label(d?.name)),
+    coefficient: num(d?.coefficient),
+    standardized_beta: num(d?.standardized_beta),
+    p_value: num(d?.p_value),
+    ci95: Array.isArray(d?.ci95) ? (d.ci95 as unknown[]).slice(0, 2).map(num) : null,
+    vif: num(d?.vif),
+  })).filter((d) => d.name);
+  const outcome = label(a.outcome);
+  return {
+    outcome,
+    outcome_better_direction: betterDirection(outcome),
+    readings: num(a.n),
+    r_squared: num(a.r_squared),
+    adjusted_r_squared: num(a.adjusted_r_squared),
+    f_p_value: num(a.f_p_value),
+    residual_standard_error: num(a.residual_standard_error),
+    durbin_watson: num(a.durbin_watson),
+    drivers,
+    flat_drivers_left_out: (Array.isArray(a.flat_drivers) ? a.flat_drivers : []).slice(0, 20).map(label),
+  };
+}
+
+async function explainRegression(openai: OpenAI, analysis: ReturnType<typeof cleanRegression>, usage: Usage) {
+  const response = await openai.responses.create({
+    model: MODEL,
+    instructions: `${BASE_RULES}
+Task: explain a multiple regression to an operations team that is not statistical. Say how much of the outcome the model explains (R squared), which drivers matter and in which direction, and how sure we can be. A p-value under 0.05 counts as significant; VIF above 5 means drivers overlap, so their separate effects are unreliable; Durbin-Watson far from 2 means readings are not independent. Regression shows association, not cause. Use each variable's better direction to say whether a change is good or bad.`,
+    input: `Regression results (JSON):\n${JSON.stringify(analysis)}`,
+    reasoning: { effort: 'low' },
+    store: false,
+    max_output_tokens: 4000,
+    text: {
+      format: {
+        type: 'json_schema',
+        name: 'regression_explanation',
+        strict: true,
+        schema: REGRESSION_SCHEMA as unknown as Record<string, unknown>,
+      },
+    },
+  });
+  addUsage(usage, response.usage);
+  if (response.status !== 'completed') {
+    throw new Error(`AI response ${response.status}${response.incomplete_details?.reason ? `: ${response.incomplete_details.reason}` : ''}`);
+  }
+  return { explanation: JSON.parse(response.output_text) };
 }
 
 // ---------- ask (tool use over read-only queries) ----------
@@ -577,7 +664,7 @@ Deno.serve(async (req) => {
   if (action === 'explain_alert' && alert?.ai_explanation && !body.refresh) {
     return json({ explanation: alert.ai_explanation, explained_at: alert.ai_explained_at, cached: true });
   }
-  if (!['explain_alert', 'ask'].includes(action)) return json({ error: 'Unknown action' }, 400);
+  if (!['explain_alert', 'ask', 'explain_regression'].includes(action)) return json({ error: 'Unknown action' }, 400);
 
   const apiKey = Deno.env.get('OPENAI_API_KEY');
   if (!apiKey || Deno.env.get('AI_DISABLED') === 'true') {
@@ -604,6 +691,12 @@ Deno.serve(async (req) => {
       const explainedAt = new Date().toISOString();
       await admin.from('alerts').update({ ai_explanation: result.explanation, ai_explained_at: explainedAt }).eq('id', alert!.id as string);
       result.explained_at = explainedAt;
+    } else if (action === 'explain_regression') {
+      const analysis = cleanRegression(body.analysis);
+      if (!analysis.outcome || !analysis.drivers.length || analysis.r_squared === null) {
+        return json({ error: 'Run a regression with at least one driver first.' }, 400);
+      }
+      result = await explainRegression(openai, analysis, usage);
     } else {
       const question = String(body.question ?? '').trim().slice(0, 1000);
       if (!question) return json({ error: 'Ask a question' }, 400);

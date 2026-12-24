@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, PieChart, Pie, Cell, Legend } from 'recharts';
 import ResponsiveContainer from '../../components/common/ChartContainer';
 import { useToast } from '../../hooks/useToast';
+import AISettingsPanel from '../../components/ai/AISettingsPanel';
 
 interface Organization {
   id: string;
@@ -61,7 +62,7 @@ const OrganizationPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [activeTab, setActiveTab] = useState<'general' | 'features' | 'notifications' | 'security' | 'data'>('general');
+  const [activeTab, setActiveTab] = useState<'general' | 'features' | 'ai' | 'notifications' | 'security' | 'data'>('general');
   const [successMessage, setSuccessMessage] = useState('');
   const [showCreateForm, setShowCreateForm] = useState(false);
 
@@ -377,7 +378,7 @@ const OrganizationPage: React.FC = () => {
           <div className="w-20 h-20 bg-teal-100 rounded-full flex items-center justify-center mx-auto mb-6">
             <i className="ri-building-line text-4xl text-teal-600"></i>
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-3">Welcome to SigmaFlow</h2>
+          <h2 className="text-2xl font-bold text-gray-900 mb-3">Welcome to SigmaSense</h2>
           <p className="text-gray-600 mb-8 max-w-md mx-auto">
             To get started, you need to create an organization. This will be your workspace where you can manage projects, teams, and data.
           </p>
@@ -520,6 +521,7 @@ const OrganizationPage: React.FC = () => {
             {[
               { id: 'general', label: 'General', icon: 'ri-settings-3-line' },
               { id: 'features', label: 'Features', icon: 'ri-function-line' },
+              { id: 'ai', label: 'AI assistant', icon: 'ri-sparkling-2-line' },
               { id: 'notifications', label: 'Notifications', icon: 'ri-notification-3-line' },
               { id: 'security', label: 'Security', icon: 'ri-shield-check-line' },
               { id: 'data', label: 'Data Retention', icon: 'ri-database-2-line' },
@@ -764,6 +766,9 @@ const OrganizationPage: React.FC = () => {
               </div>
             </div>
           )}
+
+          {/* AI assistant Tab */}
+          {activeTab === 'ai' && <AISettingsPanel />}
 
           {/* Features Tab */}
           {activeTab === 'features' && (
