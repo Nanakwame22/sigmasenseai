@@ -160,7 +160,8 @@ describe('ensureMetricsRegistered', () => {
 });
 
 describe('syncAlerts: one alert at a time', () => {
-  const critical = () => domain({ status: 'critical', risk_score: 91 });
+  const critical = (over: Partial<CPIDomainSnapshot> = {}) =>
+    domain({ status: 'critical', risk_score: 91, updated_at: new Date().toISOString(), freshness_state: 'live', ...over });
 
   it('raises an alert for a critical domain with no recent alert', async () => {
     const fake = setup();
@@ -180,6 +181,21 @@ describe('syncAlerts: one alert at a time', () => {
     const fake = setup(call => (call.table === 'alerts' && call.op === 'select' ? { error: { message: 'timeout' } } : undefined));
     await new CPIMetricsBridge(ORG).syncAlerts([critical()]);
     expect(fake.writes('alerts')).toHaveLength(0);
+  });
+
+  it('does not raise one from stale data (readings over a day old)', async () => {
+    const fake = setup();
+    await new CPIMetricsBridge(ORG).syncAlerts([
+      critical({ freshness_state: 'stale', updated_at: '2026-01-28T04:05:55Z' }),
+      critical({ freshness_state: undefined, updated_at: '2026-01-28T04:05:55Z' }),
+    ]);
+    expect(fake.writes('alerts')).toHaveLength(0);
+  });
+
+  it('still raises one from data a few hours old', async () => {
+    const fake = setup();
+    await new CPIMetricsBridge(ORG).syncAlerts([critical({ freshness_state: 'delayed' })]);
+    expect(fake.writes('alerts')).toHaveLength(1);
   });
 
   it('ignores stable domains', async () => {

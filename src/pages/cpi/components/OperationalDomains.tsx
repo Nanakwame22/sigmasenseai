@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { useCPIData } from '../../../hooks/useCPIData';
 import type { CPIDomainSnapshot } from '../../../hooks/useCPIData';
 import DomainActionModal from './DomainActionModal';
+import CPIDataSourcesModal from './CPIDataSourcesModal';
 
 interface DomainConfig {
   name: string;
@@ -258,10 +259,12 @@ export default function OperationalDomains() {
     name: string;
     icon: string;
   } | null>(null);
+  const [showSources, setShowSources] = useState(false);
 
   const criticalCount = domains.filter(d => d.status === 'critical').length;
   const elevatedCount = domains.filter(d => d.status === 'elevated').length;
   const stableCount = domains.filter(d => d.status === 'stable' && d.has_data !== false).length;
+  const noDataCount = domains.filter(d => d.has_data === false).length;
 
   // Order domains by a fixed display order
   const order = ['ed', 'inpatient', 'beds', 'lab', 'care', 'staffing', 'readmission', 'discharge'];
@@ -299,7 +302,7 @@ export default function OperationalDomains() {
           <h2 className="text-base font-bold text-brand-900">Operational Domains</h2>
           <p className="text-sm text-brand-400 mt-0.5">Live status across all healthcare operational areas</p>
         </div>
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {criticalCount > 0 && (
             <div className="flex items-center space-x-1.5 px-2.5 py-1 bg-rose-50 border border-rose-100 rounded-full">
               <div className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></div>
@@ -318,8 +321,32 @@ export default function OperationalDomains() {
               <span className="text-xs font-semibold text-emerald-600">{stableCount} Stable</span>
             </div>
           )}
+          <button
+            onClick={() => setShowSources(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-700 bg-white border border-border rounded-premium hover:bg-brand-50 cursor-pointer whitespace-nowrap"
+          >
+            <i className="ri-database-2-line text-sm" aria-hidden="true"></i>
+            <span>Data sources</span>
+          </button>
         </div>
       </div>
+
+      {noDataCount > 0 && (
+        <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-3 bg-ai-50 border border-ai-100 rounded-premium">
+          <p className="text-sm text-brand-700">
+            <span className="font-semibold text-brand-900">
+              {noDataCount === domains.length ? 'No domain has data yet.' : `${noDataCount} of ${domains.length} domains have no data.`}
+            </span>{' '}
+            Connect your own metrics and the scores are calculated from your readings.
+          </p>
+          <button
+            onClick={() => setShowSources(true)}
+            className="self-start sm:self-auto px-3 py-1.5 text-xs font-bold text-white bg-gradient-to-r from-ai-500 to-ai-600 rounded-premium hover:from-ai-600 hover:to-ai-700 cursor-pointer whitespace-nowrap"
+          >
+            Connect metrics
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {sortedDomains.map((domain, i) => {
@@ -350,6 +377,7 @@ export default function OperationalDomains() {
           onClose={() => setActionTarget(null)}
         />
       )}
+      {showSources && <CPIDataSourcesModal onClose={() => setShowSources(false)} />}
     </div>
   );
 }

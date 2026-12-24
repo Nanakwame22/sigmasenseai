@@ -16,6 +16,54 @@ import {
   type IntelligenceHealthSummary,
 } from '../services/intelligenceObservability';
 import { scopeToActiveOrg } from '../lib/activeOrganization';
+import { CPI_INPUT_KEYS, resolveCPIInputs, type CPIMapping } from '../lib/cpiInputs';
+
+/** Fired by the CPI data-source setup after it saves, so every CPI widget reloads. */
+export const CPI_INPUTS_CHANGED = 'sigmasense:cpi-inputs-changed';
+
+/**
+ * Loads the organization's CPI inputs: metrics an admin mapped to an input,
+ * plus metrics that have an input's standard name, with their latest
+ * readings, already converted to each input's name and unit. Readings are
+ * fetched per metric so a busy metric cannot crowd out a quiet one.
+ */
+async function loadCPIInputs(organizationId: string) {
+  const { data: mappingRows } = await supabase
+    .from('cpi_input_mappings')
+    .select('input_key, metric_id, scale')
+    .eq('organization_id', organizationId);
+  const mappings = (mappingRows as CPIMapping[] | null) ?? [];
+  const mappedIds = Array.from(new Set(mappings.map(m => m.metric_id)));
+
+  const columns = 'id, name, unit, current_value, target_value, data_source_id';
+  const [byName, byId] = await Promise.all([
+    supabase.from('metrics').select(columns).eq('organization_id', organizationId).in('name', CPI_INPUT_KEYS),
+    mappedIds.length
+      ? supabase.from('metrics').select(columns).eq('organization_id', organizationId).in('id', mappedIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (byName.error && byId.error) return null;
+  const metricMap = new Map<string, MetricRecord>();
+  for (const row of [...((byName.data as MetricRecord[] | null) ?? []), ...((byId.data as MetricRecord[] | null) ?? [])]) {
+    metricMap.set(row.id, row);
+  }
+  const metrics = Array.from(metricMap.values());
+  if (!metrics.length) return { metrics: [] as MetricRecord[], points: [] as MetricPointRecord[] };
+
+  const pointResults = await Promise.all(metrics.map(m =>
+    supabase
+      .from('metric_data')
+      .select('metric_id, value, timestamp, source')
+      .eq('metric_id', m.id)
+      .order('timestamp', { ascending: false })
+      .limit(20),
+  ));
+  if (pointResults.some(r => r.error)) return null;
+  const points = pointResults.flatMap(r => (r.data as MetricPointRecord[] | null) ?? []);
+
+  const resolved = resolveCPIInputs(metrics, points, mappings);
+  return { metrics: resolved.metrics as MetricRecord[], points: resolved.points as MetricPointRecord[] };
+}
 
 export interface CPIDomainSnapshot {
   id: string;
@@ -78,17 +126,6 @@ interface MetricPointRecord {
   timestamp: string;
   source?: string | null;
 }
-
-const LIVE_METRIC_PRIORITY = [
-  'ED Wait Time',
-  'Available Beds',
-  'Occupied Beds',
-  'Patients Per Nurse',
-  'Readmission Risk',
-  'Discharges Pending',
-  'LOS Average Hours',
-  'Critical Labs Unacknowledged',
-];
 
 function normalizeName(value: string) {
   return value.trim().toLowerCase();
@@ -704,26 +741,11 @@ export function useCPIData(): UseCPIDataReturn {
     let snapshots = (data as CPIDomainSnapshot[]) ?? [];
 
     if (organizationId) {
-      const { data: metricRows, error: metricsError } = await supabase
-        .from('metrics')
-        .select('id, name, unit, current_value, target_value, data_source_id')
-        .eq('organization_id', organizationId)
-        .in('name', LIVE_METRIC_PRIORITY);
-
-      if (!metricsError && metricRows && metricRows.length > 0) {
-        const metricIds = metricRows.map((metric) => metric.id);
-        const { data: pointRows, error: pointsError } = await supabase
-          .from('metric_data')
-          .select('metric_id, value, timestamp, source')
-          .in('metric_id', metricIds)
-          .order('timestamp', { ascending: false })
-          .limit(500);
-
-        if (!pointsError) {
-          const liveDomains = buildLiveDomains(metricRows as MetricRecord[], (pointRows as MetricPointRecord[]) || []);
-          if (liveDomains.length > 0) {
-            snapshots = liveDomains;
-          }
+      const inputs = await loadCPIInputs(organizationId);
+      if (inputs && inputs.metrics.length > 0) {
+        const liveDomains = buildLiveDomains(inputs.metrics, inputs.points);
+        if (liveDomains.length > 0) {
+          snapshots = liveDomains;
         }
       }
     }
@@ -748,27 +770,12 @@ export function useCPIData(): UseCPIDataReturn {
     let mergedFeed = (data as CPIFeedItem[]) ?? [];
 
     if (organizationId) {
-      const { data: metricRows, error: metricsError } = await supabase
-        .from('metrics')
-        .select('id, name, unit, current_value, target_value')
-        .eq('organization_id', organizationId)
-        .in('name', LIVE_METRIC_PRIORITY);
-
-      if (!metricsError && metricRows && metricRows.length > 0) {
-        const metricIds = metricRows.map((metric) => metric.id);
-        const { data: pointRows, error: pointsError } = await supabase
-          .from('metric_data')
-          .select('metric_id, value, timestamp')
-          .in('metric_id', metricIds)
-          .order('timestamp', { ascending: false })
-          .limit(500);
-
-        if (!pointsError) {
-          const liveFeed = buildLiveFeed(metricRows as MetricRecord[], (pointRows as MetricPointRecord[]) || []);
-          if (liveFeed.length > 0) {
-            const existingIds = new Set(liveFeed.map(item => item.id));
-            mergedFeed = [...liveFeed, ...mergedFeed.filter(item => !existingIds.has(item.id))];
-          }
+      const inputs = await loadCPIInputs(organizationId);
+      if (inputs && inputs.metrics.length > 0) {
+        const liveFeed = buildLiveFeed(inputs.metrics, inputs.points);
+        if (liveFeed.length > 0) {
+          const existingIds = new Set(liveFeed.map(item => item.id));
+          mergedFeed = [...liveFeed, ...mergedFeed.filter(item => !existingIds.has(item.id))];
         }
       }
     }
@@ -849,7 +856,11 @@ export function useCPIData(): UseCPIDataReturn {
       )
       .subscribe();
 
+    const onInputsChanged = () => { fetchDomains(); fetchFeed(); };
+    window.addEventListener(CPI_INPUTS_CHANGED, onInputsChanged);
+
     return () => {
+      window.removeEventListener(CPI_INPUTS_CHANGED, onInputsChanged);
       supabase.removeChannel(feedChannel);
       supabase.removeChannel(domainChannel);
     };

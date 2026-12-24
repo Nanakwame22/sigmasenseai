@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase';
 import type { CPIDomainSnapshot } from '../hooks/useCPIData';
 import { fetchOrgMembership } from '../lib/activeOrganization';
+import { getIntelligenceFreshnessState } from './intelligenceContract';
 
 // ─── CPI metric definitions — one primary risk score per domain,
 //     plus key sub-metrics extracted from the JSON blob ─────────────────────
@@ -554,8 +555,12 @@ export class CPIMetricsBridge {
   async syncAlerts(domains: CPIDomainSnapshot[]): Promise<void> {
     if (this.metricIdMap.size === 0) await this.ensureMetricsRegistered();
 
-    const criticalOrElevated = domains.filter(
-      d => d.status === 'critical' || d.status === 'elevated'
+    // Alert only on current data. A domain scored from readings over a day
+    // old (say an import that stopped months ago) still shows its score on
+    // the page, marked stale, but raising a "new" alert from it is wrong.
+    const criticalOrElevated = domains.filter(d =>
+      (d.status === 'critical' || d.status === 'elevated') &&
+      (d.freshness_state ?? getIntelligenceFreshnessState(d.updated_at)) !== 'stale'
     );
 
     for (const domain of criticalOrElevated) {
