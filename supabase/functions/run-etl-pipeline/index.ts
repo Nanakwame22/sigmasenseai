@@ -1,5 +1,10 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+
+// No generated database types here, so queries are untyped; this lets the
+// helpers below accept the client createClient returns.
+// deno-lint-ignore no-explicit-any
+type Db = SupabaseClient<any, any, any>;
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -108,7 +113,7 @@ function loadManagedOracleNormalizedRows(source: DataSource): Record<string, unk
 }
 
 async function loadManagedOracleRecords(
-  adminClient: ReturnType<typeof createClient>,
+  adminClient: Db,
   organizationId: string,
   source: DataSource,
 ): Promise<Record<string, unknown>[]> {
@@ -404,7 +409,7 @@ function applyBackfillWindow(
 }
 
 async function logIngestionEvent(
-  adminClient: ReturnType<typeof createClient>,
+  adminClient: Db,
   payload: {
     organization_id: string;
     pipeline_id: string;

@@ -218,15 +218,6 @@ export default function Footer() {
               >
                 Security
               </a>
-              <span className="w-1 h-1 bg-white/40 rounded-full"></span>
-              <a 
-                href="https://readdy.ai/?origin=logo" 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="text-sm text-white/80 hover:text-white transition-colors cursor-pointer"
-              >
-                Powered by Readdy
-              </a>
             </div>
           </div>
         </div>

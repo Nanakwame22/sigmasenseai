@@ -140,7 +140,7 @@ export default function Features() {
             </span>
           </h2>
           <p className="text-xl text-gray-500 leading-relaxed max-w-2xl mx-auto">
-            Monitors live performance, detects variations early, uncovers root causes, predicts the impact of improvements, and automatically protects KPIs.
+            Monitors live performance, detects variations early, helps uncover root causes, estimates the impact of improvements, and alerts your team before a KPI slips.
           </p>
         </div>
 

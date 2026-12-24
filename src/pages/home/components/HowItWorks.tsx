@@ -17,10 +17,10 @@ export default function HowItWorks() {
     {
       number: '02',
       title: 'AI Analyzes Patterns',
-      description: 'Machine learning algorithms automatically detect anomalies, correlations, and root causes across your process data.',
+      description: 'Statistical checks flag unusual readings and shifts. The AI assistant then investigates each alert, reading its history and related metrics, and suggests likely causes for your team to confirm.',
       icon: 'ri-brain-line',
       gradient: 'from-cyan-500 to-teal-600',
-      features: ['Pattern detection', 'Anomaly alerts', 'Predictive insights']
+      features: ['Anomaly alerts', 'AI investigations', 'Trend forecasts']
     },
     {
       number: '03',

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../lib/supabase';
+import { activeOrgHeaders } from '../../lib/activeOrganization';
 
 interface EncryptionCoverage {
   total_records: number;
@@ -57,6 +58,7 @@ export default function PHIEncryptionStatus() {
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${session.access_token}`,
+          ...activeOrgHeaders(),
         },
         body: JSON.stringify({}),
       });
@@ -201,7 +203,7 @@ export default function PHIEncryptionStatus() {
           </div>
           <div>
             <h3 className="text-sm font-bold text-slate-900">PHI Encryption Status</h3>
-            <p className="text-xs text-slate-500">HIPAA Technical Safeguards · AES-256 via pgcrypto</p>
+            <p className="text-xs text-slate-500">HIPAA Technical Safeguards · AES-256 at rest</p>
           </div>
         </div>
         <div className="flex items-center space-x-2">

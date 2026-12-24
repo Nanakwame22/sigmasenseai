@@ -119,23 +119,21 @@ export default function CPIPage() {
               </h4>
               <div className="space-y-3 text-xs text-slate-600 leading-relaxed">
                 <p>
-                  <strong className="text-slate-800">Algorithm:</strong> AES-256 symmetric encryption via PostgreSQL pgcrypto extension
-                  (<code className="bg-slate-100 px-1 py-0.5 rounded font-mono">pgp_sym_encrypt</code>). Keys never stored in the database.
+                  <strong className="text-slate-800">At rest:</strong> The database and file storage are encrypted at rest (AES-256) by our hosting
+                  provider, Supabase.
                 </p>
                 <p>
-                  <strong className="text-slate-800">Key Management:</strong> Encryption key lives exclusively in Supabase Edge Function secrets
-                  (<code className="bg-slate-100 px-1 py-0.5 rounded font-mono">PHI_ENCRYPTION_KEY</code>). Only the
-                  <code className="bg-slate-100 px-1 py-0.5 rounded font-mono mx-1">phi-data-handler</code> edge function can encrypt/decrypt.
-                  The frontend never sees the key.
+                  <strong className="text-slate-800">Integration keys:</strong> Keys for incoming data feeds are shown once when created and stored only
+                  as a one-way hash, so nobody, including SigmaSense, can read them back.
                 </p>
                 <p>
-                  <strong className="text-slate-800">Audit Trail:</strong> Every encrypt, decrypt, rotate, and read operation is logged to
-                  <code className="bg-slate-100 px-1 py-0.5 rounded font-mono mx-1">phi_access_logs</code> with user identity and timestamp,
-                  satisfying HIPAA §164.312(b).
+                  <strong className="text-slate-800">Audit trail:</strong> Access to PHI records is logged to
+                  <code className="bg-slate-100 px-1 py-0.5 rounded font-mono mx-1">phi_access_logs</code> with the person, time and purpose,
+                  per organization, supporting HIPAA audit controls (§164.312(b)).
                 </p>
                 <p>
-                  <strong className="text-slate-800">Access Control:</strong> RLS policies restrict PHI access to authenticated organization members only.
-                  The pgcrypto functions are restricted to service role.
+                  <strong className="text-slate-800">Access control:</strong> Row-level security keeps each organization's records separate, and only
+                  members who can view audit logs see this panel's access records.
                 </p>
               </div>
             </div>

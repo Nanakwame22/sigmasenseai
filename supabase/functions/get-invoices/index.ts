@@ -18,7 +18,7 @@ serve(async (req) => {
 
     // Only what a billing page needs; no raw customer objects.
     return json({
-      invoices: invoices.data.map((inv) => ({
+      invoices: invoices.data.map((inv: Stripe.Invoice) => ({
         id: inv.id,
         number: inv.number,
         status: inv.status,

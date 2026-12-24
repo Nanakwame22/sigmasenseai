@@ -10,7 +10,7 @@ const SERVICES: Array<[string, string, string]> = [
   ['Stripe', 'Payments and invoices; card details go to Stripe, not to us', 'United States and global'],
   ['Resend', 'Alert emails and daily or weekly summaries', 'United States'],
   ['Twilio', 'Text-message alerts, only if your workspace turns them on', 'United States'],
-  ['OpenAI', 'AI features: explaining alerts and answering questions about your data. Receives metric names, numbers, dates and alert or project titles, not patient records', 'United States'],
+  ['OpenAI', 'AI features: explaining alerts, answering questions about your data and investigating alerts. Receives metric names, numbers, dates and alert, project or action titles, not patient records', 'United States'],
 ];
 
 export default function PrivacyPage() {
@@ -19,7 +19,7 @@ export default function PrivacyPage() {
       title="Privacy policy"
       description="How SigmaSenseAI collects, uses and protects information."
       path="/privacy"
-      updated="23 December 2026"
+      updated="24 December 2026"
     >
       <p className="mt-6 text-[15px] leading-7 text-slate-700">
         This policy explains what information [Company legal name] (&ldquo;SigmaSense&rdquo;, &ldquo;we&rdquo;) collects when you use
@@ -31,6 +31,7 @@ export default function PrivacyPage() {
         <p><strong>Workspace data.</strong> Everything your organization puts into SigmaSense: metrics and their readings, alerts, improvement projects, files you upload, notes and settings. Your organization controls this data; we process it to provide the service.</p>
         <p><strong>Usage and security records.</strong> Sign-in times, actions recorded in your workspace's audit log, and technical logs (such as IP address and browser) kept to run and secure the service.</p>
         <p><strong>Billing details.</strong> Your plan and invoices. Card details are entered on Stripe and never reach our servers.</p>
+        <p><strong>Contact and demo requests.</strong> If you fill in the contact or book-a-demo form on our website, we store what you enter (such as your name, work email, company and message) to reply to you.</p>
         <p>The website uses no advertising or analytics trackers. The app stores your sign-in session in your browser so you stay signed in; sessions end after 15 minutes without activity.</p>
       </LegalSection>
 
@@ -46,11 +47,13 @@ export default function PrivacyPage() {
         </ul>
         <p>We do not sell personal information, and we do not use your workspace data to train AI models.</p>
         <p>
-          <strong>AI features.</strong> When someone in your workspace asks SigmaSense to explain an alert or answer a question, our server sends
-          the relevant metric names, numbers, dates and alert or project titles to OpenAI and shows the answer, marked as AI-generated. We ask
+          <strong>AI features.</strong> When someone in your workspace asks SigmaSense to explain an alert, answer a question or investigate an
+          alert, our server sends the relevant metric names, numbers, dates and alert, project or action titles to OpenAI and shows the answer,
+          marked as AI-generated. An investigation can propose actions, such as creating an action item; nothing is changed until a member of
+          your workspace approves it. We ask
           OpenAI not to store these requests as application state. [To be confirmed with counsel: OpenAI's retention for abuse monitoring and
-          its commitment not to train on API data.] AI answers are decision support and can be wrong; check them before acting. We can turn AI
-          off for your workspace on request.
+          its commitment not to train on API data.] AI answers are decision support and can be wrong; check them before acting. Workspace admins can
+          turn AI off, set a daily limit, and choose whether new high-severity alerts are investigated automatically, in Organization settings.
         </p>
       </LegalSection>
 
