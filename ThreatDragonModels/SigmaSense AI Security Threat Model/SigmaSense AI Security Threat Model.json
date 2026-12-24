@@ -1,0 +1,21 @@
+{
+  "version": "2.6.2",
+  "release_version": "",
+  "released_at": "2026-12-23",
+  "summary": {
+    "title": "SigmaSense AI Security Threat Model",
+    "owner": "\tPrime Meridian International — Team 1: Security Architecture",
+    "description": "SigmaSense AI is a cloud-based clinical process intelligence platform developed by Prime Meridian International to support healthcare process improvement, operational analytics and AI-assisted decision-making.\n\nThe platform uses a React and TypeScript application hosted on Vercel, Supabase for database and authentication services, and GitHub for source code management. AI integrations and associated data flows are subject to further verification.\n\nThis threat model evaluates potential risks across application security, identity and access management, cloud infrastructure, data protection, software supply chain security, AI security and governance using the STRIDE methodology.\n\nThe objective is to identify potential threats, establish mitigation requirements and develop a defensible security baseline for SigmaSense AI. Technical validation and security testing will be conducted within authorized environments.",
+    "id": 0
+  },
+  "detail": {
+    "configuration": {
+      "renderMarkdown": true
+    },
+    "contributors": [],
+    "diagrams": [],
+    "diagramTop": 0,
+    "reviewer": "\tDr. Albert Adusei Brobbey",
+    "threatTop": 0
+  }
+}
