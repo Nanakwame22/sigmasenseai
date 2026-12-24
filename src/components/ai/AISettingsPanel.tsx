@@ -13,6 +13,7 @@ const FEATURE_LABEL: Record<string, string> = {
   explain_alert: 'Alert explanations',
   ask: 'Questions (Ask AIM / Ask Sigma)',
   explain_regression: 'Analysis explanations',
+  investigate: 'Alert investigations (agent)',
 };
 
 interface UsageRow { feature: string; status: string; created_at: string }
@@ -23,6 +24,7 @@ export default function AISettingsPanel() {
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [canManage, setCanManage] = useState(false);
   const [enabled, setEnabled] = useState(true);
+  const [autoInvestigate, setAutoInvestigate] = useState(false);
   const [limit, setLimit] = useState(STANDARD_LIMIT);
   const [savedLimit, setSavedLimit] = useState(STANDARD_LIMIT);
   const [usage, setUsage] = useState<UsageRow[]>([]);
@@ -34,12 +36,13 @@ export default function AISettingsPanel() {
     setLoading(true);
     const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
     const [settingsRes, manageRes, usageRes, quotaRes] = await Promise.all([
-      supabase.from('ai_settings').select('enabled, daily_limit').eq('organization_id', organizationId).maybeSingle(),
+      supabase.from('ai_settings').select('enabled, daily_limit, auto_investigate').eq('organization_id', organizationId).maybeSingle(),
       supabase.rpc('ss_can_manage_integrations', { target_org: organizationId }),
       supabase.from('ai_usage').select('feature, status, created_at').eq('organization_id', organizationId).gte('created_at', since).order('created_at', { ascending: false }).limit(2000),
       aiQuota().catch(() => null),
     ]);
     setEnabled(settingsRes.data?.enabled ?? true);
+    setAutoInvestigate(settingsRes.data?.auto_investigate ?? false);
     setLimit(settingsRes.data?.daily_limit ?? STANDARD_LIMIT);
     setSavedLimit(settingsRes.data?.daily_limit ?? STANDARD_LIMIT);
     setCanManage(manageRes.data === true);
@@ -70,10 +73,15 @@ export default function AISettingsPanel() {
     };
   }, [usage]);
 
-  const save = async (next: { enabled?: boolean; daily_limit?: number }) => {
+  const save = async (next: { enabled?: boolean; daily_limit?: number; auto_investigate?: boolean }) => {
     if (!organizationId) return;
     setSaving(true);
-    const row = { organization_id: organizationId, enabled: next.enabled ?? enabled, daily_limit: next.daily_limit ?? limit };
+    const row = {
+      organization_id: organizationId,
+      enabled: next.enabled ?? enabled,
+      daily_limit: next.daily_limit ?? limit,
+      auto_investigate: next.auto_investigate ?? autoInvestigate,
+    };
     const { error } = await supabase.from('ai_settings').upsert(row, { onConflict: 'organization_id' });
     setSaving(false);
     if (error) {
@@ -82,6 +90,7 @@ export default function AISettingsPanel() {
       return;
     }
     setEnabled(row.enabled);
+    setAutoInvestigate(row.auto_investigate);
     setSavedLimit(row.daily_limit);
     addToast('AI settings saved', 'success');
     const q = await aiQuota().catch(() => null);
@@ -99,7 +108,7 @@ export default function AISettingsPanel() {
       <div>
         <h3 className="text-lg font-semibold text-gray-900">AI assistant</h3>
         <p className="mt-1 text-sm text-gray-600">
-          Explains alerts and analyses and answers questions about your organization's data. It sends metric names, numbers, dates and
+          Explains alerts and analyses, investigates alerts and proposes actions for you to approve, and answers questions about your organization's data. It sends metric names, numbers, dates and
           titles to OpenAI, never patient records. Answers are marked AI-generated.
         </p>
       </div>
@@ -161,6 +170,27 @@ export default function AISettingsPanel() {
             className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${enabled ? 'bg-cyan-600' : 'bg-gray-300'}`}
           >
             <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
+          </button>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
+          <div>
+            <p className="text-sm font-medium text-gray-900">Investigate new high and critical alerts automatically</p>
+            <p className="text-xs text-gray-500">
+              The agent writes a root-cause report and proposes actions within about 10 minutes of the alert. It only proposes; someone still
+              approves each action. Each investigation counts as one request.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoInvestigate}
+            aria-label="Investigate new high and critical alerts automatically"
+            disabled={!canManage || saving || !enabled}
+            onClick={() => save({ auto_investigate: !autoInvestigate })}
+            className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${autoInvestigate && enabled ? 'bg-cyan-600' : 'bg-gray-300'}`}
+          >
+            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${autoInvestigate && enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
           </button>
         </div>
 

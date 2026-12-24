@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../../lib/supabase';
 import { addToast } from '../../../../hooks/useToast';
 import AlertAIExplanation from '../../../../components/ai/AlertAIExplanation';
+import AlertInvestigation from '../../../../components/ai/AlertInvestigation';
 import type { AlertExplanation } from '../../../../services/aiAssist';
 
 interface AlertItem {
@@ -127,7 +128,7 @@ export default function AlertDetailModal({ alert, onClose, onUpdated, onResolveC
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] flex flex-col animate-scaleIn">
+      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-4 max-h-[90vh] flex flex-col animate-scaleIn">
         {/* Header */}
         <div className={`px-6 py-4 rounded-t-2xl border-b ${sev.bg} ${sev.border}`}>
           <div className="flex items-start justify-between gap-3">
@@ -178,6 +179,9 @@ export default function AlertDetailModal({ alert, onClose, onUpdated, onResolveC
 
           {/* AI explanation */}
           <AlertAIExplanation alertId={alert.id} savedExplanation={alert.ai_explanation} savedAt={alert.ai_explained_at} />
+
+          {/* Investigation agent (proposes actions; a person approves each) */}
+          <AlertInvestigation alertId={alert.id} onAlertChanged={onUpdated} />
 
           {/* Metadata Grid */}
           <div className="grid grid-cols-2 gap-3">

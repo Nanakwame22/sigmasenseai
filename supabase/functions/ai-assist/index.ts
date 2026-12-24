@@ -11,6 +11,16 @@
 //   POST { action: "explain_regression", analysis }   (header x-organization-id)
 //        -> plain-language reading of a regression the user ran on the Analyze
 //           page (fit, drivers, p-values, VIF); the numbers come from the page.
+//   POST { action: "investigate", alert_id }
+//        -> starts the investigation agent in the background (202 with
+//           investigation_id). It reads history, data quality, related
+//           metrics, past alerts and open actions, writes a root-cause report
+//           and proposes actions in ai_investigation_actions.
+//   POST { action: "decide_action", action_id, decision: "approve"|"dismiss", edits? }
+//        -> carries out (with the member's own permissions) or dismisses one
+//           proposed action. No AI call.
+//   POST { action: "auto_investigate" }   (header x-scheduler-token)
+//        -> scheduler: investigates new high/critical alerts where enabled.
 //   POST { action: "quota" }   (header x-organization-id)
 //        -> today's usage and what is left.
 //
@@ -621,30 +631,581 @@ Today is ${new Date().toISOString().slice(0, 10)}.`,
   };
 }
 
+// ---------- investigation agent ----------
+// Runs in the background (EdgeRuntime.waitUntil). Each tool call is written
+// to ai_investigations.steps as it happens so the page can show progress.
+// The agent only reads data and proposes actions; a member approves each one
+// (decide_action), and the change then runs with that member's permissions.
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
+
+const INVESTIGATION_ROUNDS = 10;
+const INVESTIGATION_DEADLINE_MS = 115_000;
+const FISHBONE = ['People', 'Process', 'Equipment', 'Materials', 'Environment', 'Management', 'Measurement'] as const;
+
+const INVESTIGATION_TOOLS: OpenAI.Responses.FunctionTool[] = [
+  ...TOOLS,
+  {
+    type: 'function',
+    name: 'check_data_quality',
+    description: 'Is this metric\'s data trustworthy? Reading count, distinct days and timestamps, duplicate timestamps, gaps, age of the newest reading, flat values, outliers.',
+    parameters: {
+      type: 'object',
+      properties: { metric_name: { type: 'string', description: 'Exact metric name from list_metrics.' } },
+      required: ['metric_name'],
+      additionalProperties: false,
+    },
+    strict: true,
+  },
+  {
+    type: 'function',
+    name: 'find_related_metrics',
+    description: 'Other metrics whose daily averages moved with this one over the N days up to its newest reading (Pearson r, |r| >= 0.4, at least 8 shared days).',
+    parameters: {
+      type: 'object',
+      properties: {
+        metric_name: { type: 'string', description: 'Exact metric name from list_metrics.' },
+        days: { type: 'integer', description: 'How many days back, 14 to 365.' },
+      },
+      required: ['metric_name', 'days'],
+      additionalProperties: false,
+    },
+    strict: true,
+  },
+  {
+    type: 'function',
+    name: 'past_alerts_for_metric',
+    description: 'Earlier alerts on one metric with how they ended (status, resolution notes).',
+    parameters: {
+      type: 'object',
+      properties: {
+        metric_name: { type: 'string', description: 'Exact metric name from list_metrics.' },
+        days: { type: 'integer', description: 'How many days back, 1 to 365.' },
+      },
+      required: ['metric_name', 'days'],
+      additionalProperties: false,
+    },
+    strict: true,
+  },
+  {
+    type: 'function',
+    name: 'list_action_items',
+    description: 'The organization\'s action items (title, status, priority, metric, due date), so you do not propose duplicates.',
+    parameters: {
+      type: 'object',
+      properties: { status: { type: 'string', enum: ['open', 'all'], description: 'open = not completed or cancelled.' } },
+      required: ['status'],
+      additionalProperties: false,
+    },
+    strict: true,
+  },
+];
+
+async function runInvestigationTool(db: SupabaseClient, orgId: string, name: string, args: Record<string, unknown>) {
+  switch (name) {
+    case 'check_data_quality': {
+      const m = await findMetric(db, orgId, args.metric_name);
+      if (!m) return { error: `No metric named "${args.metric_name}". Call list_metrics for exact names.` };
+      const { data } = await db
+        .from('metric_data')
+        .select('value, timestamp')
+        .eq('metric_id', m.id)
+        .order('timestamp', { ascending: false })
+        .limit(1000);
+      const rows = (data ?? []) as Array<{ value: number; timestamp: string }>;
+      if (!rows.length) return { metric: m.name, readings: 0, note: 'This metric has no readings.' };
+      const values = rows.map((r) => Number(r.value)).filter(Number.isFinite);
+      const s = stats(values) as { n: number; mean?: number; sd?: number };
+      const stamps = new Set(rows.map((r) => r.timestamp));
+      const days = [...new Set(rows.map((r) => r.timestamp.slice(0, 10)))].sort();
+      let largestGap = 0;
+      for (let i = 1; i < days.length; i++) {
+        largestGap = Math.max(largestGap, (new Date(days[i]).getTime() - new Date(days[i - 1]).getTime()) / 86_400_000);
+      }
+      const outliers = s.sd ? values.filter((v) => Math.abs(v - s.mean!) > 3 * s.sd!).length : 0;
+      return {
+        metric: m.name,
+        readings_checked: rows.length,
+        distinct_timestamps: stamps.size,
+        readings_sharing_a_timestamp: rows.length - stamps.size,
+        distinct_days: days.length,
+        first_day: days[0],
+        newest_reading: rows[0].timestamp,
+        newest_reading_age_days: ageDays(rows[0].timestamp),
+        largest_gap_days: round(largestGap, 1),
+        all_values_identical: s.sd === 0 && values.length > 1,
+        outliers_beyond_3_sd: outliers,
+        summary: s,
+        note: rows.length === 1000 ? 'Checked the newest 1000 readings.' : undefined,
+      };
+    }
+    case 'find_related_metrics': {
+      const m = await findMetric(db, orgId, args.metric_name);
+      if (!m) return { error: `No metric named "${args.metric_name}". Call list_metrics for exact names.` };
+      const days = clampInt(args.days, 14, 365, 60);
+      const { rows, newest } = await anchoredReadings(db, m.id, days);
+      const series = dailyAverages(rows);
+      if (series.length < 8) return { metric: m.name, days_with_data: series.length, note: 'Fewer than 8 days with data; correlations would mean nothing.' };
+      const { data: others } = await db.from('metrics').select('id, name').eq('organization_id', orgId).neq('id', m.id).limit(40);
+      const ids = (others ?? []).map((o) => o.id as string);
+      const related: Array<{ metric: string; correlation: number; shared_days: number; better: string }> = [];
+      if (ids.length) {
+        const { data: otherRows } = await db
+          .from('metric_data')
+          .select('metric_id, value, timestamp')
+          .in('metric_id', ids)
+          .gte('timestamp', series[0].date)
+          .lte('timestamp', newest!)
+          .limit(10000);
+        const byMetric = new Map<string, Array<{ value: number; timestamp: string }>>();
+        for (const r of otherRows ?? []) (byMetric.get(r.metric_id) ?? byMetric.set(r.metric_id, []).get(r.metric_id)!).push(r);
+        const target = new Map(series.map((p) => [p.date, p.value]));
+        for (const o of others ?? []) {
+          const a: number[] = [], b: number[] = [];
+          for (const p of dailyAverages(byMetric.get(o.id as string) ?? [])) {
+            const t = target.get(p.date);
+            if (t !== undefined) { a.push(t); b.push(p.value); }
+          }
+          const r = pearson(a, b);
+          if (r !== null && Math.abs(r) >= 0.4) related.push({ metric: o.name as string, correlation: round(r)!, shared_days: a.length, better: betterDirection(String(o.name)) });
+        }
+      }
+      related.sort((x, y) => Math.abs(y.correlation) - Math.abs(x.correlation));
+      return { metric: m.name, days_with_data: series.length, compared_with: ids.length, related: related.slice(0, 8), note: 'Correlation is a lead to check, not proof of cause.' };
+    }
+    case 'past_alerts_for_metric': {
+      const m = await findMetric(db, orgId, args.metric_name);
+      if (!m) return { error: `No metric named "${args.metric_name}". Call list_metrics for exact names.` };
+      const days = clampInt(args.days, 1, 365, 180);
+      const { data } = await db
+        .from('alerts')
+        .select('title, severity, status, created_at, resolved_at, resolution_notes')
+        .eq('organization_id', orgId)
+        .eq('metric_id', m.id)
+        .gte('created_at', new Date(Date.now() - days * 86_400_000).toISOString())
+        .order('created_at', { ascending: false })
+        .limit(25);
+      return { metric: m.name, days, alerts: (data ?? []).map((a) => ({ ...a, resolution_notes: a.resolution_notes ? String(a.resolution_notes).slice(0, 300) : null })) };
+    }
+    case 'list_action_items': {
+      let q = db
+        .from('action_items')
+        .select('title, status, priority, due_date, created_at, metrics:related_metric_id(name)')
+        .eq('organization_id', orgId)
+        .order('created_at', { ascending: false })
+        .limit(40);
+      if (args.status === 'open') q = q.not('status', 'in', '(completed,cancelled)');
+      const { data } = await q;
+      return { action_items: data ?? [] };
+    }
+    default:
+      return runTool(db, orgId, name, args);
+  }
+}
+
+/** One line for the live step list. */
+function stepSummary(name: string, args: Record<string, unknown>, result: Record<string, unknown>): string {
+  if (result.error) return String(result.error);
+  const metric = String(args.metric_name ?? result.metric ?? '');
+  switch (name) {
+    case 'list_metrics': return `Looked up ${(result.metrics as unknown[] | undefined)?.length ?? 0} metrics`;
+    case 'get_metric_history': return `Read ${metric}: ${(result.summary as { n?: number })?.n ?? 0} days with data over ${args.days} days`;
+    case 'compare_periods': return `Compared the latest ${args.days} days of ${metric} with the ${args.days} before${result.change_percent != null ? ` (${Number(result.change_percent) > 0 ? '+' : ''}${result.change_percent}%)` : ''}`;
+    case 'check_data_quality': return `Checked ${metric} data: ${result.readings_checked ?? 0} readings on ${result.distinct_days ?? 0} days${Number(result.readings_sharing_a_timestamp) > 0 ? `, ${result.readings_sharing_a_timestamp} share a timestamp` : ''}`;
+    case 'find_related_metrics': return `Compared ${metric} with ${result.compared_with ?? 0} metrics: ${(result.related as unknown[] | undefined)?.length ?? 0} moved with it`;
+    case 'past_alerts_for_metric': return `Found ${(result.alerts as unknown[] | undefined)?.length ?? 0} earlier alerts on ${metric}`;
+    case 'list_alerts': return `Read ${(result.alerts as unknown[] | undefined)?.length ?? 0} recent alerts`;
+    case 'list_projects': return `Read ${(result.projects as unknown[] | undefined)?.length ?? 0} improvement projects`;
+    case 'list_action_items': return `Read ${(result.action_items as unknown[] | undefined)?.length ?? 0} action items`;
+    default: return name;
+  }
+}
+
+const REPORT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['headline', 'summary', 'findings', 'hypotheses', 'conclusion', 'data_gaps', 'proposed_actions', 'overall_confidence'],
+  properties: {
+    headline: { type: 'string', description: 'One sentence, at most 140 characters.' },
+    summary: { type: 'string', description: 'Two to four sentences: what happened, in numbers, and what the investigation found.' },
+    findings: {
+      type: 'array', maxItems: 6,
+      items: {
+        type: 'object', additionalProperties: false, required: ['finding', 'evidence'],
+        properties: { finding: { type: 'string' }, evidence: { type: 'string', description: 'The numbers behind it and which lookup they came from.' } },
+      },
+    },
+    hypotheses: {
+      type: 'array', maxItems: 5,
+      items: {
+        type: 'object', additionalProperties: false,
+        required: ['cause', 'category', 'evidence_for', 'evidence_against', 'confidence'],
+        properties: {
+          cause: { type: 'string' },
+          category: { type: 'string', enum: [...FISHBONE] },
+          evidence_for: { type: 'string' },
+          evidence_against: { type: 'string', description: 'What argues against it or is still unknown; empty string if nothing.' },
+          confidence: { type: 'string', enum: ['low', 'medium', 'high'] },
+        },
+      },
+    },
+    conclusion: { type: 'string', description: 'The most likely explanation, or a plain statement that the data cannot decide yet.' },
+    data_gaps: { type: 'array', maxItems: 4, items: { type: 'string' } },
+    proposed_actions: {
+      type: 'array', maxItems: 4,
+      items: {
+        type: 'object', additionalProperties: false,
+        required: ['kind', 'title', 'description', 'priority', 'rationale', 'due_in_days'],
+        properties: {
+          kind: { type: 'string', enum: ['create_action_item', 'start_root_cause', 'acknowledge_alert'] },
+          title: { type: 'string', description: 'At most 100 characters, starts with a verb.' },
+          description: { type: 'string', description: 'What to do and what done looks like.' },
+          priority: { type: 'string', enum: ['low', 'medium', 'high', 'critical'] },
+          rationale: { type: 'string', description: 'Why, tied to a finding or hypothesis.' },
+          due_in_days: { type: 'integer', description: 'Days from today, 0 to 60; 0 for acknowledge_alert.' },
+        },
+      },
+    },
+    overall_confidence: { type: 'string', enum: ['low', 'medium', 'high'] },
+  },
+} as const;
+
+type Step = { tool: string; args: Record<string, unknown>; summary: string; at: string };
+
+async function investigate(
+  openai: OpenAI,
+  db: SupabaseClient,
+  orgId: string,
+  alert: Record<string, unknown>,
+  metricName: string | null,
+  onStep: (steps: Step[]) => Promise<unknown>,
+  usage: Usage,
+) {
+  const started = Date.now();
+  const steps: Step[] = [];
+  const context = {
+    alert: {
+      title: alert.title, message: alert.message, description: alert.description, severity: alert.severity,
+      type: alert.alert_type, category: alert.category, status: alert.status, created_at: alert.created_at,
+    },
+    metric_name: metricName,
+  };
+  const input: OpenAI.Responses.ResponseInputItem[] = [
+    { role: 'user', content: `Investigate this alert (JSON):\n${JSON.stringify(context)}` },
+  ];
+  const instructions = `${BASE_RULES}
+Task: investigate one alert the way an experienced process-improvement analyst would, then write a root-cause report and propose actions.
+How to work:
+- Confirm what happened in numbers: get_metric_history and compare_periods on the alert's metric. Judge good or bad by each metric's better direction.
+- Check whether the data itself can be trusted (check_data_quality). Stale data, duplicate timestamps or flat values can explain an alert on their own.
+- Look for metrics that moved with it (find_related_metrics). A correlation is a lead to check, not proof.
+- Check earlier alerts on the metric and how they were resolved (past_alerts_for_metric), and the open action items and projects, so you build on them and do not duplicate them.
+- Use about 4 to 10 lookups, then stop and write the report. Every number in the report must come from a lookup.
+Proposed actions (1 to 4): each is only a proposal; a person approves it before anything changes.
+- create_action_item: a specific check or fix a team member can own this week.
+- start_root_cause: when the cause is unclear and a team should work through a fishbone; your hypotheses become its starting causes.
+- acknowledge_alert: only when the alert reflects a real problem that is now being worked on, and the alert is not already acknowledged or closed.
+Never propose an action item that repeats an open one. If the data is too thin to say anything, say so and propose the check that would settle it.
+Today is ${new Date().toISOString().slice(0, 10)}.`;
+
+  for (let r = 0; r < INVESTIGATION_ROUNDS; r++) {
+    const finalRound = r === INVESTIGATION_ROUNDS - 1 || Date.now() - started > INVESTIGATION_DEADLINE_MS;
+    const response = await openai.responses.create({
+      model: MODEL,
+      instructions,
+      input,
+      tools: INVESTIGATION_TOOLS,
+      tool_choice: finalRound ? 'none' : 'auto',
+      reasoning: { effort: 'medium' },
+      store: false,
+      include: ['reasoning.encrypted_content'],
+      max_output_tokens: 8000,
+      text: { format: { type: 'json_schema', name: 'investigation_report', strict: true, schema: REPORT_SCHEMA as unknown as Record<string, unknown> } },
+    });
+    addUsage(usage, response.usage);
+    const calls = response.output.filter(
+      (item): item is OpenAI.Responses.ResponseFunctionToolCall => item.type === 'function_call',
+    );
+    if (!calls.length) {
+      if (response.status !== 'completed') {
+        throw new Error(`AI response ${response.status}${response.incomplete_details?.reason ? `: ${response.incomplete_details.reason}` : ''}`);
+      }
+      return { report: JSON.parse(response.output_text), steps };
+    }
+    input.push(...toResponseInputItems(response.output));
+    for (const call of calls) {
+      usage.toolCalls++;
+      let args: Record<string, unknown> = {};
+      try { args = JSON.parse(call.arguments || '{}'); } catch { /* invalid JSON -> empty args */ }
+      let result: Record<string, unknown>;
+      try {
+        result = (await runInvestigationTool(db, orgId, call.name, args)) as Record<string, unknown>;
+      } catch (e) {
+        result = { error: e instanceof Error ? e.message : 'Lookup failed' };
+      }
+      steps.push({ tool: call.name, args, summary: stepSummary(call.name, args, result).slice(0, 200), at: new Date().toISOString() });
+      input.push({ type: 'function_call_output', call_id: call.call_id, output: JSON.stringify(result) });
+    }
+    await onStep(steps);
+  }
+  throw new Error('The investigation did not finish within its step limit.');
+}
+
+/** Run one investigation to the end and record it. Never throws. */
+async function runInvestigation(opts: {
+  openai: OpenAI;
+  db: SupabaseClient;
+  admin: SupabaseClient;
+  orgId: string;
+  investigationId: string;
+  alert: Record<string, unknown>;
+  userId: string | null;
+}) {
+  const { openai, db, admin, orgId, investigationId, alert, userId } = opts;
+  const usage = emptyUsage();
+  let metricName: string | null = null;
+  if (alert.metric_id) {
+    const { data } = await db.from('metrics').select('name').eq('id', alert.metric_id as string).maybeSingle();
+    metricName = (data?.name as string) ?? null;
+  }
+  const logUsage = (status: string, error?: string) =>
+    admin.from('ai_usage').insert({
+      organization_id: orgId, user_id: userId, feature: 'investigate', model: MODEL,
+      input_tokens: usage.input, cached_tokens: usage.cached, output_tokens: usage.output,
+      reasoning_tokens: usage.reasoning, tool_calls: usage.toolCalls, cost_usd: round(costOf(usage), 5),
+      status, error: error?.slice(0, 300),
+    });
+  try {
+    const { report, steps } = await investigate(
+      openai, db, orgId, alert, metricName,
+      async (s) => { await admin.from('ai_investigations').update({ steps: s }).eq('id', investigationId); },
+      usage,
+    );
+    const actions = (report.proposed_actions ?? [])
+      .filter((a: { kind: string }) => a.kind !== 'acknowledge_alert' || !['acknowledged', 'resolved', 'dismissed'].includes(String(alert.status)))
+      .map((a: { kind: string; title: string; description: string; priority: string; rationale: string; due_in_days: number }) => ({
+        investigation_id: investigationId,
+        organization_id: orgId,
+        kind: a.kind,
+        title: String(a.title).slice(0, 160),
+        description: String(a.description).slice(0, 2000),
+        priority: a.priority,
+        rationale: String(a.rationale).slice(0, 1000),
+        due_in_days: a.kind === 'acknowledge_alert' ? null : clampInt(a.due_in_days, 0, 60, 7),
+      }));
+    if (actions.length) await admin.from('ai_investigation_actions').insert(actions);
+    await admin.from('ai_investigations').update({
+      status: 'completed', report, steps, completed_at: new Date().toISOString(), cost_usd: round(costOf(usage), 5),
+    }).eq('id', investigationId);
+    await logUsage('ok');
+  } catch (e) {
+    const message =
+      e instanceof RateLimitError ? 'The AI service is busy. Try again in a minute.'
+      : e instanceof APIError ? `AI service error (${e.status ?? 'network'}).`
+      : e instanceof Error ? e.message : 'Investigation failed';
+    console.error('investigation failed:', investigationId, e instanceof APIError ? `${e.status} ${e.message}` : e);
+    await admin.from('ai_investigations').update({
+      status: 'failed', error: message.slice(0, 300), completed_at: new Date().toISOString(), cost_usd: round(costOf(usage), 5),
+    }).eq('id', investigationId);
+    await logUsage('error', message);
+  }
+}
+
+function inBackground(p: Promise<unknown>) {
+  if (typeof EdgeRuntime !== 'undefined' && EdgeRuntime?.waitUntil) EdgeRuntime.waitUntil(p);
+  else p.catch(() => {});
+}
+
+const CLOSED = ['resolved', 'dismissed'];
+
+/** Carry out (or dismiss) one proposed action for a signed-in member. Writes
+ *  use the member's own token, so their normal permissions apply. */
+async function decideAction(
+  userDb: SupabaseClient,
+  admin: SupabaseClient,
+  userId: string,
+  action: Record<string, unknown>,
+  decision: string,
+  edits: Record<string, unknown>,
+) {
+  const decided = { decided_by: userId, decided_at: new Date().toISOString() };
+  if (decision === 'dismiss') {
+    await admin.from('ai_investigation_actions').update({ status: 'dismissed', ...decided }).eq('id', action.id as string);
+    return { status: 'dismissed' };
+  }
+  const { data: inv } = await admin
+    .from('ai_investigations')
+    .select('id, alert_id, metric_id, report')
+    .eq('id', action.investigation_id as string)
+    .single();
+  const title = String(edits.title ?? action.title).trim().slice(0, 160) || String(action.title);
+  const description = String(edits.description ?? action.description).trim().slice(0, 2000);
+  const priority = ['low', 'medium', 'high', 'critical'].includes(String(edits.priority)) ? String(edits.priority) : String(action.priority);
+  const orgId = action.organization_id as string;
+
+  let resultTable: string | null = null;
+  let resultId: string | null = null;
+  let failure: string | null = null;
+
+  if (action.kind === 'create_action_item') {
+    const due = action.due_in_days != null ? new Date(Date.now() + Number(action.due_in_days) * 86_400_000).toISOString() : null;
+    const { data, error } = await userDb.from('action_items').insert({
+      organization_id: orgId,
+      title,
+      description: `${description}\n\nWhy: ${action.rationale}`.trim(),
+      priority,
+      status: 'open',
+      category: 'AI investigation',
+      related_metric_id: inv?.metric_id ?? null,
+      source_type: 'ai_investigation',
+      source_id: inv?.id ?? null,
+      created_by: userId,
+      due_date: due,
+      progress: 0,
+      metadata: { alert_id: inv?.alert_id ?? null, investigation_id: inv?.id ?? null, proposed_by: 'ai_agent', approved_by: userId },
+    }).select('id').single();
+    if (error) failure = 'Could not create the action item.';
+    else { resultTable = 'action_items'; resultId = data.id; }
+  } else if (action.kind === 'start_root_cause') {
+    const hypotheses = ((inv?.report as { hypotheses?: Array<Record<string, string>> })?.hypotheses ?? []);
+    const names = FISHBONE.filter((c) => c !== 'Measurement' || hypotheses.some((h) => h.category === 'Measurement'));
+    const colors = ['#3B82F6', '#8B5CF6', '#EC4899', '#F59E0B', '#10B981', '#EF4444', '#0EA5E9'];
+    const categories = names.map((name, i) => ({
+      name,
+      color: colors[i % colors.length],
+      causes: hypotheses.filter((h) => h.category === name).map((h, j) => ({
+        id: `ai-${i}-${j}`,
+        title: String(h.cause).slice(0, 200),
+        description: String(h.evidence_against ? `${h.evidence_for} Against: ${h.evidence_against}` : h.evidence_for).slice(0, 1000),
+        impact: h.confidence === 'high' ? 'high' : h.confidence === 'medium' ? 'medium' : 'low',
+        likelihood: h.confidence,
+        evidence: String(h.evidence_for).slice(0, 1000),
+        validated: false,
+      })),
+    }));
+    const { data, error } = await userDb.from('root_cause_analyses').insert({
+      organization_id: orgId,
+      title,
+      problem_statement: description || title,
+      description: String(action.rationale ?? ''),
+      analysis_type: 'fishbone',
+      categories,
+      causes: null,
+      root_causes: [],
+      action_items: [],
+      status: 'in_progress',
+      priority,
+      metric_id: inv?.metric_id ?? null,
+      created_by: userId,
+      tags: ['ai-investigation'],
+    }).select('id').single();
+    if (error) failure = error.code === '42501' || /row-level security/i.test(error.message)
+      ? 'Only admins, leaders and process owners can start a root-cause analysis.'
+      : 'Could not start the root-cause analysis.';
+    else { resultTable = 'root_cause_analyses'; resultId = data.id; }
+  } else if (action.kind === 'acknowledge_alert') {
+    if (!inv?.alert_id) failure = 'The alert no longer exists.';
+    else {
+      const { data, error } = await userDb
+        .from('alerts')
+        .update({ status: 'acknowledged', acknowledged_at: new Date().toISOString(), is_read: true })
+        .eq('id', inv.alert_id)
+        .not('status', 'in', `(${CLOSED.join(',')})`)
+        .select('id');
+      if (error) failure = 'Could not acknowledge the alert.';
+      else if (!data?.length) failure = 'The alert is already closed.';
+      else { resultTable = 'alerts'; resultId = inv.alert_id; }
+    }
+  } else {
+    failure = 'Unknown action.';
+  }
+
+  if (failure) {
+    // Leave it proposed so someone with the right role can still approve it.
+    return { status: 'proposed', error: failure };
+  }
+  await admin.from('ai_investigation_actions').update({
+    status: 'approved', title, description, priority, result_table: resultTable, result_id: resultId, error: null, ...decided,
+  }).eq('id', action.id as string);
+  await admin.from('audit_logs').insert({
+    organization_id: orgId, user_id: userId, action: 'ai_action_approved', entity_type: resultTable, entity_id: resultId,
+    entity_name: title, severity: 'info', description: `Approved an AI-proposed action: ${title}`,
+    metadata: { kind: action.kind, investigation_id: inv?.id ?? null },
+  }).then(() => {}, () => {});
+  return { status: 'approved', result_table: resultTable, result_id: resultId };
+}
+
+/** Scheduler entry: start investigations for new high/critical alerts in
+ *  organizations that turned auto_investigate on. At most 2 per run. */
+async function autoInvestigate(admin: SupabaseClient, openai: OpenAI) {
+  const { data: orgs } = await admin.from('ai_settings').select('organization_id').eq('auto_investigate', true).eq('enabled', true);
+  const orgIds = (orgs ?? []).map((o) => o.organization_id as string);
+  if (!orgIds.length) return { started: 0 };
+  const { data: alerts } = await admin
+    .from('alerts')
+    .select('*')
+    .in('organization_id', orgIds)
+    .in('severity', ['high', 'critical'])
+    .not('status', 'in', `(${CLOSED.join(',')})`)
+    .gte('created_at', new Date(Date.now() - 24 * 3_600_000).toISOString())
+    .order('created_at', { ascending: false })
+    .limit(50);
+  let started = 0;
+  for (const alert of alerts ?? []) {
+    if (started >= 2) break;
+    const { count } = await admin.from('ai_investigations').select('id', { count: 'exact', head: true }).eq('alert_id', alert.id);
+    if (count) continue;
+    const { data: quota } = await admin.rpc('ss_ai_quota', { p_org: alert.organization_id });
+    if (!quota?.enabled || (quota?.remaining ?? 0) <= 0) continue;
+    const { data: inv, error } = await admin.from('ai_investigations').insert({
+      organization_id: alert.organization_id, alert_id: alert.id, metric_id: alert.metric_id, trigger: 'auto', model: MODEL,
+    }).select('id').single();
+    if (error) continue;
+    started++;
+    inBackground(runInvestigation({ openai, db: admin, admin, orgId: alert.organization_id, investigationId: inv.id, alert, userId: null }));
+  }
+  return { started };
+}
+
 // ---------- handler ----------
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Use POST' }, 405);
 
   const url = Deno.env.get('SUPABASE_URL')!;
-  const authHeader = req.headers.get('Authorization') ?? '';
-  const jwt = authHeader.replace(/^Bearer\s+/i, '');
-  const userDb = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: authHeader } } });
-  const { data: { user } } = await userDb.auth.getUser(jwt);
-  if (!user) return json({ error: 'Sign in required' }, 401);
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: 'Invalid JSON body' }, 400); }
   const action = String(body.action ?? '');
 
-  // Which organization: from the alert for explain_alert, else the header.
+  // Scheduler: automatic investigations (no user; checked by the scheduler token).
+  if (action === 'auto_investigate') {
+    const token = req.headers.get('x-scheduler-token') ?? '';
+    const { data: ok } = token ? await admin.rpc('ss_scheduler_token_ok', { token }) : { data: false };
+    if (!ok) return json({ error: 'Not allowed' }, 401);
+    const apiKey = Deno.env.get('OPENAI_API_KEY');
+    if (!apiKey || Deno.env.get('AI_DISABLED') === 'true') return json({ started: 0, note: 'AI not configured' });
+    return json(await autoInvestigate(admin, new OpenAI({ apiKey, maxRetries: 2, timeout: 60_000 })));
+  }
+
+  const authHeader = req.headers.get('Authorization') ?? '';
+  const jwt = authHeader.replace(/^Bearer\s+/i, '');
+  const userDb = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: authHeader } } });
+  const { data: { user } } = jwt ? await userDb.auth.getUser(jwt) : { data: { user: null } };
+  if (!user) return json({ error: 'Sign in required' }, 401);
+
+  // Which organization: from the alert or proposed action, else the header.
   let orgId: string | null = null;
   let alert: Record<string, unknown> | null = null;
-  if (action === 'explain_alert') {
+  let proposed: Record<string, unknown> | null = null;
+  if (action === 'explain_alert' || action === 'investigate') {
     const { data } = await userDb.from('alerts').select('*').eq('id', String(body.alert_id ?? '')).maybeSingle();
     if (!data) return json({ error: 'Alert not found' }, 404);
     alert = data;
+    orgId = data.organization_id;
+  } else if (action === 'decide_action') {
+    const { data } = await admin.from('ai_investigation_actions').select('*').eq('id', String(body.action_id ?? '')).maybeSingle();
+    if (!data) return json({ error: 'Proposed action not found' }, 404);
+    proposed = data;
     orgId = data.organization_id;
   } else {
     orgId = req.headers.get('x-organization-id');
@@ -658,13 +1219,35 @@ Deno.serve(async (req) => {
     .maybeSingle();
   if (!member) return json({ error: 'Not a member of this organization' }, 403);
 
+  // Approving or dismissing a proposal calls no AI and uses no quota.
+  if (action === 'decide_action') {
+    const decision = String(body.decision ?? '');
+    if (!['approve', 'dismiss'].includes(decision)) return json({ error: 'decision must be approve or dismiss' }, 400);
+    if (proposed!.status !== 'proposed') return json({ error: `This action was already ${proposed!.status}.` }, 409);
+    const edits = (body.edits && typeof body.edits === 'object' ? body.edits : {}) as Record<string, unknown>;
+    const result = await decideAction(userDb, admin, user.id, proposed!, decision, edits);
+    return json(result, result.error ? 422 : 200);
+  }
+
   const { data: quota } = await admin.rpc('ss_ai_quota', { p_org: orgId });
   if (action === 'quota') return json({ quota, model: MODEL, configured: Boolean(Deno.env.get('OPENAI_API_KEY')) });
 
   if (action === 'explain_alert' && alert?.ai_explanation && !body.refresh) {
     return json({ explanation: alert.ai_explanation, explained_at: alert.ai_explained_at, cached: true });
   }
-  if (!['explain_alert', 'ask', 'explain_regression'].includes(action)) return json({ error: 'Unknown action' }, 400);
+  if (!['explain_alert', 'ask', 'explain_regression', 'investigate'].includes(action)) return json({ error: 'Unknown action' }, 400);
+
+  // One investigation at a time per alert.
+  if (action === 'investigate') {
+    const { data: running } = await admin
+      .from('ai_investigations')
+      .select('id')
+      .eq('alert_id', alert!.id as string)
+      .eq('status', 'running')
+      .gte('created_at', new Date(Date.now() - 5 * 60_000).toISOString())
+      .limit(1);
+    if (running?.length) return json({ investigation_id: running[0].id, already_running: true });
+  }
 
   const apiKey = Deno.env.get('OPENAI_API_KEY');
   if (!apiKey || Deno.env.get('AI_DISABLED') === 'true') {
@@ -682,7 +1265,18 @@ Deno.serve(async (req) => {
     );
   }
 
-  const openai = new OpenAI({ apiKey, maxRetries: 2, timeout: 90_000 });
+  const openai = new OpenAI({ apiKey, maxRetries: 2, timeout: action === 'investigate' ? 60_000 : 90_000 });
+
+  // The investigation runs in the background; the page follows its steps.
+  if (action === 'investigate') {
+    const { data: inv, error } = await admin.from('ai_investigations').insert({
+      organization_id: orgId, alert_id: alert!.id, metric_id: alert!.metric_id ?? null, trigger: 'manual', model: MODEL, created_by: user.id,
+    }).select('id').single();
+    if (error) return json({ error: 'Could not start the investigation.' }, 500);
+    inBackground(runInvestigation({ openai, db: userDb, admin, orgId, investigationId: inv.id, alert: alert!, userId: user.id }));
+    return json({ investigation_id: inv.id, model: MODEL }, 202);
+  }
+
   const usage = emptyUsage();
   try {
     let result: Record<string, unknown>;
