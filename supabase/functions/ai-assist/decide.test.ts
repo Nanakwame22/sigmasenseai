@@ -128,4 +128,23 @@ describe('decideAction', () => {
     expect(statusUpdates(admin)).toEqual(['approved']);
     expect(admin.writes('audit_logs')).toHaveLength(0);
   });
+
+  it('dismisses alerts with the member’s client, only open ones in the same organization', async () => {
+    const { user, admin, run } = setup(call => (call.table === 'alerts' ? { data: [{ id: 'al-1' }, { id: 'al-2' }] } : undefined));
+    const result = await run(proposal({ kind: 'dismiss_alerts', agent: 'triage', payload: { alert_ids: ['al-1', 'al-2', 7], reason: 'Stale' } }), 'approve');
+    expect(result.status).toBe('approved');
+    const [update] = user.writes('alerts');
+    expect(update.payload).toEqual(expect.objectContaining({ status: 'dismissed', resolution_notes: 'Stale' }));
+    expect(update.filters).toContainEqual(['eq', 'organization_id', 'org-1']);
+    expect(update.filters).toContainEqual(['in', 'id', ['al-1', 'al-2']]);
+    expect(update.filters).toContainEqual(['not', 'status', 'in', '(resolved,dismissed)']);
+    expect(admin.writes('alerts')).toHaveLength(0);
+  });
+
+  it('leaves a dismiss proposal open when the alerts are already closed', async () => {
+    const { admin, run } = setup(call => (call.table === 'alerts' ? { data: [] } : undefined));
+    const result = await run(proposal({ kind: 'dismiss_alerts', payload: { alert_ids: ['al-1'] } }), 'approve');
+    expect(result).toEqual({ status: 'proposed', error: 'Those alerts are already closed.' });
+    expect(statusUpdates(admin)).toEqual([]);
+  });
 });

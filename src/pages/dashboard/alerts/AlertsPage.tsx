@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../../contexts/AuthContext';
 import { supabase } from '../../../lib/supabase';
 import { addToast } from '../../../hooks/useToast';
@@ -8,6 +9,7 @@ import AlertDetailModal from './components/AlertDetailModal';
 import AlertSettingsModal from './components/AlertSettingsModal';
 import AnomalyFeedPanel from './components/AnomalyFeedPanel';
 import { syncAnomalyAlerts } from '../../../services/anomalyAlertBridge';
+import { loadTriageHints, type TriageHint } from '../../../services/agents';
 
 interface AlertItem {
   id: string;
@@ -58,6 +60,8 @@ export default function AlertsPage() {
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('active');
+  // Open proposals from the alert triage agent, keyed by alert id.
+  const [triage, setTriage] = useState<Map<string, TriageHint>>(new Map());
   const [searchQuery, setSearchQuery] = useState('');
   const [severityFilter, setSeverityFilter] = useState('all');
   const [syncing, setSyncing] = useState(false);
@@ -81,6 +85,7 @@ export default function AlertsPage() {
         .order('created_at', { ascending: false });
       if (error) throw error;
       setAlerts(data || []);
+      loadTriageHints(organization.id).then(setTriage).catch(() => setTriage(new Map()));
     } catch (err) {
       console.error('Error fetching alerts:', err);
       addToast('Failed to load alerts', 'error');
@@ -402,6 +407,17 @@ export default function AlertsPage() {
                               <i className="ri-radar-line text-xs"></i>
                               Auto-detected
                             </span>
+                          )}
+                          {!isResolved && triage.get(alert.id) && (
+                            <Link
+                              to="/dashboard/agents"
+                              onClick={e => e.stopPropagation()}
+                              title="The alert triage agent has a suggestion for this alert. Review it in the agent inbox."
+                              className="text-xs font-semibold text-cyan-800 bg-cyan-50 border border-cyan-200 px-2 py-0.5 rounded-md flex-shrink-0 flex items-center gap-1 hover:bg-cyan-100"
+                            >
+                              <i aria-hidden="true" className="ri-robot-2-line text-xs"></i>
+                              {triage.get(alert.id)!.label}
+                            </Link>
                           )}
                           {alert.category && (
                             <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-md flex-shrink-0">

@@ -37,14 +37,17 @@ export interface Reading {
   timestamp: string;
 }
 
+/** One inbox item an agent wants to file. */
 export interface Finding {
-  kind: 'notice' | 'reopen_action_item';
+  kind: 'notice' | 'reopen_action_item' | 'dismiss_alerts';
   title: string;
   description: string;
   rationale: string;
   priority: 'low' | 'medium' | 'high' | 'critical';
   dedupe_key: string;
   subject_id: string | null;
+  /** Table subject_id points at; defaults to action_items. */
+  subject_table?: string;
   payload: Record<string, unknown>;
 }
 

@@ -30,6 +30,14 @@ export const AGENTS: AgentInfo[] = [
     runnable: true,
   },
   {
+    key: 'triage',
+    name: 'Alert triage',
+    description: 'Sorts open alerts: spots stale ones whose data stopped, likely bad data, duplicates on the same metric, and alerts on several metrics that are probably one issue. Proposes dismissals for you to approve.',
+    icon: 'ri-filter-3-line',
+    usesAi: false,
+    runnable: true,
+  },
+  {
     key: 'investigator',
     name: 'Alert investigator',
     description: 'Investigates an alert: reads the metric history, data quality, related metrics and past alerts, writes a root-cause report and proposes actions.',
@@ -125,9 +133,16 @@ export async function setAgentEnabled(orgId: string, current: AgentSettings, age
   if (error) throw error;
 }
 
-/** Run one agent now (admins). Returns how many new inbox items it filed. */
-export async function runAgentNow(agent: AgentKey) {
-  const { data, error } = await supabase.functions.invoke('run-agents', { body: { agent }, headers: activeOrgHeaders() });
+export interface PreviewFinding {
+  kind: string;
+  title: string;
+  description: string;
+  rationale: string;
+  priority: string;
+}
+
+async function invokeRunAgents<T>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('run-agents', { body, headers: activeOrgHeaders() });
   if (error) {
     const ctx = (error as { context?: Response }).context;
     let message = 'Could not run the agent.';
@@ -136,6 +151,46 @@ export async function runAgentNow(agent: AgentKey) {
     }
     throw new Error(message);
   }
-  const results = (data?.results ?? []) as Array<{ filed: number; status: string }>;
-  return results.reduce((n, r) => n + (r.filed ?? 0), 0);
+  return data as T;
+}
+
+/** What an agent would file right now, without filing anything (admins). */
+export function previewAgent(agent: AgentKey) {
+  return invokeRunAgents<{ findings: PreviewFinding[]; already_filed: number }>({ agent, preview: true });
+}
+
+/** Run one agent now (admins). Returns how many new inbox items it filed. */
+export async function runAgentNow(agent: AgentKey) {
+  const data = await invokeRunAgents<{ results?: Array<{ filed: number }> }>({ agent });
+  return (data?.results ?? []).reduce((n, r) => n + (r.filed ?? 0), 0);
+}
+
+export interface TriageHint {
+  itemId: string;
+  label: string;
+  kind: string;
+}
+
+/** Open triage proposals keyed by alert id, for badges on the Alerts page. */
+export async function loadTriageHints(orgId: string) {
+  const { data } = await supabase
+    .from('ai_investigation_actions')
+    .select('id, kind, dedupe_key, payload')
+    .eq('organization_id', orgId)
+    .eq('agent', 'triage')
+    .eq('status', 'proposed')
+    .limit(500);
+  const hints = new Map<string, TriageHint>();
+  for (const row of data ?? []) {
+    const key = String(row.dedupe_key ?? '');
+    const p = (row.payload ?? {}) as { alert_ids?: string[]; keep_alert_id?: string };
+    const label = key.startsWith('triage-stale') ? 'Likely stale'
+      : key.startsWith('triage-glitch') ? 'Likely bad data'
+      : key.startsWith('triage-dup') ? 'Duplicate'
+      : 'Related alerts';
+    const ids = key.startsWith('triage-dup') ? [...(p.alert_ids ?? [])] : (p.alert_ids ?? []);
+    for (const id of ids) if (!hints.has(id)) hints.set(id, { itemId: row.id, label, kind: row.kind });
+    if (p.keep_alert_id && !hints.has(p.keep_alert_id)) hints.set(p.keep_alert_id, { itemId: row.id, label: 'Has duplicates', kind: row.kind });
+  }
+  return hints;
 }

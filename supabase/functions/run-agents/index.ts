@@ -6,6 +6,10 @@
 //        -> hourly: every organization, every agent it has switched on.
 //   POST { agent? }                (signed in, header x-organization-id)
 //        -> "Run now" for admins of that organization.
+//   POST { agent, preview: true }  (admins, or the scheduler with organization_id)
+//        -> what the agent would file, without filing or logging anything.
+//           Works while the agent is switched off, so admins can see what it
+//           does before turning it on.
 //
 // Each agent is a function that reads the organization's data and returns
 // findings. A run is logged in ai_investigations (agent, steps, report) only
@@ -13,6 +17,7 @@
 // flooded with empty hourly runs. dedupe_key stops a finding being filed twice.
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { reviewActionItems, LOOKBACK_DAYS, type ActionItemRow, type Finding, type MetricRow, type Reading } from './followThrough.ts';
+import { triageAlerts, type AlertRow, type TimedReading, type TriageMetric } from './triage.ts';
 
 // No generated database types here, so queries are untyped.
 // deno-lint-ignore no-explicit-any
@@ -77,10 +82,77 @@ const followThrough: Agent = async (db, orgId, now) => {
   return { findings, steps, headline: 'Follow-through review' };
 };
 
-const AGENTS: Record<string, Agent> = { follow_through: followThrough };
+// ---------- alert triage ----------
+const MAX_TRIAGE_ALERTS = 200;
+const triage: Agent = async (db, orgId, now) => {
+  const steps: Step[] = [];
+  const { data: alerts, error } = await db
+    .from('alerts')
+    .select('id, metric_id, severity, title, status, created_at')
+    .eq('organization_id', orgId)
+    .not('status', 'in', '(resolved,dismissed)')
+    .order('created_at', { ascending: false })
+    .limit(MAX_TRIAGE_ALERTS);
+  if (error) throw new Error(`Could not read alerts: ${error.message}`);
+  const rows = (alerts ?? []) as AlertRow[];
+  steps.push(step('list_alerts', `Read ${rows.length} open alert${rows.length === 1 ? '' : 's'}`));
+  if (!rows.length) return { findings: [], steps, headline: 'Alert triage' };
+
+  const metricIds = [...new Set(rows.map((a) => a.metric_id).filter((x): x is string => !!x))];
+  const metrics = new Map<string, TriageMetric>();
+  if (metricIds.length) {
+    const { data: ms } = await db.from('metrics').select('id, name').eq('organization_id', orgId).in('id', metricIds);
+    for (const m of ms ?? []) {
+      const { data: latest } = await db
+        .from('metric_data').select('timestamp').eq('metric_id', m.id)
+        .order('timestamp', { ascending: false }).limit(1).maybeSingle();
+      metrics.set(m.id, { id: m.id, name: m.name, latest_at: latest?.timestamp ?? null });
+    }
+    steps.push(step('check_data_quality', `Checked how recent the data is for ${metrics.size} metric${metrics.size === 1 ? '' : 's'}`));
+  }
+
+  // Readings around each alert, for the bad-data check.
+  // Alerts on one metric can have overlapping windows; keep each reading once
+  // (by id) so overlaps don't look like duplicated readings.
+  const readings = new Map<string, TimedReading[]>();
+  const seenReading = new Set<string>();
+  for (const a of rows) {
+    if (!a.metric_id || !metrics.has(a.metric_id)) continue;
+    const t = Date.parse(a.created_at);
+    const { data: rs } = await db
+      .from('metric_data').select('id, value, timestamp').eq('metric_id', a.metric_id)
+      .gte('timestamp', new Date(t - 3 * DAY).toISOString())
+      .lte('timestamp', new Date(t + 3 * DAY).toISOString())
+      .order('timestamp', { ascending: true }).limit(500);
+    const fresh = (rs ?? []).filter((r) => !seenReading.has(r.id)) as Array<TimedReading & { id: string }>;
+    fresh.forEach((r) => seenReading.add(r.id));
+    readings.set(a.metric_id, [...(readings.get(a.metric_id) ?? []), ...fresh]);
+  }
+  steps.push(step('get_metric_history', 'Read the readings around each alert'));
+
+  const findings = triageAlerts(rows, metrics, readings, now);
+  const n = (p: string) => findings.filter((f) => f.dedupe_key.startsWith(p)).length;
+  steps.push(step('review', `Stale: ${n('triage-stale')}, likely bad data: ${n('triage-glitch')}, duplicate groups: ${n('triage-dup')}, related groups: ${n('triage-together')}`));
+  return { findings, steps, headline: 'Alert triage' };
+};
+
+const AGENTS: Record<string, Agent> = { follow_through: followThrough, triage };
 const DEFAULT_AGENTS: Record<string, boolean> = { follow_through: true };
 
 // ---------- running ----------
+async function filedKeys(admin: Db, orgId: string, keys: string[]) {
+  const seen = new Set<string>();
+  for (let i = 0; i < keys.length; i += 200) {
+    const { data } = await admin
+      .from('ai_investigation_actions')
+      .select('dedupe_key')
+      .eq('organization_id', orgId)
+      .in('dedupe_key', keys.slice(i, i + 200));
+    for (const r of data ?? []) seen.add(r.dedupe_key as string);
+  }
+  return seen;
+}
+
 async function runAgent(admin: Db, orgId: string, agent: string, trigger: 'scheduled' | 'manual', userId: string | null) {
   const now = Date.now();
   let result: AgentResult;
@@ -97,16 +169,7 @@ async function runAgent(admin: Db, orgId: string, agent: string, trigger: 'sched
   }
 
   // Only file findings that haven't been filed before.
-  const keys = result.findings.map((f) => f.dedupe_key);
-  const seen = new Set<string>();
-  for (let i = 0; i < keys.length; i += 200) {
-    const { data } = await admin
-      .from('ai_investigation_actions')
-      .select('dedupe_key')
-      .eq('organization_id', orgId)
-      .in('dedupe_key', keys.slice(i, i + 200));
-    for (const r of data ?? []) seen.add(r.dedupe_key as string);
-  }
+  const seen = await filedKeys(admin, orgId, result.findings.map((f) => f.dedupe_key));
   const fresh = result.findings.filter((f) => !seen.has(f.dedupe_key));
   if (!fresh.length && trigger === 'scheduled') return { agent, status: 'nothing_new', filed: 0 };
 
@@ -126,7 +189,7 @@ async function runAgent(admin: Db, orgId: string, agent: string, trigger: 'sched
   const rows = fresh.map((f) => ({
     investigation_id: run.id, organization_id: orgId, agent,
     kind: f.kind, title: f.title, description: f.description, rationale: f.rationale, priority: f.priority,
-    payload: f.payload, subject_table: f.subject_id ? 'action_items' : null, subject_id: f.subject_id, dedupe_key: f.dedupe_key,
+    payload: f.payload, subject_table: f.subject_id ? (f.subject_table ?? 'action_items') : null, subject_id: f.subject_id, dedupe_key: f.dedupe_key,
   }));
   let filed = 0;
   if (rows.length) {
@@ -142,6 +205,18 @@ async function runAgent(admin: Db, orgId: string, agent: string, trigger: 'sched
     }
   }
   return { agent, status: 'completed', run_id: run.id, filed };
+}
+
+/** What an agent would file now, leaving out what is already filed. */
+async function previewAgent(admin: Db, orgId: string, agent: string) {
+  const result = await AGENTS[agent](admin, orgId, Date.now());
+  const seen = await filedKeys(admin, orgId, result.findings.map((f) => f.dedupe_key));
+  return {
+    agent,
+    steps: result.steps,
+    findings: result.findings.filter((f) => !seen.has(f.dedupe_key)),
+    already_filed: result.findings.filter((f) => seen.has(f.dedupe_key)).length,
+  };
 }
 
 function enabledAgents(settings: { enabled?: boolean; agents?: Record<string, unknown> } | undefined) {
@@ -165,6 +240,12 @@ Deno.serve(async (req) => {
     if (token) {
       const { data: ok } = await admin.rpc('ss_scheduler_token_ok', { token });
       if (!ok) return json({ error: 'Not allowed' }, 401);
+      if (body.preview === true) {
+        const orgId = String(body.organization_id ?? '');
+        const agent = String(body.agent ?? '');
+        if (!UUID.test(orgId) || !AGENTS[agent]) return json({ error: 'preview needs organization_id and agent' }, 400);
+        return json(await previewAgent(admin, orgId, agent));
+      }
       const [{ data: orgs }, { data: settings }] = await Promise.all([
         admin.from('organizations').select('id').limit(5000),
         admin.from('ai_settings').select('organization_id, enabled, agents'),
@@ -188,6 +269,12 @@ Deno.serve(async (req) => {
     if (!UUID.test(orgId)) return json({ error: 'Missing organization' }, 400);
     const { data: canManage } = await userDb.rpc('ss_can_manage_integrations', { target_org: orgId });
     if (canManage !== true) return json({ error: 'Only admins can run agents by hand.' }, 403);
+
+    if (body.preview === true) {
+      const agent = String(body.agent ?? '');
+      if (!AGENTS[agent]) return json({ error: `Unknown agent: ${agent}` }, 400);
+      return json(await previewAgent(admin, orgId, agent));
+    }
 
     const { data: s } = await admin.from('ai_settings').select('enabled, agents').eq('organization_id', orgId).maybeSingle();
     const allowed = enabledAgents(s ?? undefined);

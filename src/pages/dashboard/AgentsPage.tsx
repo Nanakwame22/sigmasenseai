@@ -10,8 +10,8 @@ import { addToast } from '../../hooks/useToast';
 import { timeAgo } from '../../hooks/useDataFreshness';
 import { decideInvestigationAction } from '../../services/aiAssist';
 import {
-  AGENTS, AGENT_NAME, loadAgentSettings, loadInbox, loadRuns, runAgentNow, setAgentEnabled,
-  type AgentKey, type AgentRun, type AgentSettings, type InboxItem,
+  AGENTS, AGENT_NAME, loadAgentSettings, loadInbox, loadRuns, previewAgent, runAgentNow, setAgentEnabled,
+  type AgentKey, type AgentRun, type AgentSettings, type InboxItem, type PreviewFinding,
 } from '../../services/agents';
 
 export const AGENT_INBOX_CHANGED = 'sigmasense:agent-inbox-changed';
@@ -29,13 +29,14 @@ const KIND_LABEL: Record<string, string> = {
   create_action_item: 'Proposes: new action item',
   start_root_cause: 'Proposes: root-cause analysis',
   acknowledge_alert: 'Proposes: acknowledge alert',
+  dismiss_alerts: 'Proposes: dismiss alerts',
 };
 
 const TRIGGER_LABEL: Record<string, string> = { manual: 'Started by hand', auto: 'Automatic', scheduled: 'Scheduled' };
 
 function subjectLink(item: InboxItem) {
   if (item.subject_table === 'action_items' || item.kind === 'reopen_action_item') return { to: '/dashboard/action-tracker', label: 'Open action tracker' };
-  if (item.agent === 'investigator') return { to: '/dashboard/alerts', label: 'Open alerts' };
+  if (item.subject_table === 'alerts' || item.agent === 'investigator') return { to: '/dashboard/alerts', label: 'Open alerts' };
   return null;
 }
 
@@ -67,7 +68,7 @@ function InboxCard({ item, onDecided }: { item: InboxItem; onDecided: () => void
       const r = await decideInvestigationAction(item.id, decision);
       if (r.error) addToast(r.error, 'error');
       else {
-        addToast(decision === 'dismiss' ? 'Dismissed' : isNotice ? 'Marked as read' : 'Approved and carried out', 'success');
+        addToast(decision === 'dismiss' ? 'Proposal rejected' : isNotice ? 'Marked as read' : 'Approved and carried out', 'success');
         window.dispatchEvent(new Event(AGENT_INBOX_CHANGED));
         onDecided();
       }
@@ -98,7 +99,7 @@ function InboxCard({ item, onDecided }: { item: InboxItem; onDecided: () => void
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {decided ? (
           <span className="text-sm text-gray-600">
-            {item.status === 'approved' ? (isNotice ? 'Read' : 'Approved') : item.status === 'dismissed' ? 'Dismissed' : 'Failed'}
+            {item.status === 'approved' ? (isNotice ? 'Read' : 'Approved') : item.status === 'dismissed' ? (isNotice ? 'Dismissed' : 'Rejected') : 'Failed'}
             {item.decided_at ? ` ${timeAgo(item.decided_at)}` : ''}
           </span>
         ) : isNotice ? (
@@ -114,7 +115,7 @@ function InboxCard({ item, onDecided }: { item: InboxItem; onDecided: () => void
             </button>
             <button type="button" onClick={() => decide('dismiss')} disabled={busy !== null}
               className="min-h-[40px] rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50">
-              {busy === 'dismiss' ? 'Dismissing…' : 'Dismiss'}
+              {busy === 'dismiss' ? 'Rejecting…' : 'Reject'}
             </button>
           </>
         )}
@@ -165,6 +166,8 @@ export default function AgentsPage() {
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState<AgentKey | null>(null);
   const [saving, setSaving] = useState<AgentKey | null>(null);
+  const [preview, setPreview] = useState<{ agent: AgentKey; findings: PreviewFinding[]; alreadyFiled: number } | null>(null);
+  const [previewing, setPreviewing] = useState<AgentKey | null>(null);
 
   const load = useCallback(async () => {
     if (!organizationId) return;
@@ -220,6 +223,18 @@ export default function AgentsPage() {
     }
   };
 
+  const showPreview = async (key: AgentKey) => {
+    setPreviewing(key);
+    try {
+      const r = await previewAgent(key);
+      setPreview({ agent: key, findings: r.findings, alreadyFiled: r.already_filed });
+    } catch (e) {
+      addToast(e instanceof Error ? e.message : 'Could not preview the agent.', 'error');
+    } finally {
+      setPreviewing(null);
+    }
+  };
+
   const pending = tab === 'proposed' ? inbox.length : null;
 
   return (
@@ -267,7 +282,7 @@ export default function AgentsPage() {
               <p className="mt-1 text-sm text-gray-600">
                 {tab === 'proposed'
                   ? 'Agents check your workspace every hour. New proposals and notices appear here.'
-                  : 'Approved and dismissed items appear here.'}
+                  : 'Approved and rejected items appear here.'}
               </p>
             </div>
           ) : (
@@ -308,11 +323,41 @@ export default function AgentsPage() {
                           {a.usesAi ? 'Each run uses one AI request.' : 'Uses no AI requests.'}
                           {last ? ` Last run ${timeAgo(last.created_at)}.` : ''}
                         </p>
-                        {a.runnable && canManage && on && (
-                          <button type="button" onClick={() => runNow(a.key)} disabled={running !== null}
-                            className="mt-3 min-h-[36px] rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50">
-                            {running === a.key ? 'Running…' : 'Run now'}
-                          </button>
+                        {a.runnable && canManage && (
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {on && (
+                              <button type="button" onClick={() => runNow(a.key)} disabled={running !== null}
+                                className="min-h-[36px] rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50">
+                                {running === a.key ? 'Running…' : 'Run now'}
+                              </button>
+                            )}
+                            <button type="button" onClick={() => showPreview(a.key)} disabled={previewing !== null}
+                              className="min-h-[36px] rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50">
+                              {previewing === a.key ? 'Checking…' : 'Preview'}
+                            </button>
+                          </div>
+                        )}
+                        {preview?.agent === a.key && (
+                          <div className="mt-3 rounded-lg bg-gray-50 p-3 text-xs text-gray-700">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="font-medium text-gray-900">
+                                {preview.findings.length
+                                  ? `Would file ${preview.findings.length} new item${preview.findings.length === 1 ? '' : 's'}:`
+                                  : 'Nothing new to file right now.'}
+                                {preview.alreadyFiled ? ` (${preview.alreadyFiled} already in the inbox.)` : ''}
+                              </p>
+                              <button type="button" onClick={() => setPreview(null)} aria-label="Close preview" className="text-gray-500 hover:text-gray-800">
+                                <i aria-hidden="true" className="ri-close-line" />
+                              </button>
+                            </div>
+                            {preview.findings.length > 0 && (
+                              <ul className="mt-2 list-disc space-y-1 pl-4">
+                                {preview.findings.slice(0, 8).map((f, i) => <li key={i}>{f.title}</li>)}
+                                {preview.findings.length > 8 && <li>…and {preview.findings.length - 8} more</li>}
+                              </ul>
+                            )}
+                            <p className="mt-2 text-gray-500">Nothing was filed or changed.</p>
+                          </div>
                         )}
                       </div>
                     </div>

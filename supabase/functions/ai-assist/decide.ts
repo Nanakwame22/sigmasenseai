@@ -121,6 +121,22 @@ export async function decideAction(
       else if (!data?.length) failure = 'The action item is no longer completed.';
       else { resultTable = 'action_items'; resultId = itemId; }
     }
+  } else if (action.kind === 'dismiss_alerts') {
+    const payload = (action.payload ?? {}) as { alert_ids?: unknown; reason?: unknown };
+    const ids = Array.isArray(payload.alert_ids) ? payload.alert_ids.filter((x): x is string => typeof x === 'string').slice(0, 100) : [];
+    if (!ids.length) failure = 'There are no alerts to dismiss.';
+    else {
+      const { data, error } = await userDb
+        .from('alerts')
+        .update({ status: 'dismissed', is_read: true, resolution_notes: String(payload.reason ?? 'Dismissed after AI triage.').slice(0, 1000) })
+        .eq('organization_id', orgId)
+        .in('id', ids)
+        .not('status', 'in', `(${CLOSED.join(',')})`)
+        .select('id');
+      if (error) failure = 'Could not dismiss the alerts.';
+      else if (!data?.length) failure = 'Those alerts are already closed.';
+      else { resultTable = 'alerts'; resultId = data.length === 1 ? data[0].id : null; }
+    }
   } else if (action.kind === 'notice') {
     // Information only: approving means "got it". Nothing else changes.
   } else {
