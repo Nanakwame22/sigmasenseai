@@ -198,6 +198,17 @@ describe('decideAction', () => {
     expect(user.writes()).toHaveLength(0);
   });
 
+  it('an early-warning action item takes its metric and due date from the payload', async () => {
+    const { user, run } = setup();
+    await run(proposal({ agent: 'early_warning', due_in_days: null, payload: { metric_id: 'metric-7', due_in_days: 3 } }), 'approve');
+    const [insert] = user.writes('action_items');
+    const p = insert.payload as Record<string, unknown>;
+    // The investigation row (no metric for scheduled agents in real life) is the fallback only.
+    expect(p.category).toBe('AI agent');
+    expect(p.due_date).toEqual(expect.any(String));
+    expect(Date.parse(p.due_date as string) - Date.now()).toBeGreaterThan(2.9 * 86_400_000);
+  });
+
   it('rejects a mapping to an unknown input or a bad scale without writing', async () => {
     const { user, run } = setup();
     expect((await run(mapping({ input_key: 'Hacked' }), 'approve')).status).toBe('proposed');

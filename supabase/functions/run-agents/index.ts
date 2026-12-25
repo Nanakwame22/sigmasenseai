@@ -20,6 +20,7 @@ import { reviewActionItems, LOOKBACK_DAYS, type ActionItemRow, type Finding, typ
 import { triageAlerts, type AlertRow, type TimedReading, type TriageMetric } from './triage.ts';
 import { stewardReview, type StewardMetric } from './steward.ts';
 import { readProject, reviewProjects, type ProjectMetric, type ProjectRow } from './copilot.ts';
+import { earlyWarnings, type WarningMetric } from './earlyWarning.ts';
 
 // No generated database types here, so queries are untyped.
 // deno-lint-ignore no-explicit-any
@@ -209,7 +210,42 @@ const projectCopilot: Agent = async (db, orgId, now) => {
   return { findings, steps, headline: 'Project co-pilot review' };
 };
 
-const AGENTS: Record<string, Agent> = { follow_through: followThrough, triage, data_steward: dataSteward, project_copilot: projectCopilot };
+// ---------- early warning ----------
+const WARNING_LOOKBACK_DAYS = 30;
+const earlyWarning: Agent = async (db, orgId, now) => {
+  const steps: Step[] = [];
+  const { data: ms, error } = await db
+    .from('metrics')
+    .select('id, name, unit, target_value, baseline_value, upper_threshold, lower_threshold')
+    .eq('organization_id', orgId)
+    .limit(1000);
+  if (error) throw new Error(`Could not read metrics: ${error.message}`);
+  const metrics: WarningMetric[] = [];
+  let live = 0;
+  for (const m of ms ?? []) {
+    // Skip metrics with no recent data before reading their history.
+    const { data: latest } = await db
+      .from('metric_data').select('timestamp').eq('metric_id', m.id)
+      .order('timestamp', { ascending: false }).limit(1).maybeSingle();
+    if (!latest || now - Date.parse(latest.timestamp) > 7 * DAY) continue;
+    live++;
+    const { data: rs } = await db
+      .from('metric_data').select('value, timestamp').eq('metric_id', m.id)
+      .gte('timestamp', new Date(now - WARNING_LOOKBACK_DAYS * DAY).toISOString())
+      .order('timestamp', { ascending: false }).limit(5000);
+    metrics.push({ ...m, readings: (rs ?? []) as WarningMetric['readings'] } as WarningMetric);
+  }
+  steps.push(step('get_metric_history', `${live} of ${ms?.length ?? 0} metric${ms?.length === 1 ? '' : 's'} have data from the last week; read their last ${WARNING_LOOKBACK_DAYS} days`));
+
+  const findings = earlyWarnings(metrics, now);
+  const n = (p: string) => findings.filter((f) => f.dedupe_key.startsWith(p)).length;
+  steps.push(step('forecast', `Heading for a limit: ${n('early-trend')}, sustained shifts: ${n('early-shift')}, action items proposed: ${n('early-action')}`));
+  return { findings, steps, headline: 'Early warning check' };
+};
+
+const AGENTS: Record<string, Agent> = {
+  follow_through: followThrough, triage, data_steward: dataSteward, project_copilot: projectCopilot, early_warning: earlyWarning,
+};
 const DEFAULT_AGENTS: Record<string, boolean> = { follow_through: true };
 
 // ---------- running ----------

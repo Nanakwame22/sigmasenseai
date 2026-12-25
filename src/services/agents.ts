@@ -54,6 +54,14 @@ export const AGENTS: AgentInfo[] = [
     runnable: true,
   },
   {
+    key: 'early_warning',
+    name: 'Early warning',
+    description: 'Watches live metrics for steady trends that will cross a limit soon, and for sustained shifts to the bad side, so you can act before an alert fires. Proposes an action item when a crossing is close.',
+    icon: 'ri-radar-line',
+    usesAi: false,
+    runnable: true,
+  },
+  {
     key: 'investigator',
     name: 'Alert investigator',
     description: 'Investigates an alert: reads the metric history, data quality, related metrics and past alerts, writes a root-cause report and proposes actions.',

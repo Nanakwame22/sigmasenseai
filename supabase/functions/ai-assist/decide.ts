@@ -47,21 +47,27 @@ export async function decideAction(
   let failure: string | null = null;
 
   if (action.kind === 'create_action_item') {
-    const due = action.due_in_days != null ? new Date(Date.now() + Number(action.due_in_days) * 86_400_000).toISOString() : null;
+    // Scheduled agents carry the metric and due date in the payload; the
+    // investigator has them on the investigation and the proposal.
+    const extra = (action.payload ?? {}) as { metric_id?: unknown; due_in_days?: unknown };
+    const dueDays = action.due_in_days ?? extra.due_in_days;
+    const due = dueDays != null && Number.isFinite(Number(dueDays)) ? new Date(Date.now() + Number(dueDays) * 86_400_000).toISOString() : null;
+    const metricId = inv?.metric_id ?? (typeof extra.metric_id === 'string' ? extra.metric_id : null);
+    const fromInvestigator = !action.agent || action.agent === 'investigator';
     const { data, error } = await userDb.from('action_items').insert({
       organization_id: orgId,
       title,
       description: `${description}\n\nWhy: ${action.rationale}`.trim(),
       priority,
       status: 'open',
-      category: 'AI investigation',
-      related_metric_id: inv?.metric_id ?? null,
+      category: fromInvestigator ? 'AI investigation' : 'AI agent',
+      related_metric_id: metricId,
       source_type: 'ai_investigation',
       source_id: inv?.id ?? null,
       created_by: userId,
       due_date: due,
       progress: 0,
-      metadata: { alert_id: inv?.alert_id ?? null, investigation_id: inv?.id ?? null, proposed_by: 'ai_agent', approved_by: userId },
+      metadata: { alert_id: inv?.alert_id ?? null, investigation_id: inv?.id ?? null, proposed_by: 'ai_agent', agent: action.agent ?? 'investigator', approved_by: userId },
     }).select('id').single();
     if (error) failure = 'Could not create the action item.';
     else { resultTable = 'action_items'; resultId = data.id; }
