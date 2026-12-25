@@ -45,12 +45,18 @@ function cleanSecret(s: Record<string, unknown> | null | undefined): SourceSecre
   return { auth_key_value: str(s.auth_key_value) ?? null, custom_headers: headers };
 }
 
+// Columns from every row (wide sources add columns over time, e.g. a measure
+// first reported years later), and preview rows from both ends.
+const allColumns = (records: Record<string, unknown>[]) => [...new Set(records.flatMap((r) => Object.keys(r)))].slice(0, 500);
+const previewRows = (records: Record<string, unknown>[]) =>
+  records.length <= PREVIEW_ROWS ? records : [...records.slice(0, PREVIEW_ROWS / 2), ...records.slice(-PREVIEW_ROWS / 2)];
+
 const summary = (records: Record<string, unknown>[], total: number, format: string, truncated: boolean) => ({
   total,
   format,
   truncated,
-  columns: Object.keys(records[0] ?? {}),
-  preview: records.slice(0, PREVIEW_ROWS),
+  columns: allColumns(records),
+  preview: previewRows(records),
 });
 
 Deno.serve(async (req) => {
@@ -100,7 +106,7 @@ Deno.serve(async (req) => {
         last_sync: now,
         status: 'active',
         error_message: null,
-        connection_config: { ...cfg, current_columns: Object.keys(r.records[0] ?? {}), last_schema_check: now },
+        connection_config: { ...cfg, current_columns: allColumns(r.records), last_schema_check: now },
       }).eq('id', source.id).eq('organization_id', source.organization_id);
       if (error) return json({ error: 'Fetched the data but could not save it.' }, 500);
       return json(summary(r.records, r.total, r.format, r.truncated));

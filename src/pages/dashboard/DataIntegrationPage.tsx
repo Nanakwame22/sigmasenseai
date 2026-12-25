@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { syncSource, testSource } from '../../services/sourceFetch';
+import CreateMetricsFromSource from './components/CreateMetricsFromSource';
 import { useLocation } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
@@ -176,6 +177,7 @@ export default function DataIntegrationPage() {
   const [syncConfirmOpen, setSyncConfirmOpen] = useState(false);
   const [syncTargetId, setSyncTargetId] = useState<string | null>(null);
   const [syncingIds, setSyncingIds] = useState<Set<string>>(new Set());
+  const [metricsSource, setMetricsSource] = useState<DataSource | null>(null);
   const [selectedSource, setSelectedSource] = useState<DataSource | null>(null);
   const [sourceDetailRuns, setSourceDetailRuns] = useState<SourceDetailRun[]>([]);
   const [sourceDetailEvents, setSourceDetailEvents] = useState<SourceIngestionEvent[]>([]);
@@ -1201,6 +1203,15 @@ export default function DataIntegrationPage() {
 
   return (
     <div className="bg-slate-50/55 p-6">
+      {metricsSource && organizationId && user && (
+        <CreateMetricsFromSource
+          source={metricsSource}
+          organizationId={organizationId}
+          userId={user.id}
+          onClose={() => setMetricsSource(null)}
+          onDone={() => fetchDataSources()}
+        />
+      )}
       <ConfirmDialog
         isOpen={deleteConfirmOpen}
         title="Delete Data Source?"
@@ -1476,6 +1487,10 @@ export default function DataIntegrationPage() {
               <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold capitalize ${getHealthBadgeClasses(source.health_status)}`}>
                 {source.health_status || 'idle'}
               </span>
+              <button type="button" onClick={() => setMetricsSource(source)}
+                className="ml-auto rounded-full bg-cyan-50 px-2.5 py-1 text-xs font-semibold text-cyan-800 ring-1 ring-cyan-200 hover:bg-cyan-100">
+                Create metrics
+              </button>
               <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
                 {source.linked_pipelines || 0} linked pipeline{source.linked_pipelines === 1 ? '' : 's'}
               </span>

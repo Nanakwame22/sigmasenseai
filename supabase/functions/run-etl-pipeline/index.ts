@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 import { fetchSourceRecords, type SourceConfig, type SourceSecret } from '../_shared/sourceFetch.ts';
+import { autoCreateNames, dedupePoints, planDataPoints, valueMappingsOf, type ExistingReading } from './mapRecords.ts';
 
 // No generated database types here, so queries are untyped; this lets the
 // helpers below accept the client createClient returns.
@@ -659,7 +660,8 @@ serve(async (req) => {
 
     const mappings = pipeline.transformation_rules?.field_mappings || [];
     const metricNameMapping = mappings.find((m) => m.destinationType === 'metric_name');
-    const valueMapping = mappings.find((m) => m.destinationType === 'value');
+    // One value column (long tables) or several, each to its own metric (wide tables).
+    const valueMappings = valueMappingsOf(mappings);
     const timestampMapping = mappings.find((m) => m.destinationType === 'timestamp');
     const unitMapping = mappings.find((m) => m.destinationType === 'unit');
 
@@ -739,7 +741,7 @@ serve(async (req) => {
       });
     }
 
-    if (!valueMapping) {
+    if (!valueMappings.length) {
       throw new Error('Pipeline is missing a value mapping');
     }
 
@@ -786,25 +788,22 @@ serve(async (req) => {
         },
       });
 
-    // No target metric and no metric-name column: the mapping screen promises
-    // "auto-create", so store the values under a metric named after the value
-    // column (e.g. "No-Show Rate (%)"), creating it on first run.
-    const fallbackMetricName = !valueMapping.targetMetricId && !metricNameMapping
-      ? String(valueMapping.sourceField ?? '').trim()
-      : '';
-
+    // A value column with no target metric and no metric-name column is
+    // stored under a metric named after the column, created on first run.
     const missingMetricNames = new Map<string, string>();
-    if (fallbackMetricName && !metricsByName.has(fallbackMetricName)) {
+    for (const name of autoCreateNames(mappings)) {
+      if (metricsByName.has(name)) continue;
       const firstUnit = unitMapping && records.length > 0 ? String(records[0][unitMapping.sourceField] ?? '') : '';
-      missingMetricNames.set(fallbackMetricName, firstUnit);
+      missingMetricNames.set(name, firstUnit);
     }
-    for (const record of records) {
-      if (!metricNameMapping) break;
-      if (valueMapping.targetMetricId) break;
-      const metricName = String(record[metricNameMapping.sourceField] ?? '').trim();
-      if (!metricName || metricsByName.has(metricName) || missingMetricNames.has(metricName)) continue;
-      const metricUnit = unitMapping ? String(record[unitMapping.sourceField] ?? '') : '';
-      missingMetricNames.set(metricName, metricUnit);
+    const autoNames = new Set(autoCreateNames(mappings));
+    if (metricNameMapping && valueMappings.length === 1 && !valueMappings[0].targetMetricId) {
+      for (const record of records) {
+        const metricName = String(record[metricNameMapping.sourceField] ?? '').trim();
+        if (!metricName || metricsByName.has(metricName) || missingMetricNames.has(metricName)) continue;
+        const metricUnit = unitMapping ? String(record[unitMapping.sourceField] ?? '') : '';
+        missingMetricNames.set(metricName, metricUnit);
+      }
     }
 
     if (missingMetricNames.size > 0) {
@@ -814,7 +813,7 @@ serve(async (req) => {
         unit,
         target_value: 0,
         current_value: 0,
-        ...(fallbackMetricName && name === fallbackMetricName && sourceId ? { data_source_id: sourceId } : {}),
+        ...(autoNames.has(name) && sourceId ? { data_source_id: sourceId } : {}),
       }));
 
       const { data: insertedMetrics, error: insertedMetricsError } = await adminClient
@@ -831,94 +830,12 @@ serve(async (req) => {
       });
     }
 
-    for (const [index, record] of records.entries()) {
-      try {
-        const rawValue = record[valueMapping.sourceField];
-        const value = typeof rawValue === 'number' ? rawValue : parseFloat(String(rawValue ?? ''));
-
-        if (Number.isNaN(value)) {
-          recordsFailed++;
-          if (failureSamples.length < 5) {
-            failureSamples.push({
-              row_index: index,
-              reason: 'Mapped value is not numeric',
-              value_field: valueMapping.sourceField,
-              raw_value: rawValue ?? null,
-            });
-          }
-          continue;
-        }
-
-        let metricId = valueMapping.targetMetricId;
-
-        if (!metricId && metricNameMapping) {
-          const metricName = String(record[metricNameMapping.sourceField] ?? '').trim();
-          if (!metricName) {
-            recordsFailed++;
-            if (failureSamples.length < 5) {
-              failureSamples.push({
-                row_index: index,
-                reason: 'Metric name is empty',
-                metric_name_field: metricNameMapping.sourceField,
-              });
-            }
-            continue;
-          }
-
-          metricId = metricsByName.get(metricName);
-        }
-
-        if (!metricId && fallbackMetricName) {
-          metricId = metricsByName.get(fallbackMetricName);
-        }
-
-        if (!metricId) {
-          recordsFailed++;
-          if (failureSamples.length < 5) {
-            failureSamples.push({
-              row_index: index,
-              reason: 'No metric target could be resolved',
-              metric_name_field: metricNameMapping?.sourceField ?? null,
-              value_field: valueMapping.sourceField,
-            });
-          }
-          continue;
-        }
-
-        let timestamp = new Date().toISOString();
-        if (timestampMapping) {
-          const parsedTimestamp = parseSourceTimestamp(record[timestampMapping.sourceField]);
-          if (parsedTimestamp) {
-            timestamp = parsedTimestamp.toISOString();
-          }
-        }
-
-        dataPoints.push({
-          metric_id: metricId,
-          value,
-          timestamp,
-          organization_id: organizationId,
-          source: provenanceSource,
-        });
-        const previousLatest = latestMetricValues.get(metricId);
-        if (!previousLatest || new Date(timestamp).getTime() >= new Date(previousLatest.timestamp).getTime()) {
-          latestMetricValues.set(metricId, { value, timestamp });
-        }
-
-        recordsSuccess++;
-      } catch (error) {
-        console.error('Error processing ETL record:', error);
-        recordsFailed++;
-        if (failureSamples.length < 5) {
-          failureSamples.push({
-            row_index: index,
-            reason: error instanceof Error ? error.message : String(error),
-            value_field: valueMapping.sourceField,
-            metric_name_field: metricNameMapping?.sourceField ?? null,
-          });
-        }
-      }
-    }
+    const plan = planDataPoints({ records, mappings, metricsByName, parseTimestamp: parseSourceTimestamp });
+    recordsSuccess = plan.recordsSuccess;
+    recordsFailed = plan.recordsFailed;
+    failureSamples.push(...plan.failureSamples);
+    for (const p of plan.points) dataPoints.push({ ...p, organization_id: organizationId, source: provenanceSource });
+    for (const [metricId, latest] of plan.latest) latestMetricValues.set(metricId, latest);
 
     if (recordsFailed > 0) {
       await logIngestionEvent(adminClient, {
@@ -955,7 +872,31 @@ serve(async (req) => {
         },
       });
 
-      for (const chunk of chunkArray(dataPoints, 1000)) {
+      // Re-runs must not duplicate readings: skip ones already stored for the
+      // same metric and time, and update values the source has corrected.
+      const existing: ExistingReading[] = [];
+      const metricIds = [...new Set(dataPoints.map((p) => p.metric_id))];
+      const times = dataPoints.map((p) => Date.parse(p.timestamp)).filter(Number.isFinite);
+      if (times.length) {
+        const from = new Date(Math.min(...times)).toISOString();
+        const to = new Date(Math.max(...times)).toISOString();
+        for (const metricId of metricIds) {
+          for (let offset = 0; ; offset += 1000) {
+            const { data: rows, error: readError } = await adminClient
+              .from('metric_data').select('id, metric_id, timestamp, value')
+              .eq('metric_id', metricId).gte('timestamp', from).lte('timestamp', to)
+              .order('timestamp', { ascending: true }).range(offset, offset + 999);
+            if (readError) throw new Error(readError.message);
+            existing.push(...((rows ?? []) as ExistingReading[]));
+            if (!rows || rows.length < 1000) break;
+          }
+        }
+      }
+      const { inserts, updates, unchanged } = dedupePoints(dataPoints, existing);
+      const byKey = new Map(dataPoints.map((p) => [`${p.metric_id}|${Date.parse(p.timestamp)}`, p]));
+      const insertRows = inserts.map((p) => byKey.get(`${p.metric_id}|${Date.parse(p.timestamp)}`)!);
+
+      for (const chunk of chunkArray(insertRows, 1000)) {
         const { error: insertError } = await adminClient
           .from('metric_data')
           .insert(chunk);
@@ -964,6 +905,20 @@ serve(async (req) => {
           throw new Error(insertError.message);
         }
       }
+      for (const u of updates) {
+        const { error: updateError } = await adminClient.from('metric_data').update({ value: u.value }).eq('id', u.id);
+        if (updateError) throw new Error(updateError.message);
+      }
+      await logIngestionEvent(adminClient, {
+        organization_id: organizationId,
+        pipeline_id: pipelineId,
+        run_id: runId,
+        source_id: sourceId,
+        level: 'info',
+        stage: 'load',
+        message: `Stored ${insertRows.length} new readings, corrected ${updates.length}, skipped ${unchanged} already stored`,
+        details: { inserted: insertRows.length, corrected: updates.length, unchanged },
+      });
 
       for (const [metricId, latestPoint] of latestMetricValues.entries()) {
         const { error: updateMetricError } = await adminClient
