@@ -171,6 +171,33 @@ describe('decideAction', () => {
     expect(statusUpdates(member.admin)).toEqual([]);
   });
 
+  const advance = (payload: Record<string, unknown> = {}) => proposal({
+    kind: 'advance_project_phase', agent: 'project_copilot',
+    payload: { project_id: 'proj-1', from_phase: 'measure', to_phase: 'analyze', ...payload },
+  });
+
+  it('moves a project one phase on, only from the phase the proposal saw', async () => {
+    const { user, admin, run } = setup(call => (call.table === 'dmaic_projects' ? { data: [{ id: 'proj-1' }] } : undefined));
+    expect(await run(advance(), 'approve')).toEqual({ status: 'approved', result_table: 'dmaic_projects', result_id: 'proj-1' });
+    const [update] = user.writes('dmaic_projects');
+    expect(update.payload).toEqual({ phase: 'analyze' });
+    expect(update.filters).toContainEqual(['eq', 'phase', 'measure']);
+    expect(update.filters).toContainEqual(['eq', 'organization_id', 'org-1']);
+    expect(admin.writes('dmaic_projects')).toHaveLength(0);
+  });
+
+  it('leaves the proposal open when the project moved or the member may not change it', async () => {
+    const { admin, run } = setup(call => (call.table === 'dmaic_projects' ? { data: [] } : undefined));
+    expect((await run(advance(), 'approve')).status).toBe('proposed');
+    expect(statusUpdates(admin)).toEqual([]);
+  });
+
+  it('refuses to skip phases', async () => {
+    const { user, run } = setup();
+    expect((await run(advance({ to_phase: 'control' }), 'approve')).status).toBe('proposed');
+    expect(user.writes()).toHaveLength(0);
+  });
+
   it('rejects a mapping to an unknown input or a bad scale without writing', async () => {
     const { user, run } = setup();
     expect((await run(mapping({ input_key: 'Hacked' }), 'approve')).status).toBe('proposed');

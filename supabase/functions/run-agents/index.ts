@@ -19,6 +19,7 @@ import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supa
 import { reviewActionItems, LOOKBACK_DAYS, type ActionItemRow, type Finding, type MetricRow, type Reading } from './followThrough.ts';
 import { triageAlerts, type AlertRow, type TimedReading, type TriageMetric } from './triage.ts';
 import { stewardReview, type StewardMetric } from './steward.ts';
+import { readProject, reviewProjects, type ProjectMetric, type ProjectRow } from './copilot.ts';
 
 // No generated database types here, so queries are untyped.
 // deno-lint-ignore no-explicit-any
@@ -172,7 +173,43 @@ const dataSteward: Agent = async (db, orgId, now) => {
   return { findings, steps, headline: 'Data stewardship check' };
 };
 
-const AGENTS: Record<string, Agent> = { follow_through: followThrough, triage, data_steward: dataSteward };
+// ---------- improvement project co-pilot ----------
+const projectCopilot: Agent = async (db, orgId, now) => {
+  const steps: Step[] = [];
+  const { data: ps, error } = await db
+    .from('dmaic_projects')
+    .select('id, name, phase, status, created_at, completion_date, expected_savings, project_data, define_data, measure_data, analyze_data, improve_data, control_data, closure_data')
+    .eq('organization_id', orgId)
+    .in('status', ['active', 'completed'])
+    .limit(200);
+  if (error) throw new Error(`Could not read projects: ${error.message}`);
+  const projects = (ps ?? []) as ProjectRow[];
+  steps.push(step('list_projects', `Read ${projects.length} DMAIC project${projects.length === 1 ? '' : 's'}`));
+  if (!projects.length) return { findings: [], steps, headline: 'Project co-pilot review' };
+
+  // The metric each active project tracks, by id or by name.
+  const wanted = projects.filter((p) => p.status === 'active').map(readProject);
+  const ids = [...new Set(wanted.map((c) => c.metricId).filter(Boolean))];
+  const names = [...new Set(wanted.map((c) => c.metricName).filter(Boolean))];
+  const { data: ms } = await db.from('metrics').select('id, name').eq('organization_id', orgId).limit(1000);
+  const lower = new Set(names.map((n) => n.toLowerCase()));
+  const metrics: ProjectMetric[] = [];
+  for (const m of ms ?? []) {
+    if (!ids.includes(m.id) && !lower.has(String(m.name).trim().toLowerCase())) continue;
+    const { data: rs } = await db
+      .from('metric_data').select('value, timestamp').eq('metric_id', m.id)
+      .order('timestamp', { ascending: false }).limit(30);
+    metrics.push({ id: m.id, name: m.name, recent: (rs ?? []) as ProjectMetric['recent'] });
+  }
+  steps.push(step('get_metric_history', `Read the latest readings of ${metrics.length} project metric${metrics.length === 1 ? '' : 's'}`));
+
+  const findings = reviewProjects(projects, metrics, now);
+  const n = (p: string) => findings.filter((f) => f.dedupe_key.startsWith(p)).length;
+  steps.push(step('review', `Next-step notices: ${n('copilot-next')}, ready to move on: ${n('copilot-advance')}, closed without results: ${n('copilot-closure')}`));
+  return { findings, steps, headline: 'Project co-pilot review' };
+};
+
+const AGENTS: Record<string, Agent> = { follow_through: followThrough, triage, data_steward: dataSteward, project_copilot: projectCopilot };
 const DEFAULT_AGENTS: Record<string, boolean> = { follow_through: true };
 
 // ---------- running ----------

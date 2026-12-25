@@ -31,6 +31,7 @@ const KIND_LABEL: Record<string, string> = {
   acknowledge_alert: 'Proposes: acknowledge alert',
   dismiss_alerts: 'Proposes: dismiss alerts',
   set_cpi_mapping: 'Proposes: CPI data source',
+  advance_project_phase: 'Proposes: next project phase',
 };
 
 const TRIGGER_LABEL: Record<string, string> = { manual: 'Started by hand', auto: 'Automatic', scheduled: 'Scheduled' };
@@ -39,6 +40,7 @@ function subjectLink(item: InboxItem) {
   if (item.subject_table === 'action_items' || item.kind === 'reopen_action_item') return { to: '/dashboard/action-tracker', label: 'Open action tracker' };
   if (item.subject_table === 'alerts' || item.agent === 'investigator') return { to: '/dashboard/alerts', label: 'Open alerts' };
   if (item.kind === 'set_cpi_mapping') return { to: '/dashboard/cpi', label: 'Open CPI' };
+  if (item.subject_table === 'dmaic_projects') return { to: '/dashboard/dmaic', label: 'Open DMAIC' };
   if (item.subject_table === 'metrics') return { to: '/dashboard/metrics', label: 'Open metrics' };
   return null;
 }

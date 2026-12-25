@@ -9,6 +9,8 @@ export const FISHBONE = ['People', 'Process', 'Equipment', 'Materials', 'Environ
 
 export const CLOSED = ['resolved', 'dismissed'];
 
+export const DMAIC_PHASES = ['define', 'measure', 'analyze', 'improve', 'control'];
+
 /** Inputs a CPI data-source mapping may target (matches cpi_input_mappings' check). */
 export const CPI_INPUT_KEYS = [
   'ED Wait Time', 'Available Beds', 'Occupied Beds', 'Patients Per Nurse',
@@ -159,6 +161,26 @@ export async function decideAction(
       else if (error.code === '23505') failure = `${inputKey} already has a data source. Change it from the CPI page.`;
       else if (error.code === '42501' || /row-level security/i.test(error.message)) failure = 'Only admins can change the CPI’s data sources.';
       else failure = 'Could not set the CPI data source.';
+    }
+  } else if (action.kind === 'advance_project_phase') {
+    const payload = (action.payload ?? {}) as { project_id?: unknown; from_phase?: unknown; to_phase?: unknown };
+    const projectId = String(payload.project_id ?? action.subject_id ?? '');
+    const from = String(payload.from_phase ?? '');
+    const to = String(payload.to_phase ?? '');
+    if (!projectId || DMAIC_PHASES.indexOf(to) !== DMAIC_PHASES.indexOf(from) + 1 || DMAIC_PHASES.indexOf(from) < 0) {
+      failure = 'This proposal is incomplete.';
+    } else {
+      // Only from the phase the proposal saw, so a project that moved meanwhile isn't moved again.
+      const { data, error } = await userDb
+        .from('dmaic_projects')
+        .update({ phase: to })
+        .eq('id', projectId)
+        .eq('organization_id', orgId)
+        .eq('phase', from)
+        .select('id');
+      if (error) failure = 'Could not move the project.';
+      else if (!data?.length) failure = 'The project has already moved on, or you can’t change it (admins, leaders and process owners can).';
+      else { resultTable = 'dmaic_projects'; resultId = projectId; }
     }
   } else if (action.kind === 'notice') {
     // Information only: approving means "got it". Nothing else changes.

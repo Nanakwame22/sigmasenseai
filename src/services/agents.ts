@@ -46,6 +46,14 @@ export const AGENTS: AgentInfo[] = [
     runnable: true,
   },
   {
+    key: 'project_copilot',
+    name: 'Project co-pilot',
+    description: 'Keeps DMAIC projects moving: lists what each project’s current phase still needs, checks its baseline and target against real data, proposes moving it on when a phase is done, and flags projects closed without results.',
+    icon: 'ri-compass-3-line',
+    usesAi: false,
+    runnable: true,
+  },
+  {
     key: 'investigator',
     name: 'Alert investigator',
     description: 'Investigates an alert: reads the metric history, data quality, related metrics and past alerts, writes a root-cause report and proposes actions.',
