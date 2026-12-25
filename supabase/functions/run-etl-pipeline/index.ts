@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { fetchSourceRecords, type SourceConfig, type SourceSecret } from '../_shared/sourceFetch.ts';
 
 // No generated database types here, so queries are untyped; this lets the
 // helpers below accept the client createClient returns.
@@ -43,7 +44,8 @@ interface DataSource {
     base_url?: string;
     http_method?: 'GET' | 'POST';
     json_path?: string;
-    custom_headers?: Array<{ key: string; value: string }>;
+    format?: string;
+    custom_header_names?: string[];
     managed_connector?: string;
     resource_types?: string[];
     current_columns?: string[];
@@ -182,52 +184,6 @@ async function loadManagedOracleRecords(
   });
 }
 
-function extractDataFromJsonPath(data: unknown, path: string): Record<string, unknown>[] {
-  if (!path || path.trim() === '') {
-    if (Array.isArray(data)) return data as Record<string, unknown>[];
-    return [data as Record<string, unknown>];
-  }
-
-  const keys = path.split('.').filter(Boolean);
-  let current = data as Record<string, unknown>;
-
-  for (const key of keys) {
-    if (current && typeof current === 'object' && key in current) {
-      current = current[key] as Record<string, unknown>;
-    } else {
-      throw new Error(`JSON path "${path}" not found in response`);
-    }
-  }
-
-  return Array.isArray(current) ? current as Record<string, unknown>[] : [current];
-}
-
-function buildHeaders(config: DataSource['connection_config']): Record<string, string> {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
-
-  if (!config) return headers;
-
-  if (config.auth_type === 'api_key' && config.auth_key_name && config.auth_key_value) {
-    headers[config.auth_key_name] = config.auth_key_value;
-  } else if (config.auth_type === 'bearer' && config.auth_key_value) {
-    headers.Authorization = `Bearer ${config.auth_key_value}`;
-  } else if (config.auth_type === 'basic' && config.auth_key_name && config.auth_key_value) {
-    const encoded = btoa(`${config.auth_key_name}:${config.auth_key_value}`);
-    headers.Authorization = `Basic ${encoded}`;
-  }
-
-  if (Array.isArray(config.custom_headers)) {
-    config.custom_headers.forEach((header) => {
-      if (header.key && header.value) {
-        headers[header.key] = header.value;
-      }
-    });
-  }
-
-  return headers;
-}
 
 function calculateNextRun(schedule: string): string {
   const next = new Date();
@@ -674,17 +630,15 @@ serve(async (req) => {
         },
       });
 
-      const response = await fetch(source.connection_config.base_url, {
-        method: source.connection_config.http_method || 'GET',
-        headers: buildHeaders(source.connection_config),
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      const payload = await response.json();
-      records = extractDataFromJsonPath(payload, source.connection_config.json_path || '');
+      // Credentials live in data_source_secrets (server-only); the fetch
+      // refuses private addresses and limits time and size.
+      const { data: secret } = await adminClient
+        .from('data_source_secrets')
+        .select('auth_key_value, custom_headers')
+        .eq('source_id', source.id)
+        .maybeSingle();
+      const fetched = await fetchSourceRecords(source.connection_config as SourceConfig, (secret ?? null) as SourceSecret | null);
+      records = fetched.records;
     } else if (Array.isArray(source.file_data)) {
       records = source.file_data as Record<string, unknown>[];
 

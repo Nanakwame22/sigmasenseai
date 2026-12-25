@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { syncSource, testSource } from '../../services/sourceFetch';
 import { useLocation } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
@@ -163,6 +164,7 @@ export default function DataIntegrationPage() {
   const [authKeyValue, setAuthKeyValue] = useState('');
   const [customHeaders, setCustomHeaders] = useState<Array<{ key: string; value: string }>>([]);
   const [jsonPath, setJsonPath] = useState('');
+  const [sourceFormat, setSourceFormat] = useState<'auto' | 'json' | 'csv'>('auto');
   const [testResponse, setTestResponse] = useState<any>(null);
   const [isTesting, setIsTesting] = useState(false);
   const [isSavingApi, setIsSavingApi] = useState(false);
@@ -397,7 +399,7 @@ export default function DataIntegrationPage() {
               : 'stable';
         const authHealth: DataSource['auth_health'] = source.type === 'api'
           ? source.connection_config?.auth_type && source.connection_config.auth_type !== 'none'
-            ? source.connection_config.auth_key_value
+            ? source.connection_config.auth_key_set || source.connection_config.auth_key_value
               ? 'configured'
               : 'missing'
             : 'not_required'
@@ -940,86 +942,40 @@ export default function DataIntegrationPage() {
     setCustomHeaders(updated);
   };
 
-  const extractDataFromJsonPath = (data: any, path: string): any[] => {
-    if (!path || path.trim() === '') {
-      if (Array.isArray(data)) return data;
-      return [data];
-    }
-
-    const keys = path.split('.').filter(k => k.trim() !== '');
-    let current = data;
-
-    for (const key of keys) {
-      if (current && typeof current === 'object' && key in current) {
-        current = current[key];
-      } else {
-        throw new Error(`JSON path "${path}" not found in response`);
-      }
-    }
-
-    if (Array.isArray(current)) {
-      return current;
-    }
-
-    return [current];
-  };
-
   const testApiConnection = async () => {
     setErrorMessage('');
     setTestResponse(null);
-    
+
     if (!apiBaseUrl.trim()) {
-      setErrorMessage('Please enter a Base URL');
+      setErrorMessage('Please enter the address');
       return;
     }
+    if (!organizationId) return;
 
     setIsTesting(true);
 
     try {
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json'
-      };
+      // Fetched on the server: browsers can't call most APIs directly, and
+      // the key is used for this one test, not stored.
+      const result = await testSource(
+        organizationId,
+        { base_url: apiBaseUrl.trim(), http_method: httpMethod, format: sourceFormat, json_path: jsonPath, auth_type: authType, auth_key_name: authKeyName },
+        { auth_key_value: authKeyValue, custom_headers: customHeaders.filter(h => h.key && h.value) },
+      );
 
-      if (authType === 'api_key' && authKeyName && authKeyValue) {
-        headers[authKeyName] = authKeyValue;
-      } else if (authType === 'bearer' && authKeyValue) {
-        headers['Authorization'] = `Bearer ${authKeyValue}`;
-      } else if (authType === 'basic' && authKeyName && authKeyValue) {
-        const encoded = btoa(`${authKeyName}:${authKeyValue}`);
-        headers['Authorization'] = `Basic ${encoded}`;
-      }
-
-      customHeaders.forEach(header => {
-        if (header.key && header.value) {
-          headers[header.key] = header.value;
-        }
-      });
-
-      const response = await fetch(apiBaseUrl, {
-        method: httpMethod,
-        headers
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      const extractedData = extractDataFromJsonPath(data, jsonPath);
-      
       setTestResponse({
         success: true,
-        preview: extractedData.slice(0, 5),
-        totalRecords: extractedData.length,
-        rawResponse: data
+        preview: result.preview.slice(0, 5),
+        totalRecords: result.total,
+        format: result.format,
+        columns: result.columns,
       });
 
-      setSuccessMessage(`Connection successful! Found ${extractedData.length} records.`);
+      setSuccessMessage(`Connection successful! Found ${result.total} records${result.format === 'csv' ? ' (CSV)' : ''}.`);
       setTimeout(() => setSuccessMessage(''), 3000);
 
     } catch (error: any) {
-      console.error('API test error:', error);
-      setErrorMessage(error.message || 'Failed to connect to API');
+      setErrorMessage(error.message || 'Failed to connect to the source');
       setTestResponse({
         success: false,
         error: error.message
@@ -1068,6 +1024,7 @@ export default function DataIntegrationPage() {
         auth_key_value: authKeyValue,
         custom_headers: customHeaders.filter(h => h.key && h.value),
         json_path: jsonPath,
+        format: testResponse.format === 'csv' ? 'csv' : sourceFormat,
         created_date: new Date().toISOString(),
         columns: previewFields,
         current_columns: previewFields,
@@ -1117,6 +1074,7 @@ export default function DataIntegrationPage() {
     setAuthKeyValue('');
     setCustomHeaders([]);
     setJsonPath('');
+    setSourceFormat('auto');
     setTestResponse(null);
     setErrorMessage('');
     setSuccessMessage('');
@@ -1128,63 +1086,12 @@ export default function DataIntegrationPage() {
     setSyncingIds(prev => new Set(prev).add(source.id));
 
     try {
-      const config = source.connection_config;
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json'
-      };
-
-      if (config.auth_type === 'api_key' && config.auth_key_name && config.auth_key_value) {
-        headers[config.auth_key_name] = config.auth_key_value;
-      } else if (config.auth_type === 'bearer' && config.auth_key_value) {
-        headers['Authorization'] = `Bearer ${config.auth_key_value}`;
-      } else if (config.auth_type === 'basic' && config.auth_key_name && config.auth_key_value) {
-        const encoded = btoa(`${config.auth_key_name}:${config.auth_key_value}`);
-        headers['Authorization'] = `Basic ${encoded}`;
-      }
-
-      if (config.custom_headers && Array.isArray(config.custom_headers)) {
-        config.custom_headers.forEach((header: any) => {
-          if (header.key && header.value) {
-            headers[header.key] = header.value;
-          }
-        });
-      }
-
-      const response = await fetch(config.base_url, {
-        method: config.http_method || 'GET',
-        headers
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      const extractedData = extractDataFromJsonPath(data, config.json_path || '');
-
-      const { error: updateError } = await supabase
-        .from('data_sources')
-        .update({
-          last_sync: new Date().toISOString(),
-          records_count: extractedData.length,
-          file_data: extractedData,
-          status: 'active',
-          connection_config: {
-            ...(source.connection_config || {}),
-            current_columns: Object.keys(extractedData[0] || {}),
-            last_schema_check: new Date().toISOString(),
-          }
-        })
-        .eq('id', source.id);
-
-      if (updateError) throw updateError;
-
-      setSuccessMessage(`Synced ${extractedData.length} records from ${source.name}`);
+      // The server fetches with the stored credentials and saves the records.
+      const result = await syncSource(source.id);
+      setSuccessMessage(`Synced ${result.total} records from ${source.name}`);
       setTimeout(() => setSuccessMessage(''), 3000);
       fetchDataSources();
-
     } catch (error: any) {
-      console.error('Sync error:', error);
       setErrorMessage(`Failed to sync ${source.name}: ${error.message}`);
       setTimeout(() => setErrorMessage(''), 5000);
     } finally {
@@ -1985,7 +1892,7 @@ export default function DataIntegrationPage() {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Base URL *
+                      Address *
                     </label>
                     <input
                       type="url"
@@ -1994,6 +1901,25 @@ export default function DataIntegrationPage() {
                       placeholder="https://api.example.com/data"
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                     />
+                    <p className="text-xs text-gray-500 mt-1">
+                      An API endpoint, a CSV file, or a Google Sheet shared with “Anyone with the link”. Public https addresses only.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label htmlFor="source-format" className="block text-sm font-medium text-gray-700 mb-2">
+                      Format
+                    </label>
+                    <select
+                      id="source-format"
+                      value={sourceFormat}
+                      onChange={(e) => setSourceFormat(e.target.value as 'auto' | 'json' | 'csv')}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent cursor-pointer"
+                    >
+                      <option value="auto">Detect automatically</option>
+                      <option value="json">JSON (API)</option>
+                      <option value="csv">CSV (file or Google Sheet)</option>
+                    </select>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
@@ -2110,7 +2036,7 @@ export default function DataIntegrationPage() {
                     </button>
                   </div>
 
-                  <div>
+                  {sourceFormat !== 'csv' && <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       JSON Path (Optional)
                     </label>
@@ -2124,7 +2050,7 @@ export default function DataIntegrationPage() {
                     <p className="text-xs text-gray-500 mt-1">
                       Path to the data array in the response (leave empty if response is already an array)
                     </p>
-                  </div>
+                  </div>}
 
                   <button
                     onClick={testApiConnection}
