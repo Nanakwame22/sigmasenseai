@@ -31,6 +31,8 @@ export interface PlanResult {
   points: DataPoint[];
   recordsSuccess: number;
   recordsFailed: number;
+  /** Rows with no value in any mapped column (nothing reported then): skipped, not failed. */
+  recordsEmpty: number;
   failureSamples: FailureSample[];
   /** Latest value per metric, to refresh metrics.current_value. */
   latest: Map<string, { value: number; timestamp: string }>;
@@ -56,7 +58,7 @@ export function planDataPoints(input: PlanInput): PlanResult {
   const points: DataPoint[] = [];
   const failureSamples: FailureSample[] = [];
   const latest = new Map<string, { value: number; timestamp: string }>();
-  let recordsSuccess = 0, recordsFailed = 0;
+  let recordsSuccess = 0, recordsFailed = 0, recordsEmpty = 0;
   const fail = (sample: FailureSample) => { if (failureSamples.length < 5) failureSamples.push(sample); };
 
   for (const [index, record] of input.records.entries()) {
@@ -65,7 +67,7 @@ export function planDataPoints(input: PlanInput): PlanResult {
       const parsed = input.parseTimestamp(record[tsMapping.sourceField]);
       if (parsed) timestamp = parsed.toISOString();
     }
-    let wrote = 0;
+    let wrote = 0, present = 0;
     let firstReason: FailureSample | null = null;
     for (const vm of valueMappings) {
       const raw = record[vm.sourceField];
@@ -74,6 +76,7 @@ export function planDataPoints(input: PlanInput): PlanResult {
         firstReason ??= { row_index: index, reason: 'Value is missing', value_field: vm.sourceField };
         continue;
       }
+      present++;
       const value = typeof raw === 'number' ? raw : parseFloat(String(raw).replace(/,/g, ''));
       if (!Number.isFinite(value)) {
         firstReason ??= { row_index: index, reason: 'Mapped value is not numeric', value_field: vm.sourceField, raw_value: raw };
@@ -96,9 +99,10 @@ export function planDataPoints(input: PlanInput): PlanResult {
       wrote++;
     }
     if (wrote > 0) recordsSuccess++;
+    else if (present === 0 && valueMappings.length > 0) recordsEmpty++;
     else { recordsFailed++; if (firstReason) fail(firstReason); }
   }
-  return { points, recordsSuccess, recordsFailed, failureSamples, latest };
+  return { points, recordsSuccess, recordsFailed, recordsEmpty, failureSamples, latest };
 }
 
 export interface ExistingReading { id: string; metric_id: string; timestamp: string; value: number | string }

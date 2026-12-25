@@ -41,6 +41,14 @@ describe('planDataPoints', () => {
     const r = planDataPoints({ records: [{ Beds: '1,200', ICU: '30' }], mappings, metricsByName: new Map([['Beds', 'm-beds']]), parseTimestamp: parse, now: () => '2026-12-25T00:00:00.000Z' });
     expect(r.points.map((p) => [p.metric_id, p.value])).toEqual([['m-beds', 1200], ['m-icu', 30]]);
   });
+  it('skips rows with nothing reported in the mapped columns, instead of failing them', () => {
+    const flu: Mapping[] = [wide[0], wide[2]];
+    const r = planDataPoints({ records: cdcRows, mappings: flu, metricsByName: new Map(), parseTimestamp: parse });
+    expect(r.points).toHaveLength(2);
+    expect(r.recordsSuccess).toBe(2);
+    expect(r.recordsFailed).toBe(0);
+    expect(r.recordsEmpty).toBe(1);
+  });
   it('counts a row as failed only when none of its values could be stored', () => {
     const r = planDataPoints({ records: [{ weekendingdate: '2026-01-03', pctinptbedsocc: 'n/a' }], mappings: wide, metricsByName: new Map(), parseTimestamp: parse });
     expect(r.recordsFailed).toBe(1);

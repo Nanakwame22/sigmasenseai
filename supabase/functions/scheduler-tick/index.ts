@@ -172,9 +172,13 @@ async function checkNewReadings(db: SupabaseClient, since: string) {
     .limit(5000);
   if (error) throw new Error(`metric_data: ${error.message}`);
 
-  // Latest new reading per metric.
+  // Newest-dated new reading per metric. Not the most recently added: a bulk
+  // load (a feed's whole history) adds its rows in no particular order.
   const latest = new Map<string, { value: number; timestamp: string }>();
-  for (const r of fresh ?? []) if (!latest.has(r.metric_id)) latest.set(r.metric_id, { value: Number(r.value), timestamp: r.timestamp });
+  for (const r of fresh ?? []) {
+    const prev = latest.get(r.metric_id);
+    if (!prev || Date.parse(r.timestamp) > Date.parse(prev.timestamp)) latest.set(r.metric_id, { value: Number(r.value), timestamp: r.timestamp });
+  }
 
   const result = { new_readings: fresh?.length ?? 0, metrics_checked: latest.size, alerts_created: 0, skipped_duplicates: 0 };
   if (!latest.size) return { result, created: [] as Array<NewAlert & { id: string }> };

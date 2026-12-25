@@ -916,7 +916,7 @@ serve(async (req) => {
         source_id: sourceId,
         level: 'info',
         stage: 'load',
-        message: `Stored ${insertRows.length} new readings, corrected ${updates.length}, skipped ${unchanged} already stored`,
+        message: `Stored ${insertRows.length} new readings, corrected ${updates.length}, skipped ${unchanged} already stored${plan.recordsEmpty ? ` and ${plan.recordsEmpty} rows with nothing reported` : ''}`,
         details: { inserted: insertRows.length, corrected: updates.length, unchanged },
       });
 
