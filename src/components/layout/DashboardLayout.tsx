@@ -9,7 +9,7 @@ import SessionTimeoutModal from '../common/SessionTimeoutModal';
 import { useSessionTimeout } from '../../hooks/useSessionTimeout';
 import { PlanProvider } from '../../contexts/PlanContext';
 import PlanBanner from '../feature/PlanBanner';
-import { AGENT_INBOX_CHANGED, countWaiting } from '../../services/agents';
+import { AGENT_INBOX_CHANGED, countInbox } from '../../services/agents';
 
 interface Alert {
   id: string;
@@ -143,7 +143,7 @@ function useAgentInboxCount(orgId: string | null, pathname: string) {
   useEffect(() => {
     if (!orgId) { setCount(0); return; }
     let live = true;
-    const refresh = () => { countWaiting(orgId).then((n) => { if (live) setCount(n); }); };
+    const refresh = () => { countInbox(orgId).then((n) => { if (live) setCount(n); }); };
     refresh();
     const timer = window.setInterval(refresh, 120_000);
     window.addEventListener(AGENT_INBOX_CHANGED, refresh);

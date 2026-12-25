@@ -22,6 +22,7 @@ import { stewardReview, type StewardMetric } from './steward.ts';
 import { readProject, reviewProjects, type ProjectMetric, type ProjectRow } from './copilot.ts';
 import { sustainReview, type PlanItem, type SustainMetric } from './sustain.ts';
 import { postAgentItems, type ChatItem } from '../_shared/chat.ts';
+import { outdatedNotices, type WaitingNotice } from './supersede.ts';
 import { earlyWarnings, type WarningMetric } from './earlyWarning.ts';
 
 // No generated database types here, so queries are untyped.
@@ -298,15 +299,49 @@ const DEFAULT_AGENTS: Record<string, boolean> = { follow_through: true };
 // ---------- running ----------
 async function filedKeys(admin: Db, orgId: string, keys: string[]) {
   const seen = new Set<string>();
+  const superseded = new Map<string, string>(); // dedupe_key -> id
   for (let i = 0; i < keys.length; i += 200) {
     const { data } = await admin
       .from('ai_investigation_actions')
-      .select('dedupe_key')
+      .select('id, dedupe_key, status')
       .eq('organization_id', orgId)
       .in('dedupe_key', keys.slice(i, i + 200));
-    for (const r of data ?? []) seen.add(r.dedupe_key as string);
+    for (const r of data ?? []) {
+      seen.add(r.dedupe_key as string);
+      if (r.status === 'superseded') superseded.set(r.dedupe_key as string, r.id as string);
+    }
   }
-  return seen;
+  return Object.assign(seen, { superseded });
+}
+
+/**
+ * Keeps state notices current: retires waiting ones this run didn't file
+ * again (replaced or resolved), and reopens a retired one whose finding is
+ * back exactly as it was (the same key can't be filed twice).
+ */
+async function refreshStateNotices(admin: Db, orgId: string, agent: string, findings: Finding[], superseded: Map<string, string>) {
+  const current = new Set(findings.map((f) => f.dedupe_key));
+  const { data: waiting } = await admin
+    .from('ai_investigation_actions')
+    .select('id, kind, dedupe_key')
+    .eq('organization_id', orgId).eq('agent', agent).eq('status', 'proposed')
+    .limit(1000);
+  const stale = outdatedNotices((waiting ?? []) as WaitingNotice[], current);
+  if (stale.length) {
+    await admin.from('ai_investigation_actions')
+      .update({ status: 'superseded', decided_at: new Date().toISOString(), error: 'Replaced by a newer notice, or no longer applies.' })
+      .in('id', stale).eq('status', 'proposed');
+  }
+  let reopened = 0;
+  for (const f of findings) {
+    const id = superseded.get(f.dedupe_key);
+    if (!id) continue;
+    const { data } = await admin.from('ai_investigation_actions')
+      .update({ status: 'proposed', decided_at: null, error: null, title: f.title, description: f.description, rationale: f.rationale, priority: f.priority, payload: f.payload, created_at: new Date().toISOString() })
+      .eq('id', id).eq('status', 'superseded').select('id');
+    reopened += data?.length ?? 0;
+  }
+  return { retired: stale.length, reopened };
 }
 
 async function runAgent(admin: Db, orgId: string, agent: string, trigger: 'scheduled' | 'manual', userId: string | null) {
@@ -327,7 +362,8 @@ async function runAgent(admin: Db, orgId: string, agent: string, trigger: 'sched
   // Only file findings that haven't been filed before.
   const seen = await filedKeys(admin, orgId, result.findings.map((f) => f.dedupe_key));
   const fresh = result.findings.filter((f) => !seen.has(f.dedupe_key));
-  if (!fresh.length && trigger === 'scheduled') return { agent, status: 'nothing_new', filed: 0 };
+  const { retired, reopened } = await refreshStateNotices(admin, orgId, agent, result.findings, seen.superseded);
+  if (!fresh.length && trigger === 'scheduled') return { agent, status: 'nothing_new', filed: 0, retired, reopened };
 
   const { data: run, error } = await admin.from('ai_investigations').insert({
     organization_id: orgId, agent, trigger, status: 'completed', created_by: userId,
@@ -361,7 +397,7 @@ async function runAgent(admin: Db, orgId: string, agent: string, trigger: 'sched
       }
     }
   }
-  return { agent, status: 'completed', run_id: run.id, filed: items.length, items };
+  return { agent, status: 'completed', run_id: run.id, filed: items.length, items, retired, reopened };
 }
 
 /** What an agent would file now, leaving out what is already filed. */

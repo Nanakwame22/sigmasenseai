@@ -123,7 +123,8 @@ const INBOX_COLUMNS = 'id, investigation_id, agent, kind, title, description, ra
 
 export async function loadInbox(orgId: string, status: 'proposed' | 'decided') {
   let q = supabase.from('ai_investigation_actions').select(INBOX_COLUMNS).eq('organization_id', orgId);
-  q = status === 'proposed' ? q.eq('status', 'proposed') : q.neq('status', 'proposed');
+  // Superseded notices were replaced or no longer apply; nobody decided them.
+  q = status === 'proposed' ? q.eq('status', 'proposed') : q.not('status', 'in', '(proposed,superseded)');
   const { data, error } = await q.order(status === 'proposed' ? 'created_at' : 'decided_at', { ascending: false }).limit(200);
   if (error) throw error;
   return (data ?? []) as InboxItem[];
@@ -314,13 +315,3 @@ export async function runBriefNow(briefId: string) {
 /** Fired when inbox items change, so the navigation count can refresh. */
 export const AGENT_INBOX_CHANGED = 'sigmasense:agent-inbox-changed';
 
-/** How many agent proposals and notices are waiting for a decision. */
-export async function countWaiting(orgId: string): Promise<number> {
-  const { count, error } = await supabase
-    .from('ai_investigation_actions')
-    .select('id', { count: 'exact', head: true })
-    .eq('organization_id', orgId)
-    .eq('status', 'proposed');
-  if (error) return 0;
-  return count ?? 0;
-}
