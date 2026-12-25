@@ -107,6 +107,22 @@ export async function decideAction(
       else if (!data?.length) failure = 'The alert is already closed.';
       else { resultTable = 'alerts'; resultId = inv.alert_id; }
     }
+  } else if (action.kind === 'reopen_action_item') {
+    const itemId = String((action.payload as { action_item_id?: string } | null)?.action_item_id ?? action.subject_id ?? '');
+    if (!itemId) failure = 'The action item no longer exists.';
+    else {
+      const { data, error } = await userDb
+        .from('action_items')
+        .update({ status: 'open', progress: 0 })
+        .eq('id', itemId)
+        .eq('status', 'completed')
+        .select('id');
+      if (error) failure = 'Could not reopen the action item.';
+      else if (!data?.length) failure = 'The action item is no longer completed.';
+      else { resultTable = 'action_items'; resultId = itemId; }
+    }
+  } else if (action.kind === 'notice') {
+    // Information only: approving means "got it". Nothing else changes.
   } else {
     failure = 'Unknown action.';
   }
@@ -118,10 +134,11 @@ export async function decideAction(
   await admin.from('ai_investigation_actions').update({
     status: 'approved', title, description, priority, result_table: resultTable, result_id: resultId, error: null, ...decided,
   }).eq('id', action.id as string);
+  if (action.kind === 'notice') return { status: 'approved' };
   await admin.from('audit_logs').insert({
     organization_id: orgId, user_id: userId, action: 'ai_action_approved', entity_type: resultTable, entity_id: resultId,
     entity_name: title, severity: 'info', description: `Approved an AI-proposed action: ${title}`,
-    metadata: { kind: action.kind, investigation_id: inv?.id ?? null },
+    metadata: { kind: action.kind, agent: action.agent ?? 'investigator', investigation_id: inv?.id ?? null },
   }).then(() => {}, () => {});
   return { status: 'approved', result_table: resultTable, result_id: resultId };
 }

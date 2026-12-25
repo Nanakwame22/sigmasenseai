@@ -1,0 +1,207 @@
+// Runs SigmaSense's scheduled agents and files what they find in the shared
+// agent inbox (ai_investigation_actions), where nothing changes until a
+// member approves.
+//
+//   POST {}                        (header x-scheduler-token)
+//        -> hourly: every organization, every agent it has switched on.
+//   POST { agent? }                (signed in, header x-organization-id)
+//        -> "Run now" for admins of that organization.
+//
+// Each agent is a function that reads the organization's data and returns
+// findings. A run is logged in ai_investigations (agent, steps, report) only
+// when it finds something new or was started by hand, so the log isn't
+// flooded with empty hourly runs. dedupe_key stops a finding being filed twice.
+import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { reviewActionItems, LOOKBACK_DAYS, type ActionItemRow, type Finding, type MetricRow, type Reading } from './followThrough.ts';
+
+// No generated database types here, so queries are untyped.
+// deno-lint-ignore no-explicit-any
+type Db = SupabaseClient<any, any, any>;
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-organization-id, x-scheduler-token',
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DAY = 86_400_000;
+
+interface Step { tool: string; summary: string; at: string }
+interface AgentResult { findings: Finding[]; steps: Step[]; headline: string }
+type Agent = (db: Db, orgId: string, now: number) => Promise<AgentResult>;
+
+const step = (tool: string, summary: string): Step => ({ tool, summary, at: new Date().toISOString() });
+
+// ---------- follow-through ----------
+const followThrough: Agent = async (db, orgId, now) => {
+  const steps: Step[] = [];
+  const { data: items, error } = await db
+    .from('action_items')
+    .select('id, title, status, priority, due_date, completed_at, updated_at, related_metric_id, assignee')
+    .eq('organization_id', orgId)
+    .limit(2000);
+  if (error) throw new Error(`Could not read action items: ${error.message}`);
+  const rows = (items ?? []) as ActionItemRow[];
+  steps.push(step('list_action_items', `Read ${rows.length} action items`));
+
+  const metricIds = [...new Set(rows.filter((r) => r.status === 'completed' && r.related_metric_id).map((r) => r.related_metric_id!))];
+  const metrics = new Map<string, MetricRow>();
+  const readings = new Map<string, Reading[]>();
+  if (metricIds.length) {
+    const { data: ms } = await db
+      .from('metrics')
+      .select('id, name, unit, target_value, baseline_value')
+      .eq('organization_id', orgId)
+      .in('id', metricIds);
+    for (const m of ms ?? []) metrics.set(m.id, m as MetricRow);
+    const since = new Date(now - (LOOKBACK_DAYS + 30) * DAY).toISOString();
+    for (const id of metrics.keys()) {
+      const { data: rs } = await db
+        .from('metric_data')
+        .select('value, timestamp')
+        .eq('metric_id', id)
+        .gte('timestamp', since)
+        .order('timestamp', { ascending: true })
+        .limit(5000);
+      readings.set(id, (rs ?? []) as Reading[]);
+    }
+    steps.push(step('get_metric_history', `Read readings for ${metrics.size} metric${metrics.size === 1 ? '' : 's'} linked to completed items`));
+  }
+
+  const findings = reviewActionItems(rows, metrics, readings, now);
+  const overdue = findings.filter((f) => f.dedupe_key.startsWith('overdue')).length;
+  const checks = findings.length - overdue;
+  steps.push(step('review', `Found ${overdue} overdue notice${overdue === 1 ? '' : 's'} and ${checks} effectiveness check${checks === 1 ? '' : 's'}`));
+  return { findings, steps, headline: 'Follow-through review' };
+};
+
+const AGENTS: Record<string, Agent> = { follow_through: followThrough };
+const DEFAULT_AGENTS: Record<string, boolean> = { follow_through: true };
+
+// ---------- running ----------
+async function runAgent(admin: Db, orgId: string, agent: string, trigger: 'scheduled' | 'manual', userId: string | null) {
+  const now = Date.now();
+  let result: AgentResult;
+  try {
+    result = await AGENTS[agent](admin, orgId, now);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    console.error('run-agents', agent, orgId, message);
+    await admin.from('ai_investigations').insert({
+      organization_id: orgId, agent, trigger, status: 'failed', error: message.slice(0, 500),
+      created_by: userId, completed_at: new Date().toISOString(),
+    });
+    return { agent, status: 'failed', filed: 0 };
+  }
+
+  // Only file findings that haven't been filed before.
+  const keys = result.findings.map((f) => f.dedupe_key);
+  const seen = new Set<string>();
+  for (let i = 0; i < keys.length; i += 200) {
+    const { data } = await admin
+      .from('ai_investigation_actions')
+      .select('dedupe_key')
+      .eq('organization_id', orgId)
+      .in('dedupe_key', keys.slice(i, i + 200));
+    for (const r of data ?? []) seen.add(r.dedupe_key as string);
+  }
+  const fresh = result.findings.filter((f) => !seen.has(f.dedupe_key));
+  if (!fresh.length && trigger === 'scheduled') return { agent, status: 'nothing_new', filed: 0 };
+
+  const { data: run, error } = await admin.from('ai_investigations').insert({
+    organization_id: orgId, agent, trigger, status: 'completed', created_by: userId,
+    steps: result.steps,
+    report: {
+      headline: result.headline,
+      summary: fresh.length ? `Filed ${fresh.length} new item${fresh.length === 1 ? '' : 's'} in the agent inbox.` : 'Nothing new to report.',
+      filed: fresh.length,
+      already_filed: result.findings.length - fresh.length,
+    },
+    completed_at: new Date().toISOString(),
+  }).select('id').single();
+  if (error) throw new Error(`Could not log the run: ${error.message}`);
+
+  const rows = fresh.map((f) => ({
+    investigation_id: run.id, organization_id: orgId, agent,
+    kind: f.kind, title: f.title, description: f.description, rationale: f.rationale, priority: f.priority,
+    payload: f.payload, subject_table: f.subject_id ? 'action_items' : null, subject_id: f.subject_id, dedupe_key: f.dedupe_key,
+  }));
+  let filed = 0;
+  if (rows.length) {
+    const { error: bulk } = await admin.from('ai_investigation_actions').insert(rows);
+    if (!bulk) filed = rows.length;
+    else {
+      // A parallel run filed some of these; insert one by one, skipping duplicates.
+      for (const r of rows) {
+        const { error: one } = await admin.from('ai_investigation_actions').insert(r);
+        if (!one) filed++;
+        else if (one.code !== '23505') console.error('run-agents insert', one.message);
+      }
+    }
+  }
+  return { agent, status: 'completed', run_id: run.id, filed };
+}
+
+function enabledAgents(settings: { enabled?: boolean; agents?: Record<string, unknown> } | undefined) {
+  if (settings && settings.enabled === false) return [];
+  const switches = { ...DEFAULT_AGENTS, ...(settings?.agents ?? {}) };
+  return Object.keys(AGENTS).filter((a) => switches[a] === true);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (req.method !== 'POST') return json({ error: 'Use POST' }, 405);
+
+  const url = Deno.env.get('SUPABASE_URL') ?? '';
+  const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
+  let body: Record<string, unknown> = {};
+  try { body = await req.json(); } catch { /* empty body is fine */ }
+
+  try {
+    // Scheduler: every organization.
+    const token = req.headers.get('x-scheduler-token');
+    if (token) {
+      const { data: ok } = await admin.rpc('ss_scheduler_token_ok', { token });
+      if (!ok) return json({ error: 'Not allowed' }, 401);
+      const [{ data: orgs }, { data: settings }] = await Promise.all([
+        admin.from('organizations').select('id').limit(5000),
+        admin.from('ai_settings').select('organization_id, enabled, agents'),
+      ]);
+      const byOrg = new Map((settings ?? []).map((s) => [s.organization_id as string, s]));
+      const results = [];
+      for (const org of orgs ?? []) {
+        for (const agent of enabledAgents(byOrg.get(org.id))) {
+          results.push({ org: org.id, ...(await runAgent(admin, org.id, agent, 'scheduled', null)) });
+        }
+      }
+      return json({ runs: results.length, filed: results.reduce((n, r) => n + r.filed, 0), failed: results.filter((r) => r.status === 'failed').length });
+    }
+
+    // "Run now" from the app: admins of the organization.
+    const authHeader = req.headers.get('Authorization') ?? '';
+    const userDb = createClient(url, Deno.env.get('SUPABASE_ANON_KEY') ?? '', { global: { headers: { Authorization: authHeader } } });
+    const { data: { user } } = await userDb.auth.getUser();
+    if (!user) return json({ error: 'Sign in required' }, 401);
+    const orgId = req.headers.get('x-organization-id') ?? '';
+    if (!UUID.test(orgId)) return json({ error: 'Missing organization' }, 400);
+    const { data: canManage } = await userDb.rpc('ss_can_manage_integrations', { target_org: orgId });
+    if (canManage !== true) return json({ error: 'Only admins can run agents by hand.' }, 403);
+
+    const { data: s } = await admin.from('ai_settings').select('enabled, agents').eq('organization_id', orgId).maybeSingle();
+    const allowed = enabledAgents(s ?? undefined);
+    const requested = typeof body.agent === 'string' ? [body.agent] : allowed;
+    const unknown = requested.filter((a) => !AGENTS[a]);
+    if (unknown.length) return json({ error: `Unknown agent: ${unknown.join(', ')}` }, 400);
+    const off = requested.filter((a) => !allowed.includes(a));
+    if (off.length) return json({ error: 'That agent is switched off for your organization.' }, 409);
+
+    const results = [];
+    for (const agent of requested) results.push(await runAgent(admin, orgId, agent, 'manual', user.id));
+    return json({ results });
+  } catch (e) {
+    console.error('run-agents', e);
+    return json({ error: 'Could not run the agents.' }, 500);
+  }
+});

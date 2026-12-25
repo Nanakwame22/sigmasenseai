@@ -70,6 +70,7 @@ const menuItems = [
     label: 'ANALYTICS & INSIGHTS',
     icon: 'ri-lightbulb-line',
     submenu: [
+      { label: 'AI Agents', path: '/dashboard/agents', icon: 'ri-robot-2-line' },
       { label: 'AIM — Intelligence Engine', path: '/dashboard/aim', icon: 'ri-robot-line' },
       { label: 'AI Insights', path: '/dashboard/ai-insights', icon: 'ri-pulse-line' },
       { label: 'AI Health', path: '/dashboard/ai-health', icon: 'ri-shield-check-line' },

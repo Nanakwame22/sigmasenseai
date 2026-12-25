@@ -102,4 +102,30 @@ describe('decideAction', () => {
     expect(user.writes()).toHaveLength(0);
     expect(statusUpdates(admin)).toEqual([]);
   });
+
+  it('reopens a completed action item with the member’s client, only if still completed', async () => {
+    const { user, admin, run } = setup(call => (call.table === 'action_items' ? { data: [{ id: 'item-9' }] } : undefined));
+    const result = await run(proposal({ kind: 'reopen_action_item', agent: 'follow_through', payload: { action_item_id: 'item-9' } }), 'approve');
+    expect(result).toEqual({ status: 'approved', result_table: 'action_items', result_id: 'item-9' });
+    const [update] = user.writes('action_items');
+    expect(update.payload).toEqual({ status: 'open', progress: 0 });
+    expect(update.filters).toContainEqual(['eq', 'status', 'completed']);
+    expect(admin.writes('action_items')).toHaveLength(0);
+    expect(admin.writes('audit_logs')).toHaveLength(1);
+  });
+
+  it('leaves a reopen proposal open when the item is no longer completed', async () => {
+    const { admin, run } = setup(call => (call.table === 'action_items' ? { data: [] } : undefined));
+    const result = await run(proposal({ kind: 'reopen_action_item', payload: { action_item_id: 'item-9' } }), 'approve');
+    expect(result).toEqual({ status: 'proposed', error: 'The action item is no longer completed.' });
+    expect(statusUpdates(admin)).toEqual([]);
+  });
+
+  it('a notice changes nothing when acknowledged', async () => {
+    const { user, admin, run } = setup();
+    expect(await run(proposal({ kind: 'notice' }), 'approve')).toEqual({ status: 'approved' });
+    expect(user.writes()).toHaveLength(0);
+    expect(statusUpdates(admin)).toEqual(['approved']);
+    expect(admin.writes('audit_logs')).toHaveLength(0);
+  });
 });

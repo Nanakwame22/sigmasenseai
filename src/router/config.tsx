@@ -31,6 +31,7 @@ const SimulationsPage = lazy(() => import('../pages/dashboard/SimulationsPage'))
 const BenchmarkingPage = lazy(() => import('../pages/dashboard/BenchmarkingPage'));
 const DMAICPage = lazy(() => import('../pages/dashboard/DMAICPage'));
 const AuditLogPage = lazy(() => import('../pages/dashboard/AuditLogPage'));
+const AgentsPage = lazy(() => import('../pages/dashboard/AgentsPage'));
 const KaizenPage = lazy(() => import('../pages/dashboard/KaizenPage'));
 const ProjectTemplatesPage = lazy(() => import('../pages/dashboard/ProjectTemplatesPage'));
 const KnowledgeLibraryPage = lazy(() => import('../pages/dashboard/KnowledgeLibraryPage'));
@@ -133,6 +134,7 @@ const routes: RouteObject[] = [
       { path: 'dmaic', element: <DMAICPage /> },
       { path: 'control', element: <ControlPage /> },
       { path: 'audit-log', element: <AuditLogPage /> },
+      { path: 'agents', element: <AgentsPage /> },
       { path: 'kaizen', element: <KaizenPage /> },
       { path: 'templates', element: <ProjectTemplatesPage /> },
       { path: 'project-templates', element: <ProjectTemplatesPage /> },
