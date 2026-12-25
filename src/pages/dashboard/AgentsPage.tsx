@@ -9,6 +9,7 @@ import { supabase } from '../../lib/supabase';
 import { addToast } from '../../hooks/useToast';
 import { timeAgo } from '../../hooks/useDataFreshness';
 import { decideInvestigationAction } from '../../services/aiAssist';
+import AnalystBriefs from './components/AnalystBriefs';
 import {
   AGENTS, AGENT_NAME, loadAgentSettings, loadInbox, loadRuns, previewAgent, runAgentNow, setAgentEnabled,
   type AgentKey, type AgentRun, type AgentSettings, type InboxItem, type PreviewFinding,
@@ -161,7 +162,7 @@ function RunRow({ run }: { run: AgentRun }) {
 }
 
 export default function AgentsPage() {
-  const { organizationId } = useAuth();
+  const { organizationId, user } = useAuth();
   const [tab, setTab] = useState<'proposed' | 'decided'>('proposed');
   const [inbox, setInbox] = useState<InboxItem[]>([]);
   const [runs, setRuns] = useState<AgentRun[]>([]);
@@ -295,6 +296,23 @@ export default function AgentsPage() {
               {inbox.map((item) => <InboxCard key={item.id} item={item} onDecided={load} />)}
             </ul>
           )}
+
+          {organizationId && (
+            <div className="mt-8">
+              <AnalystBriefs
+                orgId={organizationId}
+                userId={user?.id ?? null}
+                canManage={canManage}
+                analystOn={isOn('analyst')}
+                aiEnabled={settings?.enabled !== false}
+                onStarted={() => {
+                  // The report lands in a minute or two; refresh then.
+                  window.setTimeout(() => { window.dispatchEvent(new Event(AGENT_INBOX_CHANGED)); setTab('proposed'); load(); }, 60_000);
+                  load();
+                }}
+              />
+            </div>
+          )}
         </section>
 
         <aside className="space-y-8">
@@ -315,7 +333,8 @@ export default function AgentsPage() {
                           <h3 className="text-sm font-semibold text-gray-900">{a.name}</h3>
                           <Switch
                             on={on}
-                            label={a.key === 'investigator' ? 'Investigate new high and critical alerts automatically' : `Run ${a.name} every hour`}
+                            label={a.key === 'investigator' ? 'Investigate new high and critical alerts automatically'
+                              : a.key === 'analyst' ? 'Run scheduled analyst briefs' : `Run ${a.name} every hour`}
                             disabled={!canManage || !settings?.enabled || saving !== null}
                             onChange={() => toggle(a.key)}
                           />
@@ -324,8 +343,11 @@ export default function AgentsPage() {
                         <p className="mt-2 text-xs text-gray-500">
                           {a.key === 'investigator'
                             ? (on ? 'Runs on new high and critical alerts. ' : 'Run it from any alert. ')
-                            : (on ? 'Runs every hour. ' : 'Off. ')}
-                          {a.usesAi ? 'Each run uses one AI request.' : 'Uses no AI requests.'}
+                            : a.key === 'analyst'
+                              ? (on ? 'Answers scheduled briefs. ' : 'Off: one-off questions still work; scheduled briefs wait. ')
+                              : (on ? 'Runs every hour. ' : 'Off. ')}
+                          {a.key === 'analyst' ? 'Each report uses one AI request.' : null}
+                          {a.key === 'analyst' ? null : a.usesAi ? 'Each run uses one AI request.' : 'Uses no AI requests.'}
                           {last ? ` Last run ${timeAgo(last.created_at)}.` : ''}
                         </p>
                         {a.runnable && canManage && (

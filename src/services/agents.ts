@@ -62,6 +62,14 @@ export const AGENTS: AgentInfo[] = [
     runnable: true,
   },
   {
+    key: 'analyst',
+    name: 'Delegated analyst',
+    description: 'Hand it a question, once or on a schedule (“every Monday, what changed in ED flow and why?”). It works through your data in the background and files a written report in this inbox.',
+    icon: 'ri-user-search-line',
+    usesAi: true,
+    runnable: false,
+  },
+  {
     key: 'investigator',
     name: 'Alert investigator',
     description: 'Investigates an alert: reads the metric history, data quality, related metrics and past alerts, writes a root-cause report and proposes actions.',
@@ -217,4 +225,76 @@ export async function loadTriageHints(orgId: string) {
     if (p.keep_alert_id && !hints.has(p.keep_alert_id)) hints.set(p.keep_alert_id, { itemId: row.id, label: 'Has duplicates', kind: row.kind });
   }
   return hints;
+}
+
+// ---------- delegated analyst briefs ----------
+export type BriefCadence = 'once' | 'daily' | 'weekly' | 'monthly';
+
+export interface AnalystBrief {
+  id: string;
+  question: string;
+  cadence: BriefCadence;
+  active: boolean;
+  created_by: string;
+  next_run_at: string | null;
+  last_run_at: string | null;
+  last_status: 'completed' | 'failed' | 'skipped' | null;
+  last_error: string | null;
+  runs: number;
+  created_at: string;
+}
+
+export const CADENCE_LABEL: Record<BriefCadence, string> = { once: 'Once', daily: 'Every day', weekly: 'Every week', monthly: 'Every month' };
+
+export async function loadBriefs(orgId: string) {
+  const { data, error } = await supabase
+    .from('analyst_briefs')
+    .select('id, question, cadence, active, created_by, next_run_at, last_run_at, last_status, last_error, runs, created_at')
+    .eq('organization_id', orgId)
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return (data ?? []) as AnalystBrief[];
+}
+
+/** Friendly message for database errors (the 10-brief cap, permissions). */
+function briefError(error: { message?: string; code?: string }) {
+  if (error.code === 'P0001' && error.message) return new Error(error.message);
+  if (error.code === '42501') return new Error('You can only change briefs you wrote, unless you are an admin.');
+  return new Error('Could not save the brief.');
+}
+
+export async function createBrief(orgId: string, userId: string, question: string, cadence: BriefCadence) {
+  const { data, error } = await supabase
+    .from('analyst_briefs')
+    .insert({ organization_id: orgId, created_by: userId, question: question.trim(), cadence })
+    .select('id')
+    .single();
+  if (error) throw briefError(error);
+  return data.id as string;
+}
+
+export async function updateBrief(id: string, changes: Partial<Pick<AnalystBrief, 'active' | 'cadence' | 'question'>>) {
+  const { data, error } = await supabase.from('analyst_briefs').update(changes).eq('id', id).select('id');
+  if (error) throw briefError(error);
+  if (!data?.length) throw new Error('You can only change briefs you wrote, unless you are an admin.');
+}
+
+export async function deleteBrief(id: string) {
+  const { data, error } = await supabase.from('analyst_briefs').delete().eq('id', id).select('id');
+  if (error) throw briefError(error);
+  if (!data?.length) throw new Error('You can only delete briefs you wrote, unless you are an admin.');
+}
+
+/** Ask the analyst to answer a brief now. Uses one AI request; the report arrives in the inbox. */
+export async function runBriefNow(briefId: string) {
+  const { error } = await supabase.functions.invoke('ai-assist', { body: { action: 'run_brief', brief_id: briefId }, headers: activeOrgHeaders() });
+  if (error) {
+    const ctx = (error as { context?: Response }).context;
+    let message = 'Could not start the analyst.';
+    if (ctx && typeof ctx.json === 'function') {
+      try { message = (await ctx.json())?.error ?? message; } catch { /* not JSON */ }
+    }
+    throw new Error(message);
+  }
 }

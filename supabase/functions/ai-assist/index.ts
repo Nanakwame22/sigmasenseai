@@ -21,6 +21,12 @@
 //           proposed action. No AI call.
 //   POST { action: "auto_investigate" }   (header x-scheduler-token)
 //        -> scheduler: investigates new high/critical alerts where enabled.
+//   POST { action: "run_brief", brief_id }   (header x-organization-id)
+//        -> delegated analyst: answers one of the organization's briefs now,
+//           in the background (202), and files the report in the agent inbox.
+//           For the brief's author or an admin.
+//   POST { action: "run_briefs" }   (header x-scheduler-token)
+//        -> scheduler: runs due briefs where the analyst agent is switched on.
 //   POST { action: "quota" }   (header x-organization-id)
 //        -> today's usage and what is left.
 //
@@ -39,6 +45,7 @@ import OpenAI, { APIError, RateLimitError } from 'npm:openai@7.82.1';
 import { toResponseInputItems } from 'npm:openai@7.82.1/lib/responses/ResponseInputItems.mjs';
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { CLOSED, FISHBONE, decideAction } from './decide.ts';
+import { BRIEFS_PER_RUN, briefPrompt, clipReport, nextRunAt, reportTitle } from './analyst.ts';
 
 const MODEL = Deno.env.get('OPENAI_MODEL') || 'gpt-6.2-sol';
 // Estimated price in USD per million tokens, for the cost log. Override with
@@ -578,6 +585,7 @@ async function ask(
   question: string,
   history: Array<{ role: 'user' | 'assistant'; content: string }>,
   usage: Usage,
+  onTool?: (name: string, args: Record<string, unknown>, result: Record<string, unknown>) => void,
 ) {
   const input: OpenAI.Responses.ResponseInputItem[] = [
     ...history.map((h) => ({ role: h.role, content: h.content }) as OpenAI.Responses.ResponseInputItem),
@@ -623,6 +631,7 @@ Today is ${new Date().toISOString().slice(0, 10)}.`,
         result = { error: e instanceof Error ? e.message : 'Tool failed' };
       }
       dataUsed.push({ tool: call.name, args });
+      onTool?.(call.name, args, (result ?? {}) as Record<string, unknown>);
       input.push({ type: 'function_call_output', call_id: call.call_id, output: JSON.stringify(result) });
     }
   }
@@ -1048,6 +1057,112 @@ async function autoInvestigate(admin: SupabaseClient, openai: OpenAI) {
   return { started };
 }
 
+// ---------- delegated analyst ----------
+interface Brief {
+  id: string; organization_id: string; created_by: string; question: string; cadence: string;
+  active: boolean; next_run_at: string | null; last_run_at: string | null; runs: number;
+}
+
+/** Answers one brief and files the report in the agent inbox. `db` reads the
+ *  data: the member's own client for "Run now", the service client (every tool
+ *  is scoped to the organization) for scheduled runs. */
+async function runBrief(opts: {
+  openai: OpenAI; db: SupabaseClient; admin: SupabaseClient; brief: Brief; investigationId: string; userId: string | null;
+}) {
+  const { openai, db, admin, brief, investigationId, userId } = opts;
+  const usage = emptyUsage();
+  const steps: Array<{ tool: string; summary: string; at: string }> = [];
+  const startedAt = new Date();
+  const repeats = brief.cadence !== 'once';
+  const logUsage = (status: string, error?: string) => admin.from('ai_usage').insert({
+    organization_id: brief.organization_id, user_id: userId ?? brief.created_by, feature: 'analyst', model: MODEL,
+    input_tokens: usage.input, cached_tokens: usage.cached, output_tokens: usage.output, reasoning_tokens: usage.reasoning,
+    tool_calls: usage.toolCalls, cost_usd: round(costOf(usage), 5), status, ...(error ? { error: error.slice(0, 300) } : {}),
+  });
+  try {
+    const result = await ask(openai, db, brief.organization_id, briefPrompt(brief.question, brief.cadence, brief.last_run_at), [], usage,
+      (name, args, res) => { steps.push({ tool: name, summary: stepSummary(name, args, res), at: new Date().toISOString() }); });
+    const answer = clipReport(String(result.answer ?? ''));
+    const title = reportTitle(brief.question);
+    const firstLine = answer.split('\n').find((l) => l.trim()) ?? '';
+    await admin.from('ai_investigations').update({
+      status: 'completed', steps, completed_at: new Date().toISOString(), cost_usd: round(costOf(usage), 5),
+      report: { headline: title, summary: firstLine.slice(0, 300), filed: 1 },
+    }).eq('id', investigationId);
+    await admin.from('ai_investigation_actions').insert({
+      investigation_id: investigationId, organization_id: brief.organization_id, agent: 'analyst', kind: 'notice',
+      title, description: answer,
+      rationale: `Asked by a team member${repeats ? ` (${brief.cadence} brief)` : ''}. AI-generated from SigmaSense data; check the figures before acting on them.`,
+      priority: 'low', subject_table: 'analyst_briefs', subject_id: brief.id,
+      dedupe_key: `analyst:${brief.id}:${startedAt.toISOString()}`,
+      payload: { brief_id: brief.id, question: brief.question, data_used: result.data_used ?? [] },
+    });
+    await admin.from('analyst_briefs').update({
+      runs: brief.runs + 1, last_run_at: startedAt.toISOString(), last_status: 'completed', last_error: null,
+      next_run_at: nextRunAt(brief.cadence, startedAt)?.toISOString() ?? null, active: repeats ? brief.active : false,
+    }).eq('id', brief.id);
+    await logUsage('ok');
+  } catch (e) {
+    const message =
+      e instanceof RateLimitError ? 'The AI service is busy. Try again in a minute.'
+      : e instanceof APIError ? `AI service error (${e.status ?? 'network'}).`
+      : e instanceof Error ? e.message : 'The analyst could not finish.';
+    console.error('analyst brief failed:', brief.id, e instanceof APIError ? `${e.status} ${e.message}` : e);
+    await admin.from('ai_investigations').update({
+      status: 'failed', steps, error: message.slice(0, 300), completed_at: new Date().toISOString(), cost_usd: round(costOf(usage), 5),
+    }).eq('id', investigationId);
+    // Repeat briefs try again at their next time; one-off briefs stop until run again.
+    await admin.from('analyst_briefs').update({
+      last_run_at: startedAt.toISOString(), last_status: 'failed', last_error: message.slice(0, 300),
+      next_run_at: nextRunAt(brief.cadence, startedAt)?.toISOString() ?? null, active: repeats ? brief.active : false,
+    }).eq('id', brief.id);
+    await logUsage('error', message);
+  }
+}
+
+const newAnalystRun = (admin: SupabaseClient, brief: Brief, trigger: 'manual' | 'scheduled', userId: string | null) =>
+  admin.from('ai_investigations').insert({
+    organization_id: brief.organization_id, agent: 'analyst', trigger, status: 'running', model: MODEL, created_by: userId,
+  }).select('id').single();
+
+/** Scheduler entry: runs due briefs in organizations that switched the analyst on. */
+async function runDueBriefs(admin: SupabaseClient, openai: OpenAI) {
+  const { data: due } = await admin
+    .from('analyst_briefs')
+    .select('*')
+    .eq('active', true)
+    .lte('next_run_at', new Date().toISOString())
+    .order('next_run_at', { ascending: true })
+    .limit(25);
+  if (!due?.length) return { started: 0 };
+  const orgIds = [...new Set(due.map((b) => b.organization_id as string))];
+  const { data: settings } = await admin.from('ai_settings').select('organization_id, enabled, agents').in('organization_id', orgIds);
+  const on = new Set((settings ?? [])
+    .filter((s) => s.enabled !== false && (s.agents as Record<string, unknown> | null)?.analyst === true)
+    .map((s) => s.organization_id as string));
+
+  const runs: Promise<unknown>[] = [];
+  for (const brief of due as Brief[]) {
+    if (runs.length >= BRIEFS_PER_RUN) break;
+    if (!on.has(brief.organization_id)) continue;
+    const { data: quota } = await admin.rpc('ss_ai_quota', { p_org: brief.organization_id });
+    if (!quota?.enabled || (quota?.remaining ?? 0) <= 0) {
+      await admin.from('analyst_briefs').update({ last_status: 'skipped', last_error: 'No AI requests left today; will try again next hour.' }).eq('id', brief.id);
+      continue;
+    }
+    // Claim it so an overlapping scheduler call doesn't run it twice.
+    const { data: claimed } = await admin.from('analyst_briefs')
+      .update({ next_run_at: new Date(Date.now() + 2 * 3_600_000).toISOString() })
+      .eq('id', brief.id).eq('next_run_at', brief.next_run_at!).select('id');
+    if (!claimed?.length) continue;
+    const { data: inv, error } = await newAnalystRun(admin, brief, 'scheduled', null);
+    if (error) continue;
+    runs.push(runBrief({ openai, db: admin, admin, brief, investigationId: inv.id, userId: null }));
+  }
+  if (runs.length) inBackground(Promise.allSettled(runs));
+  return { started: runs.length };
+}
+
 // ---------- handler ----------
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -1067,6 +1182,15 @@ Deno.serve(async (req) => {
     const apiKey = Deno.env.get('OPENAI_API_KEY');
     if (!apiKey || Deno.env.get('AI_DISABLED') === 'true') return json({ started: 0, note: 'AI not configured' });
     return json(await autoInvestigate(admin, new OpenAI({ apiKey, maxRetries: 2, timeout: 60_000 })));
+  }
+
+  if (action === 'run_briefs') {
+    const token = req.headers.get('x-scheduler-token') ?? '';
+    const { data: ok } = token ? await admin.rpc('ss_scheduler_token_ok', { token }) : { data: false };
+    if (!ok) return json({ error: 'Not allowed' }, 401);
+    const apiKey = Deno.env.get('OPENAI_API_KEY');
+    if (!apiKey || Deno.env.get('AI_DISABLED') === 'true') return json({ started: 0, note: 'AI not configured' });
+    return json(await runDueBriefs(admin, new OpenAI({ apiKey, maxRetries: 2, timeout: 90_000 })));
   }
 
   const authHeader = req.headers.get('Authorization') ?? '';
@@ -1117,7 +1241,23 @@ Deno.serve(async (req) => {
   if (action === 'explain_alert' && alert?.ai_explanation && !body.refresh) {
     return json({ explanation: alert.ai_explanation, explained_at: alert.ai_explained_at, cached: true });
   }
-  if (!['explain_alert', 'ask', 'explain_regression', 'investigate'].includes(action)) return json({ error: 'Unknown action' }, 400);
+  if (!['explain_alert', 'ask', 'explain_regression', 'investigate', 'run_brief'].includes(action)) return json({ error: 'Unknown action' }, 400);
+
+  // "Run now" on a brief: its author or an admin.
+  let brief: Brief | null = null;
+  if (action === 'run_brief') {
+    const { data } = await userDb.from('analyst_briefs').select('*').eq('id', String(body.brief_id ?? '')).eq('organization_id', orgId).maybeSingle();
+    if (!data) return json({ error: 'Brief not found' }, 404);
+    brief = data as Brief;
+    if (brief.created_by !== user.id) {
+      const { data: canManage } = await userDb.rpc('ss_can_manage_integrations', { target_org: orgId });
+      if (canManage !== true) return json({ error: 'Only the person who wrote this brief, or an admin, can run it.' }, 403);
+    }
+    const { data: running } = await admin.from('ai_investigations').select('id')
+      .eq('organization_id', orgId).eq('agent', 'analyst').eq('status', 'running')
+      .gte('created_at', new Date(Date.now() - 5 * 60_000).toISOString()).limit(3);
+    if ((running?.length ?? 0) >= 3) return json({ error: 'The analyst is already working on several briefs. Try again in a few minutes.' }, 429);
+  }
 
   // One investigation at a time per alert.
   if (action === 'investigate') {
@@ -1148,6 +1288,13 @@ Deno.serve(async (req) => {
   }
 
   const openai = new OpenAI({ apiKey, maxRetries: 2, timeout: action === 'investigate' ? 60_000 : 90_000 });
+
+  if (action === 'run_brief') {
+    const { data: inv, error } = await newAnalystRun(admin, brief!, 'manual', user.id);
+    if (error) return json({ error: 'Could not start the analyst.' }, 500);
+    inBackground(runBrief({ openai, db: userDb, admin, brief: brief!, investigationId: inv.id, userId: user.id }));
+    return json({ investigation_id: inv.id, model: MODEL }, 202);
+  }
 
   // The investigation runs in the background; the page follows its steps.
   if (action === 'investigate') {

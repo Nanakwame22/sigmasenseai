@@ -198,9 +198,11 @@ export async function decideAction(
     // Leave it proposed so someone with the right role can still approve it.
     return { status: 'proposed', error: failure };
   }
-  await admin.from('ai_investigation_actions').update({
-    status: 'approved', title, description, priority, result_table: resultTable, result_id: resultId, error: null, ...decided,
-  }).eq('id', action.id as string);
+  // A notice is read, not edited: keep its text as filed (reports can be long).
+  await admin.from('ai_investigation_actions').update(action.kind === 'notice'
+    ? { status: 'approved', error: null, ...decided }
+    : { status: 'approved', title, description, priority, result_table: resultTable, result_id: resultId, error: null, ...decided },
+  ).eq('id', action.id as string);
   if (action.kind === 'notice') return { status: 'approved' };
   await admin.from('audit_logs').insert({
     organization_id: orgId, user_id: userId, action: 'ai_action_approved', entity_type: resultTable, entity_id: resultId,

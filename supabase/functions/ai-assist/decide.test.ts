@@ -127,6 +127,10 @@ describe('decideAction', () => {
     expect(user.writes()).toHaveLength(0);
     expect(statusUpdates(admin)).toEqual(['approved']);
     expect(admin.writes('audit_logs')).toHaveLength(0);
+    // Its text is kept as filed, so a long report isn't cut short.
+    const [update] = admin.writes('ai_investigation_actions');
+    expect(update.payload).not.toHaveProperty('description');
+    expect(update.payload).not.toHaveProperty('title');
   });
 
   it('dismisses alerts with the member’s client, only open ones in the same organization', async () => {
