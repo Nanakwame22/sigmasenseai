@@ -4,8 +4,9 @@
  * Pure functions, no I/O. Formulas follow AIAG / Montgomery conventions.
  */
 
-import { normalCDF, normalQuantile } from './statisticalTests';
-import { fTestPValue } from './regression';
+import { fTestPValue, imrLimits, normalCDF, normalQuantile } from '../../supabase/functions/_shared/stats.ts';
+export { imrLimits, nelsonRules, NELSON_RULES } from '../../supabase/functions/_shared/stats.ts';
+export type { IMRLimits, RuleViolation } from '../../supabase/functions/_shared/stats.ts';
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -29,34 +30,6 @@ const CONSTANTS: Record<number, { A2: number; D3: number; D4: number; d2: number
 };
 
 // ── Control charts ──────────────────────────────────────────────────────────
-
-export interface IMRLimits {
-  center: number;
-  ucl: number;
-  lcl: number;
-  mrBar: number;
-  mrUcl: number;
-  /** Within-process sigma estimated from the average moving range (MR̄ / 1.128). */
-  sigmaWithin: number;
-  movingRanges: number[];
-}
-
-/** Individuals and moving-range chart limits. */
-export function imrLimits(values: number[]): IMRLimits {
-  if (values.length < 2) throw new Error('An I-MR chart needs at least 2 values.');
-  const movingRanges = values.slice(1).map((v, i) => Math.abs(v - values[i]));
-  const mrBar = mean(movingRanges);
-  const center = mean(values);
-  return {
-    center,
-    ucl: center + 2.66 * mrBar,
-    lcl: center - 2.66 * mrBar,
-    mrBar,
-    mrUcl: 3.267 * mrBar,
-    sigmaWithin: mrBar / 1.128,
-    movingRanges,
-  };
-}
 
 export interface XbarRLimits {
   n: number;
@@ -160,67 +133,6 @@ function checkPairs(a: number[], b: number[]) {
   if (a.length !== b.length) throw new Error('Each sample needs both a count and a sample size.');
   if (b.some((n) => !(n > 0))) throw new Error('Every sample size must be above 0.');
   if (a.some((x) => !(x >= 0))) throw new Error('Counts must be zero or more.');
-}
-
-// ── Nelson run rules ────────────────────────────────────────────────────────
-
-export interface RuleViolation {
-  rule: number;
-  index: number; // index of the point that completes the pattern
-  description: string;
-}
-
-export const NELSON_RULES: Record<number, string> = {
-  1: 'One point beyond 3σ from the center line',
-  2: 'Nine points in a row on the same side of the center line',
-  3: 'Six points in a row steadily increasing or decreasing',
-  4: 'Fourteen points in a row alternating up and down',
-  5: 'Two of three points beyond 2σ on the same side',
-  6: 'Four of five points beyond 1σ on the same side',
-  7: 'Fifteen points in a row within 1σ of the center line',
-  8: 'Eight points in a row beyond 1σ on either side',
-};
-
-/** Apply the eight Nelson rules to a series given its center line and sigma. */
-export function nelsonRules(values: number[], center: number, sigma: number): RuleViolation[] {
-  const out: RuleViolation[] = [];
-  if (!(sigma > 0)) return out;
-  const z = values.map((v) => (v - center) / sigma);
-  const add = (rule: number, index: number) => out.push({ rule, index, description: NELSON_RULES[rule] });
-
-  for (let i = 0; i < z.length; i++) {
-    if (Math.abs(z[i]) > 3) add(1, i);
-    if (i >= 8) {
-      const w = z.slice(i - 8, i + 1);
-      if (w.every((x) => x > 0) || w.every((x) => x < 0)) add(2, i);
-    }
-    if (i >= 5) {
-      const w = values.slice(i - 5, i + 1);
-      const up = w.every((x, k) => k === 0 || x > w[k - 1]);
-      const down = w.every((x, k) => k === 0 || x < w[k - 1]);
-      if (up || down) add(3, i);
-    }
-    if (i >= 13) {
-      const w = values.slice(i - 13, i + 1);
-      const d = w.slice(1).map((x, k) => Math.sign(x - w[k]));
-      if (d.every((s, k) => s !== 0 && (k === 0 || s === -d[k - 1]))) add(4, i);
-    }
-    if (i >= 2) {
-      const w = z.slice(i - 2, i + 1);
-      if (w.filter((x) => x > 2).length >= 2 || w.filter((x) => x < -2).length >= 2) add(5, i);
-    }
-    if (i >= 4) {
-      const w = z.slice(i - 4, i + 1);
-      if (w.filter((x) => x > 1).length >= 4 || w.filter((x) => x < -1).length >= 4) add(6, i);
-    }
-    if (i >= 14) {
-      if (z.slice(i - 14, i + 1).every((x) => Math.abs(x) < 1)) add(7, i);
-    }
-    if (i >= 7) {
-      if (z.slice(i - 7, i + 1).every((x) => Math.abs(x) > 1)) add(8, i);
-    }
-  }
-  return out;
 }
 
 // ── Process capability ──────────────────────────────────────────────────────

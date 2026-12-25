@@ -19,6 +19,7 @@ import { useToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { Link } from 'react-router-dom';
 import { fetchOrgMembership } from '../../lib/activeOrganization';
+import BeforeAfterPanel from './components/BeforeAfterPanel';
 
 interface HypothesisTest {
   id: string;
@@ -269,8 +270,8 @@ export default function HypothesisTestingPage() {
             testData.sample_size_2 = sample2.length;
             testData.mean_1 = sample1.reduce((a, b) => a + b, 0) / sample1.length;
             testData.mean_2 = sample2.reduce((a, b) => a + b, 0) / sample2.length;
-            testData.std_dev_1 = Math.sqrt(sample1.reduce((sum, value) => sum + Math.pow(value - testData.mean_1, 2), 0) / Math.max(sample1.length, 1));
-            testData.std_dev_2 = Math.sqrt(sample2.reduce((sum, value) => sum + Math.pow(value - testData.mean_2, 2), 0) / Math.max(sample2.length, 1));
+            testData.std_dev_1 = Math.sqrt(sample1.reduce((sum, value) => sum + Math.pow(value - testData.mean_1, 2), 0) / Math.max(sample1.length - 1, 1));
+            testData.std_dev_2 = Math.sqrt(sample2.reduce((sum, value) => sum + Math.pow(value - testData.mean_2, 2), 0) / Math.max(sample2.length - 1, 1));
           } else {
             result = runTwoSampleTTestFromSummary(
               formData.mean_1,
@@ -475,6 +476,8 @@ export default function HypothesisTestingPage() {
           New Test
         </button>
       </div>
+
+      {organizationId && <BeforeAfterPanel organizationId={organizationId} />}
 
       {/* Info Banner */}
       {metricsWithData.length === 0 ? (

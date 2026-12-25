@@ -110,4 +110,20 @@ describe('measureEffect', () => {
     const r = measureEffect(wait, series(30, 26, wobble(50)), NOW - 25 * DAY, NOW);
     expect(r.verdict).toBe('not_enough_data');
   });
+  it('does not call a noisy dip an improvement', () => {
+    // Six noisy days each side, 3.5 lower after: effect size ≈ 0.6, which the old
+    // rule (d ≥ 0.5) called a win. With so few days it is not significant.
+    const noisy = (base: number) => (i: number) => base + [8, -6, 3, -8, 5, -2, 7, -4][i % 8];
+    const r = measureEffect(wait, [...series(31, 25, noisy(50)), ...series(18, 12, noisy(46.5))], NOW - 25 * DAY, NOW);
+    expect(r.verdict).toBe('no_change');
+    expect(Math.abs(r.effectSize!)).toBeGreaterThan(0.5); // what the old rule would have counted
+    expect(r.pValue!).toBeGreaterThan(0.05);
+    expect(r.evidence).toContain('Welch t-test');
+  });
+  it('calls a clear, sustained drop an improvement, with the evidence', () => {
+    const r = measureEffect(wait, [...series(53, 25, wobble(50)), ...series(18, 0, wobble(40))], NOW - 25 * DAY, NOW);
+    expect(r.verdict).toBe('improved');
+    expect(r.pValue!).toBeLessThan(0.001);
+    expect(r.evidence).toMatch(/^very unlikely to be chance/);
+  });
 });

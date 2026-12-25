@@ -6,6 +6,10 @@
 //      the horizon (two weeks for daily data, two days for hourly data).
 //   2. Sustained shift: the last several periods are all on the bad side of
 //      the metric's usual level, which often comes before a breach.
+//   3. Out of statistical control: a recent point beyond the process's own
+//      3-sigma control limits, or 2 of 3 beyond 2 sigma, on the bad side
+//      (Nelson rules 1 and 5, I-MR limits from the earlier data). Catches a
+//      sudden jump that is unusual for this process even inside its limits.
 //
 // Only metrics with live data are checked (stopped feeds are the data
 // steward's job), and only while the metric is still inside its limits
@@ -14,6 +18,7 @@
 // look into it. Pure: takes rows, returns findings. No AI model is involved.
 import { isoWeek, lowerIsBetter, type Finding } from './followThrough.ts';
 import { typicalGap } from './steward.ts';
+import { imrLimits, nelsonRules } from '../_shared/stats.ts';
 
 export interface WarningMetric {
   id: string;
@@ -168,24 +173,61 @@ export function earlyWarnings(metrics: WarningMetric[], nowMs: number): Finding[
     const badUp = direction === true || (direction === null && upper !== null && lower === null);
     const badDown = direction === false || (direction === null && lower !== null && upper === null);
     const allAbove = recent.every((v) => v > usual), allBelow = recent.every((v) => v < usual);
-    if (!((allAbove && badUp) || (allBelow && badDown))) continue;
     const mean = recent.reduce((a, b) => a + b, 0) / recent.length;
     // Ignore tiny shifts: at least half the spread of the earlier values.
     const spread = Math.sqrt(before.reduce((a, v) => a + (v - usual) ** 2, 0) / before.length);
-    if (spread > 0 && Math.abs(mean - usual) < 0.5 * spread) continue;
-    const up = allAbove;
+    const shifted = ((allAbove && badUp) || (allBelow && badDown)) && !(spread > 0 && Math.abs(mean - usual) < 0.5 * spread);
+    if (shifted) {
+      const up = allAbove;
+      findings.push({
+        kind: 'notice',
+        title: `${m.name} has been ${up ? 'higher' : 'lower'} than usual for ${plural(run, unitWord)}`,
+        description:
+          `Every one of the last ${plural(run, unitWord)} has been ${up ? 'above' : 'below'} its usual level of ${withUnit(usual, m.unit)} ` +
+          `(average ${withUnit(mean, m.unit)}). A run like this usually means something changed in the process, even before any limit is crossed.`,
+        rationale: `${run} periods in a row on one side of the usual level is very unlikely by chance (under 1%).`,
+        priority: 'medium',
+        dedupe_key: `early-shift:${m.id}:${up ? 'up' : 'down'}:${week}`,
+        subject_id: m.id,
+        subject_table: 'metrics',
+        payload: { metric_id: m.id, usual, recent_mean: mean, grain, run },
+      });
+      continue;
+    }
+
+    // 3. Out of statistical control: control limits from the earlier data,
+    // Nelson rules 1 and 5 on the recent points, bad side only.
+    if (before.length < MIN_BUCKETS || (!badUp && !badDown)) continue;
+    const lim = imrLimits(before);
+    if (!(lim.sigmaWithin > 0)) continue;
+    const values = series.map((b) => b.v);
+    const firstRecent = values.length - run;
+    const signal = nelsonRules(values, lim.center, lim.sigmaWithin)
+      .filter((v) => (v.rule === 1 || v.rule === 5) && v.index >= firstRecent)
+      .map((v) => ({ ...v, up: values[v.index] > lim.center }))
+      .filter((v) => (v.up && badUp) || (!v.up && badDown))
+      .sort((a, b) => a.rule - b.rule || b.index - a.index)[0];
+    if (!signal) continue;
+    const point = series[signal.index];
+    const when = new Date(point.t).toISOString().slice(0, grain === 'day' ? 10 : 13).replace('T', ' ') + (grain === 'hour' ? ':00' : '');
+    const bound = signal.up ? lim.ucl : lim.lcl;
+    const what = signal.rule === 1
+      ? `On ${when} it reached ${withUnit(point.v, m.unit)}, beyond its control limit of ${withUnit(bound, m.unit)}`
+      : `Two of the three ${unitWord}s up to ${when} were more than 2 sigma ${signal.up ? 'above' : 'below'} its usual level (latest ${withUnit(point.v, m.unit)})`;
     findings.push({
       kind: 'notice',
-      title: `${m.name} has been ${up ? 'higher' : 'lower'} than usual for ${plural(run, unitWord)}`,
+      title: `${m.name} is out of statistical control`,
       description:
-        `Every one of the last ${plural(run, unitWord)} has been ${up ? 'above' : 'below'} its usual level of ${withUnit(usual, m.unit)} ` +
-        `(average ${withUnit(mean, m.unit)}). A run like this usually means something changed in the process, even before any limit is crossed.`,
-      rationale: `${run} periods in a row on one side of the usual level is very unlikely by chance (under 1%).`,
-      priority: 'medium',
-      dedupe_key: `early-shift:${m.id}:${up ? 'up' : 'down'}:${week}`,
+        `${what}. Its control limits, from the earlier ${plural(before.length, unitWord)}, are ${withUnit(lim.lcl, m.unit)} to ${withUnit(lim.ucl, m.unit)} ` +
+        `around a center of ${withUnit(lim.center, m.unit)}.\n\nA point like this has a special cause: find what was different at that time (staffing, volume, a system change, a data error) before it repeats.`,
+      rationale: signal.rule === 1
+        ? 'A point beyond 3 sigma happens by chance about 3 times in 1,000 for a stable process.'
+        : 'Two of three points beyond 2 sigma on one side happens by chance under 1% of the time for a stable process.',
+      priority: signal.rule === 1 ? 'medium' : 'low',
+      dedupe_key: `early-spc:${m.id}:${signal.up ? 'up' : 'down'}:${week}`,
       subject_id: m.id,
       subject_table: 'metrics',
-      payload: { metric_id: m.id, usual, recent_mean: mean, grain, run },
+      payload: { metric_id: m.id, rule: signal.rule, center: lim.center, ucl: lim.ucl, lcl: lim.lcl, value: point.v, at: point.t, grain },
     });
   }
   return findings;

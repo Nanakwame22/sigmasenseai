@@ -5,12 +5,16 @@
 //     none.
 //   - Completed action items linked to a metric: three weeks after the fix,
 //     compares the metric's daily averages for the 4 weeks before completion
-//     with weeks 2-6 after it. If it improved, says so; if it did not, or got
-//     worse, proposes reopening the item. Items with no linked metric get one
+//     with weeks 2-6 after it, using a significance test (Welch's t-test, or
+//     Mann-Whitney for skewed data), so noise is not mistaken for a result.
+//     If it improved, says so; if it did not, or got worse, proposes
+//     reopening the item. Items with no linked metric get one
 //     notice asking for one.
 //
 // Pure: takes rows, returns findings. The run-agents function reads the rows
 // and stores the findings as inbox items. No AI model is involved.
+
+import { beforeAfter, type BeforeAfterResult } from '../_shared/stats.ts';
 
 export interface ActionItemRow {
   id: string;
@@ -103,20 +107,10 @@ function dailyMeans(readings: Reading[], from: number, to: number): number[] {
   return [...byDay.values()].map((e) => e.sum / e.n);
 }
 
-const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-const variance = (xs: number[]) => {
-  const m = mean(xs);
-  return xs.length > 1 ? xs.reduce((a, x) => a + (x - m) ** 2, 0) / (xs.length - 1) : 0;
-};
 const fmt = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
 const dateOnly = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
-export interface EffectResult {
-  verdict: 'improved' | 'worse' | 'no_change' | 'unknown_direction' | 'not_enough_data';
-  before?: number;
-  after?: number;
-  changePct?: number | null;
-  effectSize?: number;
+export interface EffectResult extends Omit<BeforeAfterResult, 'n1' | 'n2'> {
   beforeDays: number;
   afterDays: number;
 }
@@ -125,19 +119,8 @@ export interface EffectResult {
 export function measureEffect(metric: MetricRow, readings: Reading[], completedMs: number, nowMs: number): EffectResult {
   const before = dailyMeans(readings, completedMs - BEFORE_DAYS * DAY, completedMs);
   const after = dailyMeans(readings, completedMs + AFTER_START_DAYS * DAY, Math.min(completedMs + AFTER_END_DAYS * DAY, nowMs));
-  if (before.length < MIN_DAYS_OF_DATA || after.length < MIN_DAYS_OF_DATA) {
-    return { verdict: 'not_enough_data', beforeDays: before.length, afterDays: after.length };
-  }
-  const b = mean(before), a = mean(after);
-  const pooled = Math.sqrt((variance(before) + variance(after)) / 2);
-  const effectSize = pooled > 0 ? (a - b) / pooled : a === b ? 0 : Math.sign(a - b) * Infinity;
-  const changePct = b !== 0 ? ((a - b) / Math.abs(b)) * 100 : null;
-  const base = { before: b, after: a, changePct, effectSize, beforeDays: before.length, afterDays: after.length };
-  const meaningful = Math.abs(effectSize) >= 0.5 && (changePct === null || Math.abs(changePct) >= 3);
-  if (!meaningful) return { verdict: 'no_change', ...base };
-  const lower = lowerIsBetter(metric);
-  if (lower === null) return { verdict: 'unknown_direction', ...base };
-  return { verdict: (a < b) === lower ? 'improved' : 'worse', ...base };
+  const { n1, n2, ...r } = beforeAfter(before, after, { lowerIsBetter: lowerIsBetter(metric), minN: MIN_DAYS_OF_DATA });
+  return { ...r, beforeDays: n1, afterDays: n2 };
 }
 
 export function reviewActionItems(
@@ -217,7 +200,7 @@ export function reviewActionItems(
     const numbers = r.before !== undefined
       ? `${metric.name} averaged ${fmt(r.before)}${unit} in the 4 weeks before ${done} and ${fmt(r.after!)}${unit} afterwards`
         + (r.changePct != null ? ` (${r.changePct > 0 ? '+' : ''}${r.changePct.toFixed(1)}%)` : '')
-        + `, from ${r.beforeDays} and ${r.afterDays} days of data.`
+        + `, from ${r.beforeDays} and ${r.afterDays} days of data. The difference is ${r.evidence}.`
       : '';
     const payload = { action_item_id: item.id, metric_id: metric.id, completed_on: done, ...r };
 
@@ -254,7 +237,7 @@ export function reviewActionItems(
         description: numbers,
         rationale: worse
           ? `${metric.name} got worse after this was completed, so the fix may not have addressed the cause.`
-          : `${metric.name} has not changed meaningfully since this was completed, so the fix may not have worked.`,
+          : `${metric.name} has not changed by a meaningful, statistically significant amount since this was completed, so the fix may not have worked.`,
         priority: worse ? 'high' : 'medium', dedupe_key: key, subject_id: item.id, payload,
       });
     }

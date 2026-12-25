@@ -80,3 +80,21 @@ describe('helpers', () => {
     expect(f.r2).toBeCloseTo(1);
   });
 });
+
+describe('out of statistical control', () => {
+  it('flags a sudden jump beyond the control limits, even inside the spec limit', () => {
+    // Stable around 30 (±1), then one day at 38: inside the 45 limit, far outside 3 sigma.
+    const f = run([metric({ readings: series(30, DAY, (i) => (i === 27 ? 38 : 30 + noise(i, 2))) })]);
+    const spc = f.find((x) => x.dedupe_key.startsWith('early-spc:'))!;
+    expect(spc.title).toBe('ED Wait Time is out of statistical control');
+    expect(spc.description).toContain('beyond its control limit');
+    expect(spc.payload).toMatchObject({ metric_id: 'm1', rule: 1 });
+    expect(spc.priority).toBe('medium');
+  });
+  it('ignores a jump on the good side, and stable data', () => {
+    expect(run([metric({ readings: series(30, DAY, (i) => (i === 27 ? 22 : 30 + noise(i, 2))) })])
+      .some((x) => x.dedupe_key.startsWith('early-spc:'))).toBe(false);
+    expect(run([metric({})]).length).toBe(0);
+  });
+});
+

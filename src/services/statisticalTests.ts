@@ -2,7 +2,9 @@
 // p-values and critical values are exact (regularized incomplete beta / gamma
 // functions), shared with the regression in ./regression.
 
-import { fTestPValue, lnGamma, tCritical, tTestPValue } from './regression';
+import { chiSquarePValue, fTestPValue, normalCDF, normalQuantile, tCritical, tTestPValue } from '../../supabase/functions/_shared/stats.ts';
+export { chiSquarePValue, normalCDF, normalQuantile, welchTTest, mannWhitneyU, andersonDarling, beforeAfter, describeEvidence } from '../../supabase/functions/_shared/stats.ts';
+export type { WelchResult, MannWhitneyResult, NormalityResult, BeforeAfterResult, ChangeVerdict } from '../../supabase/functions/_shared/stats.ts';
 
 export interface TTestResult {
   testStatistic: number;
@@ -46,71 +48,6 @@ function sampleSD(values: number[]): number {
 
 function requireSize(values: number[], min: number, label: string) {
   if (values.length < min) throw new Error(`${label} needs at least ${min} values (got ${values.length}).`);
-}
-
-// ── Distributions ───────────────────────────────────────────────────────────
-
-/** Regularized lower incomplete gamma P(a, x). */
-function regularizedGammaP(a: number, x: number): number {
-  if (x <= 0) return 0;
-  const gln = lnGamma(a);
-  if (x < a + 1) {
-    // Series expansion
-    let ap = a;
-    let sum = 1 / a;
-    let del = sum;
-    for (let n = 0; n < 500; n++) {
-      ap += 1;
-      del *= x / ap;
-      sum += del;
-      if (Math.abs(del) < Math.abs(sum) * 1e-15) break;
-    }
-    return sum * Math.exp(-x + a * Math.log(x) - gln);
-  }
-  // Continued fraction for Q, then P = 1 − Q
-  const FPMIN = 1e-300;
-  let b = x + 1 - a;
-  let c = 1 / FPMIN;
-  let d = 1 / b;
-  let h = d;
-  for (let i = 1; i < 500; i++) {
-    const an = -i * (i - a);
-    b += 2;
-    d = an * d + b;
-    if (Math.abs(d) < FPMIN) d = FPMIN;
-    c = b + an / c;
-    if (Math.abs(c) < FPMIN) c = FPMIN;
-    d = 1 / d;
-    const del = d * c;
-    h *= del;
-    if (Math.abs(del - 1) < 1e-15) break;
-  }
-  return 1 - Math.exp(-x + a * Math.log(x) - gln) * h;
-}
-
-/** Upper-tail p-value for a chi-square statistic. */
-export function chiSquarePValue(x: number, df: number): number {
-  if (!Number.isFinite(x)) return 0;
-  if (x <= 0) return 1;
-  return Math.max(0, 1 - regularizedGammaP(df / 2, x / 2));
-}
-
-/** Standard normal CDF (exact via the incomplete gamma function). */
-export function normalCDF(z: number): number {
-  const p = 0.5 * regularizedGammaP(0.5, (z * z) / 2);
-  return z >= 0 ? 0.5 + p : 0.5 - p;
-}
-
-/** Inverse standard normal CDF, by bisection. */
-export function normalQuantile(p: number): number {
-  let lo = -40;
-  let hi = 40;
-  for (let i = 0; i < 200; i++) {
-    const mid = (lo + hi) / 2;
-    if (normalCDF(mid) < p) lo = mid;
-    else hi = mid;
-  }
-  return (lo + hi) / 2;
 }
 
 const decide = (pValue: number, alpha: number) => (pValue < alpha ? 'reject_null' as const : 'fail_to_reject' as const);
