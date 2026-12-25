@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { submitLead } from '../../../lib/submitLead';
 
 export default function ContactForm() {
   const [formData, setFormData] = useState({
@@ -13,6 +14,9 @@ export default function ContactForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
+  // When the form was shown; forms sent within seconds are treated as bots.
+  const startedAt = useRef(performance.now());
+  const [website, setWebsite] = useState(''); // honeypot
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -33,45 +37,15 @@ export default function ContactForm() {
       return;
     }
 
-    try {
-      // Prepare form data in application/x-www-form-urlencoded format
-      const formBody = new URLSearchParams();
-      Object.entries(formData).forEach(([key, value]) => {
-        if (value) {
-          formBody.append(key, value);
-        }
-      });
-
-      const response = await fetch('https://readdy.ai/api/form/d4n6rc9btbscp07qba2g', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: formBody.toString()
-      });
-
-      if (response.ok) {
-        setSubmitStatus('success');
-        // Reset form
-        setFormData({
-          name: '',
-          email: '',
-          company: '',
-          phone: '',
-          industry: '',
-          message: '',
-          interest: ''
-        });
-      } else {
-        throw new Error('Submission failed');
-      }
-    } catch (error) {
+    const error = await submitLead('contact', { ...formData, website }, startedAt.current);
+    if (error) {
       setSubmitStatus('error');
-      setErrorMessage('Failed to submit form. Please try again.');
-      console.error('Form submission error:', error);
-    } finally {
-      setIsSubmitting(false);
+      setErrorMessage(error);
+    } else {
+      setSubmitStatus('success');
+      setFormData({ name: '', email: '', company: '', phone: '', industry: '', message: '', interest: '' });
     }
+    setIsSubmitting(false);
   };
 
   const remainingChars = 500 - formData.message.length;
@@ -128,9 +102,14 @@ export default function ContactForm() {
             <form 
               id="contact-form"
               onSubmit={handleSubmit} 
-              data-readdy-form
-              className="space-y-6"
+              className="relative space-y-6"
             >
+              {/* Honeypot: hidden from people, filled by bots. */}
+              <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                <label htmlFor="contact-website">Website</label>
+                <input id="contact-website" type="text" name="website" tabIndex={-1} autoComplete="off" value={website} onChange={e => setWebsite(e.target.value)} />
+              </div>
+
               <div>
                 <label htmlFor="name" className="block text-sm font-medium text-slate-800 mb-2">
                   Full Name <span className="text-red-500">*</span>
@@ -139,6 +118,7 @@ export default function ContactForm() {
                   type="text"
                   id="name"
                   name="name"
+                  autoComplete="name"
                   value={formData.name}
                   onChange={handleChange}
                   required
@@ -155,6 +135,7 @@ export default function ContactForm() {
                   type="email"
                   id="email"
                   name="email"
+                  autoComplete="email"
                   value={formData.email}
                   onChange={handleChange}
                   required
@@ -171,6 +152,7 @@ export default function ContactForm() {
                   type="text"
                   id="company"
                   name="company"
+                  autoComplete="organization"
                   value={formData.company}
                   onChange={handleChange}
                   required
@@ -187,6 +169,7 @@ export default function ContactForm() {
                   type="tel"
                   id="phone"
                   name="phone"
+                  autoComplete="tel"
                   value={formData.phone}
                   onChange={handleChange}
                   className="w-full px-4 py-3 border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 text-base min-h-[48px] transition-shadow"
@@ -300,7 +283,9 @@ export default function ContactForm() {
               </button>
 
               <p className="text-xs text-gray-500 text-center">
-                By submitting this form, you agree to our Privacy Policy and Terms of Service
+                By submitting this form, you agree to our{' '}
+                <a href="/privacy" className="underline hover:text-slate-700">Privacy Policy</a> and{' '}
+                <a href="/terms" className="underline hover:text-slate-700">Terms of Service</a>
               </p>
             </form>
           </div>

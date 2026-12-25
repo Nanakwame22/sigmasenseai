@@ -1,17 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { submitLead } from '../../../lib/submitLead';
 
 interface BookDemoModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-const CALENDLY_URL = 'https://calendly.com/your-team/demo';
+// Booking page for the "Pick a time" tab. Unset (or the old placeholder)
+// hides the tab, so visitors only see the message form.
+const CALENDLY_URL = (() => {
+  const url = (import.meta.env.VITE_CALENDLY_URL as string | undefined)?.trim() ?? '';
+  return /^https:\/\/calendly\.com\/(?!your-team\/)/.test(url) ? url : '';
+})();
 
 export default function BookDemoModal({ isOpen, onClose }: BookDemoModalProps) {
-  const [activeTab, setActiveTab] = useState<'calendar' | 'form'>('calendar');
+  const [activeTab, setActiveTab] = useState<'calendar' | 'form'>(CALENDLY_URL ? 'calendar' : 'form');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [charCount, setCharCount] = useState(0);
+  const [errorMessage, setErrorMessage] = useState('');
+  // When the modal opened; forms sent within seconds are treated as bots.
+  const startedAt = useRef(performance.now());
+  useEffect(() => {
+    if (isOpen) startedAt.current = performance.now();
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -22,22 +34,15 @@ export default function BookDemoModal({ isOpen, onClose }: BookDemoModalProps) {
     if (message.length > 500) return;
 
     setIsSubmitting(true);
-    const data = new FormData(form);
-    const params = new URLSearchParams();
-    data.forEach((value, key) => params.append(key, value as string));
-
-    try {
-      await fetch('https://readdy.ai/api/form/d6otaj539lnhn4hh1gv0', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: params.toString(),
-      });
-      setSubmitted(true);
-    } catch {
-      setSubmitted(true);
-    } finally {
-      setIsSubmitting(false);
-    }
+    setErrorMessage('');
+    const fields: Record<string, string> = {};
+    new FormData(form).forEach((value, key) => {
+      if (typeof value === 'string' && value) fields[key] = value;
+    });
+    const error = await submitLead('demo', fields, startedAt.current);
+    setIsSubmitting(false);
+    if (error) setErrorMessage(error);
+    else setSubmitted(true);
   };
 
   return (
@@ -56,11 +61,12 @@ export default function BookDemoModal({ isOpen, onClose }: BookDemoModalProps) {
             </div>
             <div>
               <h2 className="text-lg font-bold text-gray-900">Book a Demo</h2>
-              <p className="text-xs text-gray-500">Pick a time or send us a message</p>
+              <p className="text-xs text-gray-500">{CALENDLY_URL ? 'Pick a time or send us a message' : 'Tell us about your team and we will set up a time'}</p>
             </div>
           </div>
           <button
             onClick={onClose}
+            aria-label="Close"
             className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-all cursor-pointer"
           >
             <i className="ri-close-line text-lg"></i>
@@ -68,6 +74,7 @@ export default function BookDemoModal({ isOpen, onClose }: BookDemoModalProps) {
         </div>
 
         {/* Tabs */}
+        {CALENDLY_URL && (
         <div className="px-8 pt-5 pb-0">
           <div className="flex space-x-1 bg-gray-100 rounded-full p-1 w-fit">
             <button
@@ -98,11 +105,12 @@ export default function BookDemoModal({ isOpen, onClose }: BookDemoModalProps) {
             </button>
           </div>
         </div>
+        )}
 
         <div className="px-8 py-6 flex-1">
 
           {/* ── CALENDAR TAB ── */}
-          {activeTab === 'calendar' && (
+          {activeTab === 'calendar' && CALENDLY_URL && (
             <div className="flex flex-col">
               <p className="text-sm text-gray-500 mb-4">
                 Choose a date and time that works for you. A SigmaSense expert will join the call.
@@ -163,11 +171,15 @@ export default function BookDemoModal({ isOpen, onClose }: BookDemoModalProps) {
                 </div>
               ) : (
                 <form
-                  data-readdy-form
                   id="book-demo-form"
                   onSubmit={handleSubmit}
-                  className="space-y-5"
+                  className="relative space-y-5"
                 >
+                  {/* Honeypot: hidden from people, filled by bots. */}
+                  <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                    <label htmlFor="demo-website">Website</label>
+                    <input id="demo-website" type="text" name="website" tabIndex={-1} autoComplete="off" />
+                  </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1.5">
@@ -176,6 +188,7 @@ export default function BookDemoModal({ isOpen, onClose }: BookDemoModalProps) {
                       <input
                         type="text"
                         name="first_name"
+                        autoComplete="given-name"
                         required
                         placeholder="Jane"
                         className="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 transition-all"
@@ -188,6 +201,7 @@ export default function BookDemoModal({ isOpen, onClose }: BookDemoModalProps) {
                       <input
                         type="text"
                         name="last_name"
+                        autoComplete="family-name"
                         required
                         placeholder="Smith"
                         className="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 transition-all"
@@ -202,6 +216,7 @@ export default function BookDemoModal({ isOpen, onClose }: BookDemoModalProps) {
                     <input
                       type="email"
                       name="email"
+                        autoComplete="email"
                       required
                       placeholder="jane@company.com"
                       className="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 transition-all"
@@ -216,6 +231,7 @@ export default function BookDemoModal({ isOpen, onClose }: BookDemoModalProps) {
                       <input
                         type="text"
                         name="company"
+                        autoComplete="organization"
                         required
                         placeholder="Acme Corp"
                         className="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 transition-all"
@@ -228,6 +244,7 @@ export default function BookDemoModal({ isOpen, onClose }: BookDemoModalProps) {
                       <input
                         type="text"
                         name="job_title"
+                        autoComplete="organization-title"
                         placeholder="Operations Manager"
                         className="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 transition-all"
                       />
@@ -295,6 +312,12 @@ export default function BookDemoModal({ isOpen, onClose }: BookDemoModalProps) {
                       {charCount}/500
                     </p>
                   </div>
+
+                  {errorMessage && (
+                    <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
+                      {errorMessage}
+                    </p>
+                  )}
 
                   <button
                     type="submit"
