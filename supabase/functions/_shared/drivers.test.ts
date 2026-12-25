@@ -57,6 +57,18 @@ describe('findDrivers', () => {
     expect(hourly.grain).toBe('hour');
     expect(hourly.drivers[0]?.lag).toBe(2);
   });
+  it('uses weeks for weekly feeds (e.g. CDC data stamped each Saturday)', () => {
+    const sat = Date.parse('2024-01-06T00:00:00Z');
+    const weekly = (id: string, name: string, values: number[]): SeriesInput => ({
+      id, name, unit: null, readings: values.map((v, i) => ({ value: v, timestamp: new Date(sat + i * 7 * DAY).toISOString() })),
+    });
+    const r = findDrivers(weekly('w', 'ICU Bed Occupancy (%)', wait), [weekly('s', 'Flu Admissions', staff), weekly('n', 'Noise', noise)]);
+    expect(r.grain).toBe('week');
+    expect(r.drivers[0].id).toBe('s');
+    expect(r.drivers[0].lag).toBe(2);
+    expect(r.drivers[0].q).toBeLessThan(0.001);
+    expect(r.drivers[0].evidence).toMatch(/2 weeks later .* weeks of changes/);
+  });
 });
 
 describe('helpers', () => {

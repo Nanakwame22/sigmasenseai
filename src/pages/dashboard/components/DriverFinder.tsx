@@ -9,6 +9,9 @@ import { findDrivers, fishboneFromDrivers, type Driver, type DriverResult, type 
 interface MetricRow { id: string; name: string; unit: string | null }
 
 const LOOKBACK_DAYS = 180;
+/** Readings about a week apart: look back three years instead. */
+const WEEKLY_GAP_DAYS = 3.5;
+const WEEKLY_LOOKBACK_DAYS = 3 * 365;
 const MAX_ROWS = 5000;
 
 export default function DriverFinder({ organizationId, userId, onCreated }: { organizationId: string; userId: string; onCreated: () => void }) {
@@ -32,11 +35,15 @@ export default function DriverFinder({ organizationId, userId, onCreated }: { or
     setRunning(true); setResult(null); setDecision({});
     try {
       // Read every metric's recent readings, anchored to the target's latest reading.
-      const { data: last } = await supabase.from('metric_data').select('timestamp').eq('metric_id', target.id)
-        .order('timestamp', { ascending: false }).limit(1).maybeSingle();
+      const { data: lastRows } = await supabase.from('metric_data').select('timestamp').eq('metric_id', target.id)
+        .order('timestamp', { ascending: false }).limit(3);
+      const last = lastRows?.[0];
       if (!last) { setResult({ grain: null, drivers: [], tested: 0, reason: `${target.name} has no readings yet.` }); return; }
       const to = Date.parse(last.timestamp);
-      const from = new Date(to - LOOKBACK_DAYS * 86_400_000).toISOString();
+      // Weekly feeds need a longer history to have enough periods to compare.
+      const oldest = Date.parse(lastRows![lastRows!.length - 1].timestamp);
+      const weekly = lastRows!.length === 3 && (to - oldest) / 2 >= WEEKLY_GAP_DAYS * 86_400_000;
+      const from = new Date(to - (weekly ? WEEKLY_LOOKBACK_DAYS : LOOKBACK_DAYS) * 86_400_000).toISOString();
       const series: SeriesInput[] = [];
       for (const m of metrics) {
         const { data } = await supabase.from('metric_data').select('value, timestamp').eq('metric_id', m.id)

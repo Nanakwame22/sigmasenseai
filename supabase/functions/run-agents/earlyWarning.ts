@@ -3,7 +3,8 @@
 //
 //   1. On course to cross a limit: a clear, steady trend (not noise) that,
 //      if it continues, crosses the metric's upper or lower threshold within
-//      the horizon (two weeks for daily data, two days for hourly data).
+//      the horizon (two weeks for daily data, two days for hourly data,
+//      eight weeks for weekly data).
 //   2. Sustained shift: the last several periods are all on the bad side of
 //      the metric's usual level, which often comes before a breach.
 //   3. Out of statistical control: a recent point beyond the process's own
@@ -19,6 +20,7 @@
 import { isoWeek, lowerIsBetter, type Finding } from './followThrough.ts';
 import { typicalGap } from './steward.ts';
 import { imrLimits, nelsonRules } from '../_shared/stats.ts';
+import { bucketStart } from '../_shared/drivers.ts';
 
 export interface WarningMetric {
   id: string;
@@ -34,34 +36,36 @@ export interface WarningMetric {
 
 const HOUR = 3_600_000;
 const DAY = 86_400_000;
-/** Feeds slower than this are bucketed by day, faster ones by hour. */
+/** Feeds faster than this are bucketed by hour... */
 const HOURLY_BELOW = 6 * HOUR;
+/** ...slower than this by week (e.g. public-health data), else by day. */
+const WEEKLY_FROM = 3.5 * DAY;
 const MIN_BUCKETS = 8;
-const TREND_WINDOW = { day: 14, hour: 48 };
-const HORIZON = { day: 14, hour: 48 };
+const TREND_WINDOW = { day: 14, hour: 48, week: 12 };
+const HORIZON = { day: 14, hour: 48, week: 8 };
 /** Trend must be this many standard errors from flat... */
 const MIN_T = 3;
 /** ...and explain at least this share of the variation. */
 const MIN_R2 = 0.5;
-const SHIFT_RUN = { day: 7, hour: 12 };
+const SHIFT_RUN = { day: 7, hour: 12, week: 7 };
 /** Crossing within this share of the horizon is urgent. */
 const URGENT_SHARE = 1 / 3;
 
-type Grain = 'day' | 'hour';
+type Grain = 'day' | 'hour' | 'week';
+const SIZE: Record<Grain, number> = { hour: HOUR, day: DAY, week: 7 * DAY };
 
-/** Means per day or hour, oldest first, with each bucket's start time. */
+/** Means per hour, day or week, oldest first, with each bucket's start time and latest reading time. */
 export function buckets(readings: WarningMetric['readings'], grain: Grain) {
-  const size = grain === 'day' ? DAY : HOUR;
-  const by = new Map<number, { sum: number; n: number }>();
+  const by = new Map<number, { sum: number; n: number; last: number }>();
   for (const r of readings) {
     const t = Date.parse(r.timestamp), v = Number(r.value);
     if (!Number.isFinite(t) || !Number.isFinite(v)) continue;
-    const k = Math.floor(t / size) * size;
-    const e = by.get(k) ?? { sum: 0, n: 0 };
-    e.sum += v; e.n++;
+    const k = bucketStart(t, grain);
+    const e = by.get(k) ?? { sum: 0, n: 0, last: t };
+    e.sum += v; e.n++; e.last = Math.max(e.last, t);
     by.set(k, e);
   }
-  return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([t, e]) => ({ t, v: e.sum / e.n }));
+  return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([t, e]) => ({ t, v: e.sum / e.n, last: e.last }));
 }
 
 /** Least-squares line through (x, y), with slope t-statistic and R². */
@@ -103,11 +107,11 @@ export function earlyWarnings(metrics: WarningMetric[], nowMs: number): Finding[
     const latest = Math.max(...m.readings.map((r) => Date.parse(r.timestamp)).filter(Number.isFinite));
     if (gap === null || nowMs - latest > Math.max(3 * gap, 2 * DAY)) continue;
 
-    const grain: Grain = gap < HOURLY_BELOW ? 'hour' : 'day';
+    const grain: Grain = gap < HOURLY_BELOW ? 'hour' : gap >= WEEKLY_FROM ? 'week' : 'day';
     const series = buckets(m.readings, grain);
     if (series.length < MIN_BUCKETS) continue;
-    const size = grain === 'day' ? DAY : HOUR;
-    const unitWord = grain === 'day' ? 'day' : 'hour';
+    const size = SIZE[grain];
+    const unitWord = grain;
     const current = series[series.length - 1].v;
 
     // Already outside a limit: alerts deal with it.
@@ -138,7 +142,7 @@ export function earlyWarnings(metrics: WarningMetric[], nowMs: number): Finding[
             kind: 'notice',
             title: `${m.name} is on course to cross its ${side} limit in about ${plural(eta, unitWord)}`,
             description,
-            rationale: `The trend is steady (it explains ${Math.round(fit.r2 * 100)}% of the variation), not day-to-day noise.`,
+            rationale: `The trend is steady (it explains ${Math.round(fit.r2 * 100)}% of the variation), not ${grain === 'hour' ? 'hour-to-hour' : grain === 'week' ? 'week-to-week' : 'day-to-day'} noise.`,
             priority: urgent ? 'high' : 'medium',
             dedupe_key: `early-trend:${m.id}:${side}:${week}`,
             subject_id: m.id,
@@ -155,7 +159,7 @@ export function earlyWarnings(metrics: WarningMetric[], nowMs: number): Finding[
               dedupe_key: `early-action:${m.id}:${side}:${week}`,
               subject_id: m.id,
               subject_table: 'metrics',
-              payload: { metric_id: m.id, due_in_days: grain === 'day' ? Math.max(1, Math.min(7, eta - 1)) : 1 },
+              payload: { metric_id: m.id, due_in_days: grain === 'day' ? Math.max(1, Math.min(7, eta - 1)) : grain === 'week' ? 7 : 1 },
             });
           }
           warned = true;
@@ -209,11 +213,13 @@ export function earlyWarnings(metrics: WarningMetric[], nowMs: number): Finding[
       .sort((a, b) => a.rule - b.rule || b.index - a.index)[0];
     if (!signal) continue;
     const point = series[signal.index];
-    const when = new Date(point.t).toISOString().slice(0, grain === 'day' ? 10 : 13).replace('T', ' ') + (grain === 'hour' ? ':00' : '');
+    const when = grain === 'week'
+      ? `the week to ${new Date(point.last).toISOString().slice(0, 10)}`
+      : new Date(point.t).toISOString().slice(0, grain === 'day' ? 10 : 13).replace('T', ' ') + (grain === 'hour' ? ':00' : '');
     const bound = signal.up ? lim.ucl : lim.lcl;
     const what = signal.rule === 1
-      ? `On ${when} it reached ${withUnit(point.v, m.unit)}, beyond its control limit of ${withUnit(bound, m.unit)}`
-      : `Two of the three ${unitWord}s up to ${when} were more than 2 sigma ${signal.up ? 'above' : 'below'} its usual level (latest ${withUnit(point.v, m.unit)})`;
+      ? `${grain === 'week' ? 'In' : 'On'} ${when} it reached ${withUnit(point.v, m.unit)}, beyond its control limit of ${withUnit(bound, m.unit)}`
+      : `Two of the three ${unitWord}s ${grain === 'week' ? `to ${new Date(point.last).toISOString().slice(0, 10)}` : `up to ${when}`} were more than 2 sigma ${signal.up ? 'above' : 'below'} its usual level (latest ${withUnit(point.v, m.unit)})`;
     findings.push({
       kind: 'notice',
       title: `${m.name} is out of statistical control`,

@@ -232,6 +232,9 @@ const projectCopilot: Agent = async (db, orgId, now) => {
 
 // ---------- early warning ----------
 const WARNING_LOOKBACK_DAYS = 30;
+/** Weekly feeds: about half a year, so there are enough weeks to judge. */
+const WEEKLY_LOOKBACK_DAYS = 182;
+const WEEKLY_GAP = 3.5 * DAY;
 const earlyWarning: Agent = async (db, orgId, now) => {
   const steps: Step[] = [];
   const { data: ms, error } = await db
@@ -241,21 +244,28 @@ const earlyWarning: Agent = async (db, orgId, now) => {
     .limit(1000);
   if (error) throw new Error(`Could not read metrics: ${error.message}`);
   const metrics: WarningMetric[] = [];
-  let live = 0;
+  let live = 0, weekly = 0;
   for (const m of ms ?? []) {
-    // Skip metrics with no recent data before reading their history.
+    // Skip metrics with no recent data before reading their history. "Recent"
+    // depends on the feed: a weekly feed (public-health data is often a week
+    // or two behind) is live for three of its periods.
     const { data: latest } = await db
       .from('metric_data').select('timestamp').eq('metric_id', m.id)
-      .order('timestamp', { ascending: false }).limit(1).maybeSingle();
-    if (!latest || now - Date.parse(latest.timestamp) > 7 * DAY) continue;
+      .order('timestamp', { ascending: false }).limit(3);
+    if (!latest?.length) continue;
+    const newest = Date.parse(latest[0].timestamp);
+    const gap = latest.length === 3 ? (newest - Date.parse(latest[2].timestamp)) / 2 : 0;
+    if (now - newest > Math.max(7 * DAY, 3 * gap)) continue;
     live++;
+    const isWeekly = gap >= WEEKLY_GAP;
+    if (isWeekly) weekly++;
     const { data: rs } = await db
       .from('metric_data').select('value, timestamp').eq('metric_id', m.id)
-      .gte('timestamp', new Date(now - WARNING_LOOKBACK_DAYS * DAY).toISOString())
+      .gte('timestamp', new Date(now - (isWeekly ? WEEKLY_LOOKBACK_DAYS : WARNING_LOOKBACK_DAYS) * DAY).toISOString())
       .order('timestamp', { ascending: false }).limit(5000);
     metrics.push({ ...m, readings: (rs ?? []) as WarningMetric['readings'] } as WarningMetric);
   }
-  steps.push(step('get_metric_history', `${live} of ${ms?.length ?? 0} metric${ms?.length === 1 ? '' : 's'} have data from the last week; read their last ${WARNING_LOOKBACK_DAYS} days`));
+  steps.push(step('get_metric_history', `${live} of ${ms?.length ?? 0} metric${ms?.length === 1 ? '' : 's'} have recent data; read the last ${WARNING_LOOKBACK_DAYS} days${weekly ? ` (${WEEKLY_LOOKBACK_DAYS} days for ${weekly} weekly metric${weekly === 1 ? '' : 's'})` : ''}`));
 
   const findings = earlyWarnings(metrics, now);
   const n = (p: string) => findings.filter((f) => f.dedupe_key.startsWith(p)).length;

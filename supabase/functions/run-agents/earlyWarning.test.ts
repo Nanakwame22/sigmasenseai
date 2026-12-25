@@ -98,3 +98,22 @@ describe('out of statistical control', () => {
   });
 });
 
+describe('weekly data', () => {
+  const WEEK = 7 * DAY;
+  it('judges weekly feeds by week, and still treats a feed two weeks behind as live', () => {
+    // 26 weeks steady around 72%, then two clearly higher weeks; the newest is 13 days old.
+    const readings = series(26, WEEK, (i) => (i < 24 ? 72 + noise(i, 1.5) : 79 + i * 0.05), 13 * DAY);
+    const f = run([metric({ name: 'ICU Bed Occupancy (%)', unit: '%', target_value: null, baseline_value: null, upper_threshold: 85, readings })]);
+    const spc = f.find((x) => x.dedupe_key.startsWith('early-spc'))!;
+    expect(spc).toBeDefined();
+    expect(spc.description).toMatch(/^In the week to \d{4}-\d\d-\d\d it reached/);
+    expect(spc.description).toMatch(/from the earlier \d+ weeks/);
+    expect(spc.payload).toMatchObject({ grain: 'week' });
+  });
+  it('buckets readings into Monday-start weeks', () => {
+    const b = buckets([{ value: 1, timestamp: '2026-12-12T00:00:00Z' }, { value: 3, timestamp: '2026-12-08T00:00:00Z' }], 'week');
+    expect(b).toHaveLength(1);
+    expect(new Date(b[0].t).toISOString().slice(0, 10)).toBe('2026-12-07');
+    expect(b[0].v).toBe(2);
+  });
+});

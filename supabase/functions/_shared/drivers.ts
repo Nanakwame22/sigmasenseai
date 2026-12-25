@@ -13,7 +13,7 @@
 // not causation, so every driver is a candidate cause until confirmed.
 import { fTestPValue, tTestPValue } from './stats.ts';
 
-export type Grain = 'day' | 'hour';
+export type Grain = 'day' | 'hour' | 'week';
 export type FishboneCategory = 'People' | 'Process' | 'Equipment' | 'Materials' | 'Environment' | 'Management' | 'Measurement';
 
 export interface SeriesInput {
@@ -52,7 +52,14 @@ export interface DriverResult {
 
 const HOUR = 3_600_000;
 const DAY = 86_400_000;
-export const MAX_LAG: Record<Grain, number> = { day: 7, hour: 6 };
+const WEEK = 7 * DAY;
+/** Weeks start on Monday (the epoch was a Thursday). */
+const WEEK_OFFSET = 4 * DAY;
+const SIZE: Record<Grain, number> = { hour: HOUR, day: DAY, week: WEEK };
+/** Start of the hour, day or (Monday) week that t falls in. */
+export const bucketStart = (t: number, g: Grain) =>
+  g === 'week' ? Math.floor((t - WEEK_OFFSET) / WEEK) * WEEK + WEEK_OFFSET : Math.floor(t / SIZE[g]) * SIZE[g];
+export const MAX_LAG: Record<Grain, number> = { day: 7, hour: 6, week: 4 };
 const MIN_PAIRS = 10;
 export const Q_THRESHOLD = 0.1;
 /** Share of a metric's period-to-period movement that must remain once its rhythm is removed. */
@@ -82,12 +89,11 @@ function usableChanges(raw: Map<number, number>, grain: Grain, size: number): Ma
 
 /** Means per day or hour, keyed by bucket start (ms). */
 export function bucketMeans(readings: SeriesInput['readings'], grain: Grain): Map<number, number> {
-  const size = grain === 'day' ? DAY : HOUR;
   const acc = new Map<number, { s: number; n: number }>();
   for (const r of readings) {
     const t = Date.parse(r.timestamp), v = Number(r.value);
     if (!Number.isFinite(t) || !Number.isFinite(v)) continue;
-    const k = Math.floor(t / size) * size;
+    const k = bucketStart(t, grain);
     const e = acc.get(k) ?? { s: 0, n: 0 };
     e.s += v; e.n++;
     acc.set(k, e);
@@ -102,6 +108,8 @@ export function bucketMeans(readings: SeriesInput['readings'], grain: Grain): Ma
  * p < 0.01); removing a rhythm that isn't there only adds noise.
  */
 export function deseasonalize(series: Map<number, number>, grain: Grain): Map<number, number> {
+  // Weekly data has no within-week rhythm; a yearly one would need years of data.
+  if (grain === 'week') return series;
   const slot = (t: number) => (grain === 'hour' ? new Date(t).getUTCHours() : new Date(t).getUTCDay());
   const span = series.size ? (Math.max(...series.keys()) - Math.min(...series.keys())) / DAY : 0;
   if (span < (grain === 'hour' ? 3 : 21)) return series;
@@ -193,26 +201,31 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /** Ranks candidate drivers of `target` among `candidates`. */
 export function findDrivers(target: SeriesInput, candidates: SeriesInput[], opts: { grain?: Grain } = {}): DriverResult {
-  // Pick the grain: days when there are enough overlapping days, else hours.
+  // Pick the grain: days when there are enough consecutive days, else hours,
+  // else weeks (weekly feeds such as public-health data).
   const pick = (g: Grain) => {
     const t = bucketMeans(target.readings, g);
-    return { g, t, n: changes(t, g === 'day' ? DAY : HOUR).size };
+    return { g, t, n: changes(t, SIZE[g]).size };
   };
   let chosen = opts.grain ? pick(opts.grain) : pick('day');
   if (!opts.grain && chosen.n < MIN_PAIRS + MAX_LAG.day) {
     const hourly = pick('hour');
     if (hourly.n > chosen.n) chosen = hourly;
   }
+  if (!opts.grain && chosen.n < MIN_PAIRS + MAX_LAG[chosen.g]) {
+    const weekly = pick('week');
+    if (weekly.n > chosen.n) chosen = weekly;
+  }
   const { g: grain, t: targetMeans } = chosen;
-  const size = grain === 'day' ? DAY : HOUR;
+  const size = SIZE[grain];
   if (changes(targetMeans, size).size < MIN_PAIRS) {
-    return { grain: null, drivers: [], tested: 0, reason: `${target.name} needs at least ${MIN_PAIRS + 1} ${grain === 'day' ? 'days' : 'hours'} of readings in a row to look for drivers.` };
+    return { grain: null, drivers: [], tested: 0, reason: `${target.name} needs at least ${MIN_PAIRS + 1} days, hours or weeks of readings in a row to look for drivers.` };
   }
   const dy = usableChanges(targetMeans, grain, size);
   if (!dy) {
     return {
       grain, drivers: [], tested: 0,
-      reason: `Almost all of ${target.name}'s movement is its regular ${grain === 'hour' ? 'time-of-day' : 'day-of-week'} pattern, repeated with little variation. Once that is removed there's too little left to link to other metrics. This is typical of sample or simulated data; real data usually varies more.`,
+      reason: `Almost all of ${target.name}'s movement is ${grain === 'week' ? 'one fixed pattern' : `its regular ${grain === 'hour' ? 'time-of-day' : 'day-of-week'} pattern`}, repeated with little variation. Once that is removed there's too little left to link to other metrics. This is typical of sample or simulated data; real data usually varies more.`,
     };
   }
 
@@ -244,7 +257,7 @@ export function findDrivers(target: SeriesInput, candidates: SeriesInput[], opts
   }
 
   const q = benjaminiHochberg(raw.map((d) => d.p));
-  const unitWord = grain === 'day' ? 'day' : 'hour';
+  const unitWord = grain;
   const drivers: Driver[] = raw
     .map((d, i) => {
       const strength = Math.abs(d.r) >= 0.7 ? 'strongly' : Math.abs(d.r) >= 0.4 ? 'clearly' : 'slightly';
