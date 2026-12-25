@@ -38,6 +38,14 @@ export const AGENTS: AgentInfo[] = [
     runnable: true,
   },
   {
+    key: 'data_steward',
+    name: 'Data steward',
+    description: 'Watches the data itself: tells you when a feed stops or a metric never receives data, catches unit mix-ups, and proposes which of your metrics should feed each CPI input.',
+    icon: 'ri-database-2-line',
+    usesAi: false,
+    runnable: true,
+  },
+  {
     key: 'investigator',
     name: 'Alert investigator',
     description: 'Investigates an alert: reads the metric history, data quality, related metrics and past alerts, writes a root-cause report and proposes actions.',

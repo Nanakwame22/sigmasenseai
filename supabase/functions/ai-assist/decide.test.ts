@@ -147,4 +147,34 @@ describe('decideAction', () => {
     expect(result).toEqual({ status: 'proposed', error: 'Those alerts are already closed.' });
     expect(statusUpdates(admin)).toEqual([]);
   });
+
+  const mapping = (payload: Record<string, unknown> = {}) => proposal({
+    kind: 'set_cpi_mapping', agent: 'data_steward',
+    payload: { input_key: 'LOS Average Hours', metric_id: 'metric-9', scale: 1 / 60, ...payload },
+  });
+
+  it('approving a CPI mapping inserts it with the member’s own client', async () => {
+    const { user, admin, run } = setup();
+    expect(await run(mapping(), 'approve')).toEqual({ status: 'approved', result_table: 'cpi_input_mappings', result_id: null });
+    const [insert] = user.writes('cpi_input_mappings');
+    expect(insert.op).toBe('insert');
+    expect(insert.payload).toEqual(expect.objectContaining({ organization_id: 'org-1', input_key: 'LOS Average Hours', metric_id: 'metric-9', scale: 1 / 60 }));
+    expect(admin.writes('cpi_input_mappings')).toHaveLength(0);
+    expect(statusUpdates(admin)).toEqual(['approved']);
+  });
+
+  it('keeps a mapping someone already chose, and refuses non-admins', async () => {
+    const taken = setup(call => (call.table === 'cpi_input_mappings' ? { error: { code: '23505', message: 'duplicate key' } } : undefined));
+    expect(await taken.run(mapping(), 'approve')).toEqual({ status: 'proposed', error: 'LOS Average Hours already has a data source. Change it from the CPI page.' });
+    const member = setup(call => (call.table === 'cpi_input_mappings' ? { error: { code: '42501', message: 'new row violates row-level security policy' } } : undefined));
+    expect(await member.run(mapping(), 'approve')).toEqual({ status: 'proposed', error: 'Only admins can change the CPI’s data sources.' });
+    expect(statusUpdates(member.admin)).toEqual([]);
+  });
+
+  it('rejects a mapping to an unknown input or a bad scale without writing', async () => {
+    const { user, run } = setup();
+    expect((await run(mapping({ input_key: 'Hacked' }), 'approve')).status).toBe('proposed');
+    expect((await run(mapping({ scale: -1 }), 'approve')).status).toBe('proposed');
+    expect(user.writes()).toHaveLength(0);
+  });
 });

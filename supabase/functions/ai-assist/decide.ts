@@ -9,6 +9,12 @@ export const FISHBONE = ['People', 'Process', 'Equipment', 'Materials', 'Environ
 
 export const CLOSED = ['resolved', 'dismissed'];
 
+/** Inputs a CPI data-source mapping may target (matches cpi_input_mappings' check). */
+export const CPI_INPUT_KEYS = [
+  'ED Wait Time', 'Available Beds', 'Occupied Beds', 'Patients Per Nurse',
+  'Readmission Risk', 'Discharges Pending', 'LOS Average Hours', 'Critical Labs Unacknowledged',
+];
+
 /** Carry out (or dismiss) one proposed action for a signed-in member. Writes
  *  use the member's own token, so their normal permissions apply. */
 export async function decideAction(
@@ -136,6 +142,23 @@ export async function decideAction(
       if (error) failure = 'Could not dismiss the alerts.';
       else if (!data?.length) failure = 'Those alerts are already closed.';
       else { resultTable = 'alerts'; resultId = data.length === 1 ? data[0].id : null; }
+    }
+  } else if (action.kind === 'set_cpi_mapping') {
+    const payload = (action.payload ?? {}) as { input_key?: unknown; metric_id?: unknown; scale?: unknown };
+    const inputKey = String(payload.input_key ?? '');
+    const metricId = String(payload.metric_id ?? '');
+    const scale = Number(payload.scale ?? 1);
+    if (!CPI_INPUT_KEYS.includes(inputKey) || !metricId || !Number.isFinite(scale) || scale <= 0) {
+      failure = 'This proposal is incomplete.';
+    } else {
+      // Insert, not upsert: if someone picked a source meanwhile, keep theirs.
+      const { error } = await userDb.from('cpi_input_mappings').insert({
+        organization_id: orgId, input_key: inputKey, metric_id: metricId, scale, updated_by: userId,
+      });
+      if (!error) { resultTable = 'cpi_input_mappings'; resultId = null; }
+      else if (error.code === '23505') failure = `${inputKey} already has a data source. Change it from the CPI page.`;
+      else if (error.code === '42501' || /row-level security/i.test(error.message)) failure = 'Only admins can change the CPI’s data sources.';
+      else failure = 'Could not set the CPI data source.';
     }
   } else if (action.kind === 'notice') {
     // Information only: approving means "got it". Nothing else changes.

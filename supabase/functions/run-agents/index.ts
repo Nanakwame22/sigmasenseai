@@ -18,6 +18,7 @@
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { reviewActionItems, LOOKBACK_DAYS, type ActionItemRow, type Finding, type MetricRow, type Reading } from './followThrough.ts';
 import { triageAlerts, type AlertRow, type TimedReading, type TriageMetric } from './triage.ts';
+import { stewardReview, type StewardMetric } from './steward.ts';
 
 // No generated database types here, so queries are untyped.
 // deno-lint-ignore no-explicit-any
@@ -136,7 +137,42 @@ const triage: Agent = async (db, orgId, now) => {
   return { findings, steps, headline: 'Alert triage' };
 };
 
-const AGENTS: Record<string, Agent> = { follow_through: followThrough, triage };
+// ---------- data steward ----------
+const RECENT_READINGS = 50;
+const dataSteward: Agent = async (db, orgId, now) => {
+  const steps: Step[] = [];
+  const { data: ms, error } = await db
+    .from('metrics')
+    .select('id, name, unit, target_value, data_source_id, created_at')
+    .eq('organization_id', orgId)
+    .limit(1000);
+  if (error) throw new Error(`Could not read metrics: ${error.message}`);
+  const metrics: StewardMetric[] = [];
+  for (const m of ms ?? []) {
+    const { data: rs } = await db
+      .from('metric_data').select('value, timestamp').eq('metric_id', m.id)
+      .order('timestamp', { ascending: false }).limit(RECENT_READINGS);
+    metrics.push({ ...m, recent: (rs ?? []) as StewardMetric['recent'] } as StewardMetric);
+  }
+  const reporting = metrics.filter((m) => m.recent.length).length;
+  steps.push(step('check_data_quality', `Read the latest readings of ${metrics.length} metric${metrics.length === 1 ? '' : 's'} (${reporting} with data)`));
+
+  const sourceIds = [...new Set(metrics.map((m) => m.data_source_id).filter((x): x is string => !!x))];
+  const sourceNames = new Map<string, string>();
+  if (sourceIds.length) {
+    const { data: srcs } = await db.from('data_sources').select('id, name').eq('organization_id', orgId).in('id', sourceIds);
+    for (const s of srcs ?? []) if (s.name) sourceNames.set(s.id, s.name);
+  }
+  const { data: mappings } = await db.from('cpi_input_mappings').select('input_key, metric_id').eq('organization_id', orgId);
+  steps.push(step('check_cpi_sources', `Checked ${mappings?.length ?? 0} CPI data source mapping${mappings?.length === 1 ? '' : 's'}`));
+
+  const findings = stewardReview(metrics, mappings ?? [], sourceNames, now);
+  const n = (p: string) => findings.filter((f) => f.dedupe_key.startsWith(p)).length;
+  steps.push(step('review', `Stopped feeds: ${n('steward-silent')}, never reported: ${n('steward-empty')}, unit problems: ${n('steward-units')}, CPI source proposals: ${n('steward-cpi')}`));
+  return { findings, steps, headline: 'Data stewardship check' };
+};
+
+const AGENTS: Record<string, Agent> = { follow_through: followThrough, triage, data_steward: dataSteward };
 const DEFAULT_AGENTS: Record<string, boolean> = { follow_through: true };
 
 // ---------- running ----------
