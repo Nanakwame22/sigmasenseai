@@ -20,6 +20,7 @@ import { reviewActionItems, LOOKBACK_DAYS, type ActionItemRow, type Finding, typ
 import { triageAlerts, type AlertRow, type TimedReading, type TriageMetric } from './triage.ts';
 import { stewardReview, type StewardMetric } from './steward.ts';
 import { readProject, reviewProjects, type ProjectMetric, type ProjectRow } from './copilot.ts';
+import { sustainReview, type PlanItem, type SustainMetric } from './sustain.ts';
 import { earlyWarnings, type WarningMetric } from './earlyWarning.ts';
 
 // No generated database types here, so queries are untyped.
@@ -239,12 +240,56 @@ const earlyWarning: Agent = async (db, orgId, now) => {
 
   const findings = earlyWarnings(metrics, now);
   const n = (p: string) => findings.filter((f) => f.dedupe_key.startsWith(p)).length;
-  steps.push(step('forecast', `Heading for a limit: ${n('early-trend')}, sustained shifts: ${n('early-shift')}, action items proposed: ${n('early-action')}`));
+  steps.push(step('forecast', `Heading for a limit: ${n('early-trend')}, sustained shifts: ${n('early-shift')}, out of control: ${n('early-spc')}, action items proposed: ${n('early-action')}`));
   return { findings, steps, headline: 'Early warning check' };
 };
 
+// ---------- sustain ----------
+const SUSTAIN_LOOKBACK_DAYS = 180;
+const sustain: Agent = async (db, orgId, now) => {
+  const steps: Step[] = [];
+  const { data: ps, error } = await db
+    .from('dmaic_projects')
+    .select('id, name, phase, status, created_at, completion_date, expected_savings, project_data, define_data, measure_data, analyze_data, improve_data, control_data, closure_data')
+    .eq('organization_id', orgId)
+    .in('status', ['active', 'completed'])
+    .limit(200);
+  if (error) throw new Error(`Could not read projects: ${error.message}`);
+  const projects = (ps ?? []) as ProjectRow[];
+  const { data: items, error: planErr } = await db
+    .from('control_plan_items')
+    .select('id, project_id, metric_id, variable, owner, reaction_plan, lower_limit, upper_limit, locked_center, locked_sigma, before_value, monitor_until, created_at')
+    .eq('organization_id', orgId)
+    .limit(500);
+  if (planErr) throw new Error(`Could not read the control plan: ${planErr.message}`);
+  const plan = (items ?? []) as PlanItem[];
+  const inControl = projects.filter((p) => p.status === 'completed' || p.phase === 'control');
+  steps.push(step('list_projects', `Read ${projects.length} project${projects.length === 1 ? '' : 's'} (${inControl.length} in Control or completed) and ${plan.length} control plan item${plan.length === 1 ? '' : 's'}`));
+
+  // Metrics that matter: each Control/completed project's metric, and each planned metric.
+  const contents = inControl.map(readProject);
+  const ids = new Set<string>([...contents.map((c) => c.metricId).filter(Boolean), ...plan.map((i) => i.metric_id).filter((x): x is string => !!x)]);
+  const names = new Set(contents.map((c) => c.metricName.toLowerCase()).filter(Boolean));
+  const { data: ms } = await db.from('metrics').select('id, name, unit, target_value, baseline_value').eq('organization_id', orgId).limit(1000);
+  const metrics: SustainMetric[] = [];
+  for (const m of ms ?? []) {
+    if (!ids.has(m.id) && !names.has(String(m.name).trim().toLowerCase())) continue;
+    const { data: rs } = await db
+      .from('metric_data').select('value, timestamp').eq('metric_id', m.id)
+      .gte('timestamp', new Date(now - SUSTAIN_LOOKBACK_DAYS * DAY).toISOString())
+      .order('timestamp', { ascending: false }).limit(5000);
+    metrics.push({ ...m, readings: (rs ?? []) as SustainMetric['readings'] } as SustainMetric);
+  }
+  steps.push(step('get_metric_history', `Read the last ${SUSTAIN_LOOKBACK_DAYS} days of ${metrics.length} metric${metrics.length === 1 ? '' : 's'}`));
+
+  const findings = sustainReview(projects, metrics, plan, now);
+  const n = (p: string) => findings.filter((f) => f.dedupe_key.startsWith(p)).length;
+  steps.push(step('review', `Control plans proposed: ${n('sustain-plan:')}, gains slipping: ${n('sustain-slip')}, gains held: ${n('sustain-held')}, plan gaps: ${n('sustain-gaps')}`));
+  return { findings, steps, headline: 'Sustain check' };
+};
+
 const AGENTS: Record<string, Agent> = {
-  follow_through: followThrough, triage, data_steward: dataSteward, project_copilot: projectCopilot, early_warning: earlyWarning,
+  follow_through: followThrough, triage, data_steward: dataSteward, project_copilot: projectCopilot, early_warning: earlyWarning, sustain,
 };
 const DEFAULT_AGENTS: Record<string, boolean> = { follow_through: true };
 

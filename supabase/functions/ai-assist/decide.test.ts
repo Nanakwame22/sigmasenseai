@@ -219,4 +219,45 @@ describe('decideAction', () => {
     expect((await run(mapping({ scale: -1 }), 'approve')).status).toBe('proposed');
     expect(user.writes()).toHaveLength(0);
   });
+
+  const plan = (payload: Record<string, unknown> = {}) => proposal({
+    kind: 'create_control_plan', agent: 'sustain', subject_id: 'proj-1',
+    payload: {
+      project_id: 'proj-1', metric_id: 'metric-9', variable: 'No-Show Rate (%)', lower_limit: 7.5, upper_limit: 10.5,
+      locked_center: 9, locked_sigma: 0.5, before_value: 12, measurement_frequency: 'Daily',
+      reaction_plan: 'Check the reading, find what changed.', monitor_until: '2027-06-23T12:00:00.000Z', ...payload,
+    },
+  });
+
+  it('creates a control plan item linked to the project, with the member’s own client', async () => {
+    const { user, admin, run } = setup(call => (call.table === 'control_plan_items' && call.op === 'select' ? { data: [] } : undefined));
+    expect(await run(plan(), 'approve')).toEqual({ status: 'approved', result_table: 'control_plan_items', result_id: 'new-1' });
+    const [insert] = user.writes('control_plan_items');
+    expect(insert.payload).toEqual(expect.objectContaining({
+      organization_id: 'org-1', project_id: 'proj-1', metric_id: 'metric-9', lower_limit: 7.5, upper_limit: 10.5,
+      locked_center: 9, before_value: 12, audit_frequency: 'Monthly', owner: null,
+    }));
+    expect(admin.writes('control_plan_items')).toHaveLength(0);
+  });
+
+  it('does not create a second plan item for the same project and metric, or one with crossed limits', async () => {
+    const dup = setup(call => (call.table === 'control_plan_items' && call.op === 'select' ? { data: [{ id: 'cp-1' }] } : undefined));
+    expect(await dup.run(plan(), 'approve')).toMatchObject({ status: 'proposed', error: 'This project already has a control plan for that metric.' });
+    expect(dup.user.writes('control_plan_items')).toHaveLength(0);
+    const bad = setup();
+    expect((await bad.run(plan({ lower_limit: 11 }), 'approve')).status).toBe('proposed');
+    expect(bad.user.writes('control_plan_items')).toHaveLength(0);
+  });
+
+  it('reopens a closed project to Improve, only if it is still closed or in Control', async () => {
+    const { user, run } = setup(call => (call.table === 'dmaic_projects' ? { data: [{ id: 'proj-1' }] } : undefined));
+    const reopen = proposal({ kind: 'reopen_project', agent: 'sustain', payload: { project_id: 'proj-1' } });
+    expect(await run(reopen, 'approve')).toEqual({ status: 'approved', result_table: 'dmaic_projects', result_id: 'proj-1' });
+    const [update] = user.writes('dmaic_projects');
+    expect(update.payload).toEqual({ status: 'active', phase: 'improve' });
+    expect(update.filters).toContainEqual(['or', 'status.eq.completed,phase.eq.control']);
+    const already = setup(call => (call.table === 'dmaic_projects' ? { data: [] } : undefined));
+    expect((await already.run(reopen, 'approve')).status).toBe('proposed');
+  });
 });
+

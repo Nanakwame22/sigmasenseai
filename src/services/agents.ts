@@ -6,7 +6,7 @@
 import { supabase } from '../lib/supabase';
 import { activeOrgHeaders } from '../lib/activeOrganization';
 
-export type AgentKey = 'investigator' | 'follow_through' | 'triage' | 'data_steward' | 'project_copilot' | 'early_warning' | 'analyst';
+export type AgentKey = 'investigator' | 'follow_through' | 'triage' | 'data_steward' | 'project_copilot' | 'early_warning' | 'sustain' | 'analyst';
 
 export interface AgentInfo {
   key: AgentKey;
@@ -58,6 +58,14 @@ export const AGENTS: AgentInfo[] = [
     name: 'Early warning',
     description: 'Watches live metrics for steady trends that will cross a limit soon, and for sustained shifts to the bad side, so you can act before an alert fires. Proposes an action item when a crossing is close.',
     icon: 'ri-radar-line',
+    usesAi: false,
+    runnable: true,
+  },
+  {
+    key: 'sustain',
+    name: 'Sustain',
+    description: 'Keeps improvement gains from slipping. When a project reaches Control, proposes a control plan with limits from real data and a reaction plan, checks every month for six months that the metric is holding, and proposes reopening the project if it slips.',
+    icon: 'ri-shield-check-line',
     usesAi: false,
     runnable: true,
   },

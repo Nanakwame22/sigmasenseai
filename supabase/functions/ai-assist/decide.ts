@@ -188,6 +188,53 @@ export async function decideAction(
       else if (!data?.length) failure = 'The project has already moved on, or you can’t change it (admins, leaders and process owners can).';
       else { resultTable = 'dmaic_projects'; resultId = projectId; }
     }
+  } else if (action.kind === 'create_control_plan') {
+    const pl = (action.payload ?? {}) as Record<string, unknown>;
+    const numOrNull = (v: unknown) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+    const textOrNull = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+    const projectId = String(pl.project_id ?? action.subject_id ?? '');
+    const metricId = String(pl.metric_id ?? '');
+    const variable = textOrNull(pl.variable, 200);
+    const lower = numOrNull(pl.lower_limit), upper = numOrNull(pl.upper_limit);
+    if (!projectId || !metricId || !variable || (lower !== null && upper !== null && lower > upper)) {
+      failure = 'This proposal is incomplete.';
+    } else {
+      // One plan item per project and metric: approving twice must not duplicate it.
+      const { data: existing } = await userDb
+        .from('control_plan_items').select('id')
+        .eq('organization_id', orgId).eq('project_id', projectId).eq('metric_id', metricId).limit(1);
+      if (existing?.length) {
+        failure = 'This project already has a control plan for that metric.';
+      } else {
+        const { data, error } = await userDb.from('control_plan_items').insert({
+          organization_id: orgId, project_id: projectId, metric_id: metricId, variable,
+          measurement_frequency: textOrNull(pl.measurement_frequency, 40), owner: null,
+          lower_limit: lower, upper_limit: upper, reaction_plan: textOrNull(pl.reaction_plan, 2000), audit_frequency: 'Monthly',
+          locked_center: numOrNull(pl.locked_center), locked_sigma: numOrNull(pl.locked_sigma), before_value: numOrNull(pl.before_value),
+          monitor_until: typeof pl.monitor_until === 'string' && Number.isFinite(Date.parse(pl.monitor_until)) ? pl.monitor_until : null,
+        }).select('id').single();
+        if (error) failure = error.code === '42501' ? 'You can’t change this workspace’s control plan.' : 'Could not create the control plan.';
+        else { resultTable = 'control_plan_items'; resultId = data.id; }
+      }
+    }
+  } else if (action.kind === 'reopen_project') {
+    const pl = (action.payload ?? {}) as { project_id?: unknown };
+    const projectId = String(pl.project_id ?? action.subject_id ?? '');
+    if (!projectId) {
+      failure = 'This proposal is incomplete.';
+    } else {
+      // Only a project still closed or in Control; one already reopened is left alone.
+      const { data, error } = await userDb
+        .from('dmaic_projects')
+        .update({ status: 'active', phase: 'improve' })
+        .eq('id', projectId)
+        .eq('organization_id', orgId)
+        .or('status.eq.completed,phase.eq.control')
+        .select('id');
+      if (error) failure = 'Could not reopen the project.';
+      else if (!data?.length) failure = 'The project is already open, or you can’t change it (admins, leaders and process owners can).';
+      else { resultTable = 'dmaic_projects'; resultId = projectId; }
+    }
   } else if (action.kind === 'notice') {
     // Information only: approving means "got it". Nothing else changes.
   } else {

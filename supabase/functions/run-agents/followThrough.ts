@@ -43,7 +43,7 @@ export interface Reading {
 
 /** One inbox item an agent wants to file. */
 export interface Finding {
-  kind: 'notice' | 'reopen_action_item' | 'dismiss_alerts' | 'set_cpi_mapping' | 'advance_project_phase' | 'create_action_item';
+  kind: 'notice' | 'reopen_action_item' | 'dismiss_alerts' | 'set_cpi_mapping' | 'advance_project_phase' | 'create_action_item' | 'create_control_plan' | 'reopen_project';
   title: string;
   description: string;
   rationale: string;

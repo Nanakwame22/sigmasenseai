@@ -12,6 +12,9 @@ export interface ControlPlanItem {
   upper_limit: number | null;
   reaction_plan: string | null;
   audit_frequency: string | null;
+  /** Set when the sustain agent created the item for a DMAIC project. */
+  project_id?: string | null;
+  monitor_until?: string | null;
 }
 
 interface MetricRef { id: string; name: string; unit?: string }
@@ -42,17 +45,24 @@ export default function ControlPlanManager({ organizationId, metrics, suggested 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<ControlPlanItem | null>(null);
+  const [projectNames, setProjectNames] = useState<Map<string, string>>(new Map());
 
   const load = async () => {
     if (!organizationId) return;
     setLoading(true);
     const { data, error: e } = await supabase
       .from('control_plan_items')
-      .select('id, metric_id, variable, measurement_frequency, owner, lower_limit, upper_limit, reaction_plan, audit_frequency')
+      .select('id, metric_id, variable, measurement_frequency, owner, lower_limit, upper_limit, reaction_plan, audit_frequency, project_id, monitor_until')
       .eq('organization_id', organizationId)
       .order('created_at', { ascending: true });
     if (e) setError(e.message);
-    setItems((data as ControlPlanItem[]) || []);
+    const rows = (data as ControlPlanItem[]) || [];
+    setItems(rows);
+    const projectIds = [...new Set(rows.map((r) => r.project_id).filter((x): x is string => !!x))];
+    if (projectIds.length) {
+      const { data: ps } = await supabase.from('dmaic_projects').select('id, name').in('id', projectIds);
+      setProjectNames(new Map((ps ?? []).map((p) => [p.id as string, p.name as string])));
+    }
     setLoading(false);
   };
 
@@ -248,6 +258,15 @@ export default function ControlPlanManager({ organizationId, metrics, suggested 
                     <div className="font-medium text-slate-900">{item.variable}</div>
                     {item.metric_id && metricName(item.metric_id) && metricName(item.metric_id) !== item.variable && (
                       <div className="text-xs text-slate-500">Metric: {metricName(item.metric_id)}</div>
+                    )}
+                    {item.project_id && (
+                      <div className="mt-1 text-xs text-emerald-800">
+                        <i aria-hidden="true" className="ri-shield-check-line mr-1" />
+                        Sustaining {projectNames.get(item.project_id) ? `“${projectNames.get(item.project_id)}”` : 'a project'}
+                        {item.monitor_until && (Date.parse(item.monitor_until) > Date.now()
+                          ? ` · checked monthly until ${new Date(item.monitor_until).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`
+                          : ' · watch complete')}
+                      </div>
                     )}
                   </td>
                   <td className="py-3 pr-4 tabular-nums whitespace-nowrap">{limitText(item)}</td>
