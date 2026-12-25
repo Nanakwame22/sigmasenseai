@@ -79,7 +79,7 @@ async function sendEmail(to: string, alert: AlertRecord): Promise<{ success: boo
         ${alert.category ? `<div style="background: #f9fafb; border-radius: 8px; padding: 12px 16px; margin-bottom: 20px;"><span style="color: #9ca3af; font-size: 12px; font-weight: 600; text-transform: uppercase;">Category</span><p style="color: #374151; font-size: 14px; margin: 4px 0 0; font-weight: 500;">${alert.category}</p></div>` : ""}
         <div style="border-top: 1px solid #f3f4f6; padding-top: 20px; margin-top: 8px;">
           <p style="color: #9ca3af; font-size: 12px; margin: 0;">Triggered at ${new Date(alert.created_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</p>
-          <a href="${Deno.env.get("SITE_URL") || "https://app.sigma-intelligence.com"}/dashboard/alerts" style="display: inline-block; margin-top: 16px; background: #0f766e; color: white; padding: 10px 24px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: 600;">View Alert →</a>
+          <a href="${Deno.env.get("SITE_URL") || "https://www.sigmasenseai.com"}/dashboard/alerts" style="display: inline-block; margin-top: 16px; background: #0f766e; color: white; padding: 10px 24px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: 600;">View Alert →</a>
         </div>
       </div>
     </div>
@@ -90,7 +90,7 @@ async function sendEmail(to: string, alert: AlertRecord): Promise<{ success: boo
       method: "POST",
       headers: { "Authorization": `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: "Sigma Alerts <alerts@sigma-intelligence.com>",
+        from: "SigmaSense Alerts <alerts@sigmasenseai.com>",
         to: [to],
         subject: `[${alert.severity.toUpperCase()}] ${alert.title}`,
         html,
@@ -115,7 +115,7 @@ async function sendSMS(phone: string, alert: AlertRecord): Promise<{ success: bo
     return { success: false, error: "Twilio credentials not configured" };
   }
 
-  const body = `[Sigma Alert] ${alert.severity.toUpperCase()}: ${alert.title}\n${alert.message}\nView: ${Deno.env.get("SITE_URL") || "https://app.sigma-intelligence.com"}/dashboard/alerts`;
+  const body = `[SigmaSense Alert] ${alert.severity.toUpperCase()}: ${alert.title}\n${alert.message}\nView: ${Deno.env.get("SITE_URL") || "https://www.sigmasenseai.com"}/dashboard/alerts`;
 
   try {
     const credentials = btoa(`${TWILIO_ACCOUNT_SID}:${TWILIO_AUTH_TOKEN}`);
@@ -170,7 +170,7 @@ async function sendSlack(webhookUrl: string, channel: string | null, alert: Aler
           {
             type: "button",
             text: { type: "plain_text", text: "View Alert", emoji: true },
-            url: `${Deno.env.get("SITE_URL") || "https://app.sigma-intelligence.com"}/dashboard/alerts`,
+            url: `${Deno.env.get("SITE_URL") || "https://www.sigmasenseai.com"}/dashboard/alerts`,
             style: "primary",
           },
         ],
