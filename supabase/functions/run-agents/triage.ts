@@ -2,7 +2,8 @@
 //
 //   1. Stale: the alert's metric has had no readings for two weeks (or the
 //      alert has no metric and is a month old), so the condition can't be
-//      confirmed with current data -> propose dismissing it.
+//      confirmed with current data -> propose dismissing them, one proposal
+//      per metric.
 //   2. Data glitch: the reading behind the alert was a lone spike that went
 //      straight back to normal, or many readings share one timestamp ->
 //      propose dismissing it as bad data.
@@ -100,13 +101,14 @@ export function triageAlerts(
   const findings: Finding[] = [];
   const handled = new Set<string>();
 
-  // 1. Stale.
+  // 1. Stale: one proposal per metric (and one for alerts with no metric).
+  const staleGroups = new Map<string, { why: string; alerts: AlertRow[] }>();
   for (const a of open) {
     const age = ageDays(a.created_at, now);
     const m = a.metric_id ? metrics.get(a.metric_id) : undefined;
     let why: string | null = null;
     if (!a.metric_id) {
-      if (age >= UNLINKED_STALE_DAYS) why = `It isn't linked to a metric and was raised ${age} days ago, so it can't be checked against current data.`;
+      if (age >= UNLINKED_STALE_DAYS) why = 'not linked to a metric';
     } else if (m && age >= STALE_DAYS) {
       const quiet = m.latest_at ? ageDays(m.latest_at, now) : null;
       if (quiet === null) why = `${m.name} has no readings at all, so the condition can't be confirmed.`;
@@ -114,16 +116,31 @@ export function triageAlerts(
     }
     if (!why) continue;
     handled.add(a.id);
+    const key = a.metric_id ?? 'unlinked';
+    const g = staleGroups.get(key) ?? { why, alerts: [] };
+    g.alerts.push(a);
+    staleGroups.set(key, g);
+  }
+  for (const [key, g] of staleGroups) {
+    const unlinked = key === 'unlinked';
+    const n = g.alerts.length;
+    const oldest = g.alerts.reduce((o, a) => (a.created_at < o ? a.created_at : o), g.alerts[0].created_at);
+    const why = unlinked
+      ? `${n === 1 ? "It isn't" : "They aren't"} linked to a metric and ${n === 1 ? 'was' : 'were'} raised ${ageDays(oldest, now)} days ago or more, so ${n === 1 ? 'it' : 'they'} can't be checked against current data.`
+      : g.why;
+    const name = unlinked ? 'alerts with no metric' : metrics.get(key)?.name ?? 'a metric';
     findings.push({
       kind: 'dismiss_alerts',
-      title: `Dismiss stale alert: ${label(a)}`.slice(0, 160),
-      description: `Raised ${day(a.created_at)} (${a.severity}). ${why}`,
-      rationale: 'Dismissing clears it from the active list. If the data feed comes back and the problem is still there, a new alert will be raised.',
+      title: (n === 1 ? `Dismiss stale alert: ${label(g.alerts[0])}` : `Dismiss ${n} stale alerts on ${name}`).slice(0, 160),
+      description: (n === 1
+        ? `Raised ${day(g.alerts[0].created_at)} (${g.alerts[0].severity}). ${why}`
+        : `${why}\n` + g.alerts.map((a) => `• ${label(a)} (${a.severity}, ${day(a.created_at)})`).join('\n')),
+      rationale: 'Dismissing clears these from the active list. If the data comes back and the problem is still there, a new alert will be raised.',
       priority: 'low',
-      dedupe_key: `triage-stale:${a.id}`,
-      subject_id: a.id,
+      dedupe_key: `triage-stale:${key === 'unlinked' ? 'unlinked' : short(key)}:${g.alerts.map((a) => short(a.id)).sort().join(',')}`,
+      subject_id: g.alerts[0].id,
       subject_table: 'alerts',
-      payload: { alert_ids: [a.id], reason: `Dismissed as stale by the triage agent: ${why}` },
+      payload: { alert_ids: g.alerts.map((a) => a.id), reason: `Dismissed as stale by the triage agent: ${why}` },
     });
   }
 

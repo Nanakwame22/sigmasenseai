@@ -34,6 +34,17 @@ describe('stale alerts', () => {
     expect(run([alert({ created_at: ago(200) })], [metric('m1', 'ED', 1)])).toEqual([]);
   });
 
+  it('files one proposal per metric for several stale alerts', () => {
+    const f = run([
+      alert({ id: 'x1', created_at: ago(200) }),
+      alert({ id: 'x2', created_at: ago(190) }),
+      alert({ id: 'y1', metric_id: 'm2', created_at: ago(200) }),
+    ], [metric('m1', 'Bed Occupancy Rate', 250), metric('m2', 'Available Beds', 250)]);
+    expect(f).toHaveLength(2);
+    expect(f[0].title).toBe('Dismiss 2 stale alerts on Bed Occupancy Rate');
+    expect(f[0].payload.alert_ids).toEqual(['x1', 'x2']);
+  });
+
   it('treats a month-old alert with no metric as stale', () => {
     const f = run([alert({ metric_id: null, created_at: ago(40) })], []);
     expect(f[0].description).toContain("isn't linked to a metric");
