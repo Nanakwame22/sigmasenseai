@@ -11,6 +11,7 @@ import { useToast } from '../../../hooks/useToast';
 import { loadImpactLedger, saveExpectedSavings, type ImpactLedger } from '../../../services/aimImpact';
 import { buildForecast, MODEL_LABELS, type ForecastModelKey, type ForecastResult } from '../../../services/forecasting';
 import { AIMEmptyState, AIMMetricTiles, AIMPanel, AIMSectionIntro } from './AIMSectionSystem';
+import ValidatedSavings from './ValidatedSavings';
 
 const money = (v: number) => `$${Math.round(v).toLocaleString()}`;
 
@@ -149,8 +150,10 @@ export default function ImpactSection() {
       <AIMSectionIntro
         eyebrow="Impact"
         title="Recorded value and where key metrics are heading"
-        description="Savings and costs appear only where your team has recorded them. Forecasts are tested on recent readings before they are shown."
+        description="Validated savings are proven against your data; expected savings are your team's own estimates. Forecasts are tested on recent readings before they are shown."
       />
+
+      <ValidatedSavings projects={realProjects} />
 
       <AIMMetricTiles
         items={[
@@ -166,8 +169,8 @@ export default function ImpactSection() {
       />
 
       <AIMPanel
-        title="Improvement projects"
-        description="Enter each project's expected yearly savings. These are your team's estimates, and they are what AIM totals; nothing is added on top."
+        title="Expected savings (estimates)"
+        description="Enter each project's expected yearly savings. These are your team's estimates, not checked against data; validated savings are above."
         icon="ri-briefcase-4-line"
         accentClass="from-brand-600 to-ai-600"
       >
