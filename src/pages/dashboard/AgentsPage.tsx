@@ -205,7 +205,7 @@ export default function AgentsPage() {
     if (!organizationId || !settings) return;
     setSaving(key);
     try {
-      await setAgentEnabled(organizationId, settings, key, !isOn(key));
+      await setAgentEnabled(organizationId, key, !isOn(key));
       await load();
     } catch {
       addToast('Could not change the agent.', 'error');

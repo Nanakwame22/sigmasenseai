@@ -157,11 +157,15 @@ export async function loadAgentSettings(orgId: string): Promise<AgentSettings> {
 }
 
 /** Switch one agent on or off (admins; enforced by row-level security). */
-export async function setAgentEnabled(orgId: string, current: AgentSettings, agent: AgentKey, on: boolean) {
-  const row = agent === 'investigator'
-    ? { organization_id: orgId, auto_investigate: on }
-    : { organization_id: orgId, agents: { ...current.agents, [agent]: on } };
-  const { error } = await supabase.from('ai_settings').upsert(row, { onConflict: 'organization_id' });
+export async function setAgentEnabled(orgId: string, agent: AgentKey, on: boolean) {
+  if (agent === 'investigator') {
+    const { error } = await supabase.from('ai_settings').upsert({ organization_id: orgId, auto_investigate: on }, { onConflict: 'organization_id' });
+    if (error) throw error;
+    return;
+  }
+  // Merges one key server-side, so quick clicks on several switches can't
+  // overwrite each other (each used to save the whole list from a stale copy).
+  const { error } = await supabase.rpc('ss_set_agent_enabled', { p_org: orgId, p_agent: agent, p_on: on });
   if (error) throw error;
 }
 
