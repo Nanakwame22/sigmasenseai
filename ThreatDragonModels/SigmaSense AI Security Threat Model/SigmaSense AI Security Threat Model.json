@@ -43,6 +43,7 @@
             },
             "visible": true,
             "shape": "actor",
+            "zIndex": 1,
             "ports": {
               "groups": {
                 "top": {
@@ -126,7 +127,6 @@
               ]
             },
             "id": "39e3e096-1340-48ec-a6c1-2c6587236d4f",
-            "zIndex": 1,
             "data": {
               "type": "tm.Actor",
               "name": "Healthcare User",
@@ -149,19 +149,25 @@
                   "new": false,
                   "number": 3,
                   "score": ""
+                },
+                {
+                  "id": "554d3882-1833-4d4c-b714-a2a23214e2c2",
+                  "title": "Untraceable Administrative Actions",
+                  "status": "Open",
+                  "severity": "High",
+                  "type": "Repudiation",
+                  "description": "A user or administrator could deny performing a sensitive action within SigmaSense AI if the system lacks reliable audit records identifying who performed the action, when it occurred and what was changed.",
+                  "mitigation": "Implement secure audit logging that captures user identity, timestamps, action types and outcomes. Restrict unauthorized modification or deletion of audit records and establish monitoring and retention procedures.",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 4,
+                  "score": ""
                 }
               ],
               "threatFrequency": {
                 "spoofing": 1,
-                "repudiation": 0
+                "repudiation": 1
               }
-            },
-            "tools": {
-              "items": [
-                "boundary",
-                "button-remove"
-              ],
-              "name": null
             }
           },
           {
@@ -185,6 +191,7 @@
             },
             "visible": true,
             "shape": "process",
+            "zIndex": 2,
             "ports": {
               "groups": {
                 "top": {
@@ -268,7 +275,6 @@
               ]
             },
             "id": "ed69ecc9-1a3e-44e0-a2cc-edb5839e7aa5",
-            "zIndex": 2,
             "data": {
               "type": "tm.Process",
               "name": "Frontend",
@@ -602,6 +608,7 @@
             },
             "visible": true,
             "shape": "process",
+            "zIndex": 11,
             "ports": {
               "groups": {
                 "top": {
@@ -685,7 +692,6 @@
               ]
             },
             "id": "c8e1eb61-6d87-48a1-b371-75d08921a727",
-            "zIndex": 11,
             "data": {
               "type": "tm.Process",
               "name": "Authentication",
@@ -715,13 +721,14 @@
                 "text": "Backend / \nEdge Functions"
               },
               "body": {
-                "stroke": "#333333",
-                "strokeWidth": 1.5,
+                "stroke": "red",
+                "strokeWidth": 2.5,
                 "strokeDasharray": null
               }
             },
             "visible": true,
             "shape": "process",
+            "zIndex": 12,
             "ports": {
               "groups": {
                 "top": {
@@ -805,7 +812,6 @@
               ]
             },
             "id": "60a4a8dd-dc7a-4b6f-9169-c49897cca56a",
-            "zIndex": 12,
             "data": {
               "type": "tm.Process",
               "name": "Backend / \nEdge Functions",
@@ -813,12 +819,93 @@
               "outOfScope": false,
               "isTrustBoundary": false,
               "reasonOutOfScope": "",
-              "hasOpenThreats": false,
+              "hasOpenThreats": true,
               "handlesCardPayment": false,
               "handlesGoodsOrServices": false,
               "isWebApplication": false,
               "privilegeLevel": "",
-              "threats": []
+              "threats": [
+                {
+                  "id": "a4ce2be1-c4c3-4499-b7c5-ef6ce9f83436",
+                  "title": "Unauthorized Modification of Healthcare Data",
+                  "status": "Open",
+                  "severity": "High",
+                  "type": "Tampering",
+                  "description": "An unauthorized user could manipulate application requests to modify healthcare operational data without appropriate authorization, compromising the integrity and reliability of SigmaSense AI analytics and recommendations.",
+                  "mitigation": "Implement server-side input validation, role-based access controls, organization-level authorization, database integrity constraints and audit logging for data modifications.",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 6,
+                  "score": ""
+                },
+                {
+                  "id": "84d52ae1-bc0b-4efc-ba0c-e1d125a21095",
+                  "title": "Untraceable Administrative Actions",
+                  "status": "Open",
+                  "severity": "High",
+                  "type": "Repudiation",
+                  "description": "A user or administrator could deny performing a sensitive action within SigmaSense AI if the system lacks reliable audit records identifying who performed the action, when it occurred and what was changed.",
+                  "mitigation": "Implement server-side input validation, role-based access controls, organization-level authorization, database integrity constraints and audit logging for data modifications.",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 7,
+                  "score": ""
+                },
+                {
+                  "id": "a64725fe-bd64-4c78-9e8b-37ca6a532432",
+                  "title": "New STRIDE threat",
+                  "status": "Open",
+                  "severity": "TBD",
+                  "type": "Spoofing",
+                  "description": "Provide a description for this threat",
+                  "mitigation": "Provide remediation for this threat or a reason if status is N/A",
+                  "modelType": "STRIDE",
+                  "new": true,
+                  "number": 8,
+                  "score": ""
+                },
+                {
+                  "id": "f9b1574a-52de-4cc6-9318-477788d44eb7",
+                  "title": "\tApplication Resource Exhaustion",
+                  "status": "Open",
+                  "severity": "High",
+                  "type": "Denial of service",
+                  "description": "Excessive or abusive application requests could exhaust available computing, database or external AI service resources, resulting in degraded performance or service unavailability.",
+                  "mitigation": "Implement appropriate rate limiting, request quotas, resource monitoring, execution timeouts and service resilience measures. Validate availability controls in an isolated testing environment.",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 10,
+                  "score": ""
+                },
+                {
+                  "id": "82a1647e-884d-41d8-9227-274bd6ffdf63",
+                  "title": "Unauthorized Administrative Privilege Escalation",
+                  "status": "Open",
+                  "severity": "High",
+                  "type": "Elevation of privilege",
+                  "description": "A user with standard permissions could gain unauthorized administrative capabilities if application functions fail to enforce appropriate role-based and server-side authorization checks.",
+                  "mitigation": "Enforce least privilege, role-based access control, server-side permission validation, separation of duties and periodic access reviews. Test authorization boundaries using approved accounts with different privilege levels.",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 11,
+                  "score": ""
+                }
+              ],
+              "threatFrequency": {
+                "spoofing": 0,
+                "tampering": 1,
+                "repudiation": 1,
+                "informationDisclosure": 0,
+                "denialOfService": 1,
+                "elevationOfPrivilege": 1
+              }
+            },
+            "tools": {
+              "items": [
+                "boundary",
+                "button-remove"
+              ],
+              "name": null
             }
           },
           {
@@ -835,16 +922,19 @@
                 "text": "Supabase PostgreSQL"
               },
               "topLine": {
-                "strokeWidth": 1.5,
+                "stroke": "red",
+                "strokeWidth": 2.5,
                 "strokeDasharray": null
               },
               "bottomLine": {
-                "strokeWidth": 1.5,
+                "stroke": "red",
+                "strokeWidth": 2.5,
                 "strokeDasharray": null
               }
             },
             "visible": true,
             "shape": "store",
+            "zIndex": 13,
             "ports": {
               "groups": {
                 "top": {
@@ -928,7 +1018,6 @@
               ]
             },
             "id": "815b30b8-e3c4-43c6-8693-36f2ea10a254",
-            "zIndex": 13,
             "data": {
               "type": "tm.Store",
               "name": "Supabase PostgreSQL",
@@ -936,13 +1025,33 @@
               "outOfScope": false,
               "isTrustBoundary": false,
               "reasonOutOfScope": "",
-              "hasOpenThreats": false,
+              "hasOpenThreats": true,
               "isALog": false,
               "isEncrypted": false,
               "isSigned": false,
               "storesCredentials": false,
               "storesInventory": false,
-              "threats": []
+              "threats": [
+                {
+                  "id": "85fe4fa2-3552-4a42-8588-d1435d5ba21d",
+                  "title": "Unauthorized Cross-Tenant Data Exposure",
+                  "status": "Open",
+                  "severity": "High",
+                  "type": "Information disclosure",
+                  "description": "Insufficient database access restrictions could allow users from one healthcare organization to access confidential information belonging to another organization, compromising data confidentiality and privacy.",
+                  "mitigation": "Implement and validate Supabase Row-Level Security policies, tenant isolation, least-privilege permissions, encryption and server-side authorization. Conduct authorized access-control tests using synthetic organizational data.",
+                  "modelType": "STRIDE",
+                  "new": false,
+                  "number": 9,
+                  "score": ""
+                }
+              ],
+              "threatFrequency": {
+                "tampering": 0,
+                "repudiation": 0,
+                "informationDisclosure": 1,
+                "denialOfService": 0
+              }
             }
           },
           {
@@ -966,6 +1075,7 @@
             },
             "visible": true,
             "shape": "actor",
+            "zIndex": 14,
             "ports": {
               "groups": {
                 "top": {
@@ -1049,7 +1159,6 @@
               ]
             },
             "id": "2e296c03-50d4-4956-a421-56d2c82ffd13",
-            "zIndex": 14,
             "data": {
               "type": "tm.Actor",
               "name": "External AI Provider",
@@ -1068,6 +1177,6 @@
     ],
     "diagramTop": 1,
     "reviewer": "\tDr. Albert Adusei Brobbey",
-    "threatTop": 3
+    "threatTop": 11
   }
 }
