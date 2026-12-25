@@ -23,6 +23,7 @@ import { readProject, reviewProjects, type ProjectMetric, type ProjectRow } from
 import { sustainReview, type PlanItem, type SustainMetric } from './sustain.ts';
 import { postAgentItems, type ChatItem } from '../_shared/chat.ts';
 import { outdatedNotices, type WaitingNotice } from './supersede.ts';
+import { autoEnabledBy, executeAuto, MAX_AUTO_PER_RUN, type Autonomy } from '../ai-assist/autonomy.ts';
 import { earlyWarnings, type WarningMetric } from './earlyWarning.ts';
 
 // No generated database types here, so queries are untyped.
@@ -398,21 +399,38 @@ async function runAgent(admin: Db, orgId: string, agent: string, trigger: 'sched
     kind: f.kind, title: f.title, description: f.description, rationale: f.rationale, priority: f.priority,
     payload: f.payload, subject_table: f.subject_id ? (f.subject_table ?? 'action_items') : null, subject_id: f.subject_id, dedupe_key: f.dedupe_key,
   }));
-  const items: ChatItem[] = [];
-  const toItem = (r: typeof rows[number]): ChatItem => ({ title: r.title, priority: r.priority, agent, kind: r.kind });
+  const filedRows: Array<Record<string, unknown>> = [];
   if (rows.length) {
-    const { error: bulk } = await admin.from('ai_investigation_actions').insert(rows);
-    if (!bulk) items.push(...rows.map(toItem));
+    const { data: bulkRows, error: bulk } = await admin.from('ai_investigation_actions').insert(rows).select('*');
+    if (!bulk) filedRows.push(...(bulkRows ?? []));
     else {
       // A parallel run filed some of these; insert one by one, skipping duplicates.
       for (const r of rows) {
-        const { error: one } = await admin.from('ai_investigation_actions').insert(r);
-        if (!one) items.push(toItem(r));
-        else if (one.code !== '23505') console.error('run-agents insert', one.message);
+        const { data: one, error: oneErr } = await admin.from('ai_investigation_actions').insert(r).select('*').single();
+        if (!oneErr && one) filedRows.push(one);
+        else if (oneErr && oneErr.code !== '23505') console.error('run-agents insert', oneErr.message);
       }
     }
   }
-  return { agent, status: 'completed', run_id: run.id, filed: items.length, items, retired, reopened };
+
+  // Automatic mode: carry out allowed kinds an admin switched to automatic.
+  let autoDone = 0;
+  const autoIds = new Set<string>();
+  if (filedRows.length) {
+    const { data: settings } = await admin.from('ai_settings').select('autonomy').eq('organization_id', orgId).maybeSingle();
+    const autonomy = (settings?.autonomy ?? {}) as Autonomy;
+    for (const row of filedRows) {
+      if (autoDone >= MAX_AUTO_PER_RUN) break;
+      const enabledBy = autoEnabledBy(autonomy, String(row.kind));
+      if (!enabledBy) continue;
+      const r = await executeAuto(admin, row, enabledBy);
+      if (r.ok) { autoDone++; autoIds.add(String(row.id)); }
+    }
+  }
+  const items: ChatItem[] = filedRows.map((r) => autoIds.has(String(r.id))
+    ? { title: `Done automatically: ${r.title}`, priority: String(r.priority), agent, kind: 'notice' }
+    : { title: String(r.title), priority: String(r.priority), agent, kind: String(r.kind) });
+  return { agent, status: 'completed', run_id: run.id, filed: items.length, items, retired, reopened, auto_executed: autoDone };
 }
 
 /** What an agent would file now, leaving out what is already filed. */

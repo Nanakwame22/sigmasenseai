@@ -1,7 +1,9 @@
 // AI agents: one inbox for everything the agents propose or point out, the
 // agents themselves (on/off, Run now) and a log of what they did.
 // Agents only file items here. Nothing in the workspace changes until a member
-// approves, and the change then runs with that member's own permissions.
+// approves, and the change then runs with that member's own permissions —
+// except the few low-risk actions an admin switches to automatic, which can
+// be undone for 24 hours.
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
@@ -11,7 +13,7 @@ import { timeAgo } from '../../hooks/useDataFreshness';
 import { decideInvestigationAction } from '../../services/aiAssist';
 import AnalystBriefs from './components/AnalystBriefs';
 import {
-  AGENTS, AGENT_NAME, loadAgentSettings, loadInbox, loadRuns, previewAgent, runAgentNow, setAgentEnabled,
+  AGENTS, AGENT_NAME, AUTO_KINDS, loadAgentSettings, loadInbox, loadRuns, previewAgent, runAgentNow, setAgentEnabled, setAutonomy, undoAgentAction,
   type AgentKey, type AgentRun, type AgentSettings, type InboxItem, type PreviewFinding,
 } from '../../services/agents';
 
@@ -67,7 +69,22 @@ function Switch({ on, label, disabled, onChange }: { on: boolean; label: string;
 }
 
 function InboxCard({ item, onDecided }: { item: InboxItem; onDecided: () => void }) {
-  const [busy, setBusy] = useState<'approve' | 'dismiss' | null>(null);
+  const [busy, setBusy] = useState<'approve' | 'dismiss' | 'undo' | null>(null);
+  const canUndo = item.auto_executed && item.status === 'approved' && !item.undone_at && !!item.undo_until && Date.parse(item.undo_until) > Date.now();
+
+  const undo = async () => {
+    setBusy('undo');
+    try {
+      await undoAgentAction(item.id);
+      addToast('Undone', 'success');
+      window.dispatchEvent(new Event(AGENT_INBOX_CHANGED));
+      onDecided();
+    } catch (e) {
+      addToast(e instanceof Error ? e.message : 'Could not undo it.', 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
   const isNotice = item.kind === 'notice';
   const link = subjectLink(item);
   const decided = item.status !== 'proposed';
@@ -96,6 +113,7 @@ function InboxCard({ item, onDecided }: { item: InboxItem; onDecided: () => void
         <span className="text-gray-400" aria-hidden="true">·</span>
         <span className="text-gray-600">{KIND_LABEL[item.kind] ?? item.kind}</span>
         <span className={`rounded-full px-2 py-0.5 font-medium capitalize ring-1 ${PRIORITY_STYLE[item.priority] ?? PRIORITY_STYLE.low}`}>{item.priority}</span>
+        {item.auto_executed && <span className="rounded-full bg-cyan-50 px-2 py-0.5 font-medium text-cyan-800 ring-1 ring-cyan-200">Done automatically</span>}
         <span className="ml-auto text-gray-500">{timeAgo(item.created_at)}</span>
       </div>
       <h3 className="mt-2 text-[15px] font-semibold leading-snug text-gray-900">{item.title}</h3>
@@ -108,10 +126,19 @@ function InboxCard({ item, onDecided }: { item: InboxItem; onDecided: () => void
       )}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {decided ? (
-          <span className="text-sm text-gray-600">
-            {item.status === 'approved' ? (isNotice ? 'Read' : 'Approved') : item.status === 'dismissed' ? (isNotice ? 'Dismissed' : 'Rejected') : 'Failed'}
-            {item.decided_at ? ` ${timeAgo(item.decided_at)}` : ''}
-          </span>
+          <>
+            <span className="text-sm text-gray-600">
+              {item.undone_at ? 'Undone' : item.auto_executed && item.status === 'approved' ? 'Carried out automatically'
+                : item.status === 'approved' ? (isNotice ? 'Read' : 'Approved') : item.status === 'dismissed' ? (isNotice ? 'Dismissed' : 'Rejected') : 'Failed'}
+              {item.undone_at ? ` ${timeAgo(item.undone_at)}` : item.decided_at ? ` ${timeAgo(item.decided_at)}` : ''}
+            </span>
+            {canUndo && (
+              <button type="button" onClick={undo} disabled={busy !== null}
+                className="min-h-[40px] rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50">
+                {busy === 'undo' ? 'Undoing…' : `Undo (until ${new Date(item.undo_until!).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })})`}
+              </button>
+            )}
+          </>
         ) : isNotice ? (
           <button type="button" onClick={() => decide('approve')} disabled={busy !== null}
             className="min-h-[40px] rounded-lg bg-gray-900 px-4 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50">
@@ -178,16 +205,22 @@ export default function AgentsPage() {
   const [saving, setSaving] = useState<AgentKey | null>(null);
   const [preview, setPreview] = useState<{ agent: AgentKey; findings: PreviewFinding[]; alreadyFiled: number } | null>(null);
   const [previewing, setPreviewing] = useState<AgentKey | null>(null);
+  const [autoRecent, setAutoRecent] = useState(0);
+  const [savingAuto, setSavingAuto] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!organizationId) return;
     try {
-      const [items, r, s, manage] = await Promise.all([
+      const [items, r, s, manage, auto] = await Promise.all([
         loadInbox(organizationId, tab),
         loadRuns(organizationId),
         loadAgentSettings(organizationId),
         supabase.rpc('ss_can_manage_integrations', { target_org: organizationId }),
+        supabase.from('ai_investigation_actions').select('id', { count: 'exact', head: true })
+          .eq('organization_id', organizationId).eq('auto_executed', true).is('undone_at', null)
+          .gte('decided_at', new Date(Date.now() - 86_400_000).toISOString()),
       ]);
+      setAutoRecent(auto.count ?? 0);
       setInbox(items);
       setRuns(r);
       setSettings(s);
@@ -281,6 +314,12 @@ export default function AgentsPage() {
           </div>
 
           {error && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+          {tab === 'proposed' && autoRecent > 0 && (
+            <p className="mt-4 rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm text-cyan-900">
+              The agents carried out {autoRecent} action{autoRecent === 1 ? '' : 's'} automatically in the last 24 hours.{' '}
+              <button type="button" onClick={() => setTab('decided')} className="font-medium underline">Review or undo</button>
+            </p>
+          )}
 
           {loading ? (
             <div className="mt-4 space-y-3" aria-label="Loading inbox">
@@ -397,6 +436,38 @@ export default function AgentsPage() {
               })}
             </ul>
             {!canManage && <p className="mt-3 text-xs text-gray-500">Only admins and managers can switch agents on or off.</p>}
+          </section>
+
+          <section aria-labelledby="autonomy-heading">
+            <h2 id="autonomy-heading" className="text-lg font-semibold text-gray-900">Automatic actions</h2>
+            <p className="mt-1 text-sm text-gray-600">
+              Let the agents carry out these low-risk actions without waiting for approval. Each one is logged with who allowed it, and anyone can undo it for 24 hours. Everything else always needs approval.
+            </p>
+            <ul className="mt-3 space-y-3">
+              {AUTO_KINDS.map((k) => {
+                const on = settings?.autonomy?.[k.kind]?.mode === 'auto';
+                const since = settings?.autonomy?.[k.kind]?.set_at;
+                return (
+                  <li key={k.kind} className="rounded-xl border border-gray-200 bg-white p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-gray-900">{k.label}</p>
+                        <p className="mt-1 text-xs leading-5 text-gray-600">{k.detail}</p>
+                        <p className="mt-1 text-xs text-gray-500">{on ? `Automatic${since ? ` since ${timeAgo(since)}` : ''}` : 'Needs approval'}</p>
+                      </div>
+                      <Switch on={on} label={`Carry out automatically: ${k.label}`} disabled={!canManage || savingAuto !== null}
+                        onChange={async () => {
+                          if (!organizationId) return;
+                          setSavingAuto(k.kind);
+                          try { await setAutonomy(organizationId, k.kind, !on); await load(); }
+                          catch { addToast('Only admins can change automatic actions.', 'error'); }
+                          finally { setSavingAuto(null); }
+                        }} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           </section>
 
           <section aria-labelledby="activity-heading">

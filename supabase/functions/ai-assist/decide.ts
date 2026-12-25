@@ -26,8 +26,10 @@ export async function decideAction(
   action: Record<string, unknown>,
   decision: string,
   edits: Record<string, unknown>,
+  /** auto: carried out by an agent under an admin's automatic mode (userId is that admin). */
+  opts: { auto?: boolean } = {},
 ) {
-  const decided = { decided_by: userId, decided_at: new Date().toISOString() };
+  const decided = { decided_by: opts.auto ? null : userId, decided_at: new Date().toISOString() };
   if (decision === 'dismiss') {
     await admin.from('ai_investigation_actions').update({ status: 'dismissed', ...decided }).eq('id', action.id as string);
     return { status: 'dismissed' };
@@ -252,9 +254,12 @@ export async function decideAction(
   ).eq('id', action.id as string);
   if (action.kind === 'notice') return { status: 'approved' };
   await admin.from('audit_logs').insert({
-    organization_id: orgId, user_id: userId, action: 'ai_action_approved', entity_type: resultTable, entity_id: resultId,
-    entity_name: title, severity: 'info', description: `Approved an AI-proposed action: ${title}`,
-    metadata: { kind: action.kind, agent: action.agent ?? 'investigator', investigation_id: inv?.id ?? null },
+    organization_id: orgId, user_id: userId,
+    action: opts.auto ? 'ai_action_auto_executed' : 'ai_action_approved', entity_type: resultTable, entity_id: resultId, entity_name: title, severity: 'info',
+    description: opts.auto
+      ? `Carried out automatically by the ${String(action.agent ?? 'investigator').replace(/_/g, ' ')} agent (automatic mode switched on by this admin): ${title}`
+      : `Approved an AI-proposed action: ${title}`,
+    metadata: { kind: action.kind, agent: action.agent ?? 'investigator', investigation_id: inv?.id ?? null, ...(opts.auto ? { auto: true, enabled_by: userId } : {}) },
   }).then(() => {}, () => {});
   return { status: 'approved', result_table: resultTable, result_id: resultId };
 }

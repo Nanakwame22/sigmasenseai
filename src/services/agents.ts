@@ -98,12 +98,16 @@ export interface InboxItem {
   description: string;
   rationale: string;
   priority: 'low' | 'medium' | 'high' | 'critical';
-  status: 'proposed' | 'approved' | 'dismissed' | 'failed';
+  status: 'proposed' | 'approved' | 'dismissed' | 'failed' | 'superseded';
   subject_table: string | null;
   subject_id: string | null;
   payload: Record<string, unknown>;
   created_at: string;
   decided_at: string | null;
+  /** Carried out by an agent under automatic mode, with an undo window. */
+  auto_executed?: boolean;
+  undo_until?: string | null;
+  undone_at?: string | null;
 }
 
 export interface AgentRun {
@@ -119,7 +123,7 @@ export interface AgentRun {
   completed_at: string | null;
 }
 
-const INBOX_COLUMNS = 'id, investigation_id, agent, kind, title, description, rationale, priority, status, subject_table, subject_id, payload, created_at, decided_at';
+const INBOX_COLUMNS = 'id, investigation_id, agent, kind, title, description, rationale, priority, status, subject_table, subject_id, payload, created_at, decided_at, auto_executed, undo_until, undone_at';
 
 export async function loadInbox(orgId: string, status: 'proposed' | 'decided') {
   let q = supabase.from('ai_investigation_actions').select(INBOX_COLUMNS).eq('organization_id', orgId);
@@ -154,14 +158,16 @@ export interface AgentSettings {
   enabled: boolean;
   auto_investigate: boolean;
   agents: Record<string, boolean>;
+  autonomy: Record<string, { mode?: string; set_by?: string | null; set_at?: string }>;
 }
 
 export async function loadAgentSettings(orgId: string): Promise<AgentSettings> {
-  const { data } = await supabase.from('ai_settings').select('enabled, auto_investigate, agents').eq('organization_id', orgId).maybeSingle();
+  const { data } = await supabase.from('ai_settings').select('enabled, auto_investigate, agents, autonomy').eq('organization_id', orgId).maybeSingle();
   return {
     enabled: data?.enabled ?? true,
     auto_investigate: data?.auto_investigate ?? false,
     agents: { follow_through: true, ...((data?.agents as Record<string, boolean> | null) ?? {}) },
+    autonomy: (data?.autonomy as AgentSettings['autonomy'] | null) ?? {},
   };
 }
 
@@ -315,3 +321,27 @@ export async function runBriefNow(briefId: string) {
 /** Fired when inbox items change, so the navigation count can refresh. */
 export const AGENT_INBOX_CHANGED = 'sigmasense:agent-inbox-changed';
 
+
+/** Actions an admin may let the agents carry out without approval (24-hour undo). */
+export const AUTO_KINDS: Array<{ kind: string; label: string; detail: string }> = [
+  { kind: 'dismiss_alerts', label: 'Dismiss stale, glitchy and duplicate alerts', detail: 'Alert triage closes alerts whose data stopped, that were a one-off data glitch, or that repeat an open alert. Each one can be put back exactly as it was for 24 hours.' },
+  { kind: 'create_action_item', label: 'Create action items for problems on the way', detail: 'Early warning opens an action item when a metric is days from crossing its limit. Removed on undo if nobody has started it.' },
+];
+
+export async function setAutonomy(orgId: string, kind: string, on: boolean) {
+  const { error } = await supabase.rpc('ss_set_autonomy', { p_org: orgId, p_kind: kind, p_on: on });
+  if (error) throw error;
+}
+
+/** Undoes an action an agent carried out automatically (within 24 hours). */
+export async function undoAgentAction(actionId: string) {
+  const { error } = await supabase.functions.invoke('ai-assist', { body: { action: 'undo_action', action_id: actionId } });
+  if (error) {
+    const ctx = (error as { context?: Response }).context;
+    let message = 'Could not undo it.';
+    if (ctx && typeof ctx.json === 'function') {
+      try { message = (await ctx.json())?.error ?? message; } catch { /* not JSON */ }
+    }
+    throw new Error(message);
+  }
+}

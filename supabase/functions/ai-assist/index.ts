@@ -19,6 +19,9 @@
 //   POST { action: "decide_action", action_id, decision: "approve"|"dismiss", edits? }
 //        -> carries out (with the member's own permissions) or dismisses one
 //           proposed action. No AI call.
+//   POST { action: "undo_action", action_id }
+//        -> undoes an action an agent carried out automatically, within 24
+//           hours, with the member's own permissions. No AI call.
 //   POST { action: "auto_investigate" }   (header x-scheduler-token)
 //        -> scheduler: investigates new high/critical alerts where enabled.
 //   POST { action: "run_brief", brief_id }   (header x-organization-id)
@@ -45,6 +48,7 @@ import OpenAI, { APIError, RateLimitError } from 'npm:openai@7.82.1';
 import { toResponseInputItems } from 'npm:openai@7.82.1/lib/responses/ResponseInputItems.mjs';
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { CLOSED, FISHBONE, decideAction } from './decide.ts';
+import { undoAuto } from './autonomy.ts';
 import { BRIEFS_PER_RUN, briefPrompt, clipReport, nextRunAt, reportTitle } from './analyst.ts';
 
 const MODEL = Deno.env.get('OPENAI_MODEL') || 'gpt-6.2-sol';
@@ -1208,7 +1212,7 @@ Deno.serve(async (req) => {
     if (!data) return json({ error: 'Alert not found' }, 404);
     alert = data;
     orgId = data.organization_id;
-  } else if (action === 'decide_action') {
+  } else if (action === 'decide_action' || action === 'undo_action') {
     const { data } = await admin.from('ai_investigation_actions').select('*').eq('id', String(body.action_id ?? '')).maybeSingle();
     if (!data) return json({ error: 'Proposed action not found' }, 404);
     proposed = data;
@@ -1224,6 +1228,12 @@ Deno.serve(async (req) => {
     .eq('user_id', user.id)
     .maybeSingle();
   if (!member) return json({ error: 'Not a member of this organization' }, 403);
+
+  // Undoing an automatic action: the member's own permissions apply.
+  if (action === 'undo_action') {
+    const error = await undoAuto(userDb, admin, proposed!, user.id);
+    return json(error ? { error } : { status: 'undone' }, error ? 422 : 200);
+  }
 
   // Approving or dismissing a proposal calls no AI and uses no quota.
   if (action === 'decide_action') {
