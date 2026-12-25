@@ -9,6 +9,7 @@ drop policy if exists "Users can manage org alert preferences" on public.alert_p
 drop policy if exists "Users can view org alert preferences" on public.alert_preferences;
 drop policy if exists "Users can view own alert preferences" on public.alert_preferences;
 drop policy if exists "Users can update own alert preferences" on public.alert_preferences;
+drop policy if exists "Users can insert own alert preferences" on public.alert_preferences;
 drop policy if exists "alert_preferences: own rows" on public.alert_preferences;
 create policy "alert_preferences: own rows" on public.alert_preferences
   for all to authenticated
