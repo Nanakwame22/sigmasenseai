@@ -8,6 +8,7 @@ import ConfirmDialog from '../../components/common/ConfirmDialog';
 import InsightSummary from '../../components/common/InsightSummary';
 import { computeWhatIf } from '../../services/whatIfModel';
 import { Link } from 'react-router-dom';
+import StaffingSimulator from './components/StaffingSimulator';
 
 interface WhatIfScenario {
   id: string;
@@ -506,6 +507,8 @@ export default function WhatIfPage() {
           New Scenario
         </button>
       </div>
+
+      {organizationId && <StaffingSimulator organizationId={organizationId} />}
 
       {/* Warning Banner for Metrics Data */}
       {metricsWithData.length === 0 ? (
