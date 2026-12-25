@@ -21,6 +21,7 @@ import { triageAlerts, type AlertRow, type TimedReading, type TriageMetric } fro
 import { stewardReview, type StewardMetric } from './steward.ts';
 import { readProject, reviewProjects, type ProjectMetric, type ProjectRow } from './copilot.ts';
 import { sustainReview, type PlanItem, type SustainMetric } from './sustain.ts';
+import { postAgentItems, type ChatItem } from '../_shared/chat.ts';
 import { earlyWarnings, type WarningMetric } from './earlyWarning.ts';
 
 // No generated database types here, so queries are untyped.
@@ -36,6 +37,7 @@ const json = (body: unknown, status = 200) =>
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY = 86_400_000;
+const SITE_URL = Deno.env.get('SITE_URL') || 'https://www.sigmasenseai.com';
 
 interface Step { tool: string; summary: string; at: string }
 interface AgentResult { findings: Finding[]; steps: Step[]; headline: string }
@@ -345,20 +347,21 @@ async function runAgent(admin: Db, orgId: string, agent: string, trigger: 'sched
     kind: f.kind, title: f.title, description: f.description, rationale: f.rationale, priority: f.priority,
     payload: f.payload, subject_table: f.subject_id ? (f.subject_table ?? 'action_items') : null, subject_id: f.subject_id, dedupe_key: f.dedupe_key,
   }));
-  let filed = 0;
+  const items: ChatItem[] = [];
+  const toItem = (r: typeof rows[number]): ChatItem => ({ title: r.title, priority: r.priority, agent, kind: r.kind });
   if (rows.length) {
     const { error: bulk } = await admin.from('ai_investigation_actions').insert(rows);
-    if (!bulk) filed = rows.length;
+    if (!bulk) items.push(...rows.map(toItem));
     else {
       // A parallel run filed some of these; insert one by one, skipping duplicates.
       for (const r of rows) {
         const { error: one } = await admin.from('ai_investigation_actions').insert(r);
-        if (!one) filed++;
+        if (!one) items.push(toItem(r));
         else if (one.code !== '23505') console.error('run-agents insert', one.message);
       }
     }
   }
-  return { agent, status: 'completed', run_id: run.id, filed };
+  return { agent, status: 'completed', run_id: run.id, filed: items.length, items };
 }
 
 /** What an agent would file now, leaving out what is already filed. */
@@ -401,17 +404,28 @@ Deno.serve(async (req) => {
         return json(await previewAgent(admin, orgId, agent));
       }
       const [{ data: orgs }, { data: settings }] = await Promise.all([
-        admin.from('organizations').select('id').limit(5000),
+        admin.from('organizations').select('id, name').limit(5000),
         admin.from('ai_settings').select('organization_id, enabled, agents'),
       ]);
       const byOrg = new Map((settings ?? []).map((s) => [s.organization_id as string, s]));
       const results = [];
+      let chatSent = 0;
       for (const org of orgs ?? []) {
+        const newItems: ChatItem[] = [];
         for (const agent of enabledAgents(byOrg.get(org.id))) {
-          results.push({ org: org.id, ...(await runAgent(admin, org.id, agent, 'scheduled', null)) });
+          const r = await runAgent(admin, org.id, agent, 'scheduled', null);
+          results.push({ org: org.id, agent: r.agent, status: r.status, filed: r.filed });
+          if ('items' in r && r.items) newItems.push(...r.items);
+        }
+        // Tell the workspace's Slack / Teams channels about anything new.
+        if (newItems.length) {
+          const { data: hooks } = await admin.from('alert_preferences')
+            .select('slack_webhook_url').eq('organization_id', org.id).eq('slack_enabled', true).not('slack_webhook_url', 'is', null);
+          const urls = (hooks ?? []).map((h) => String(h.slack_webhook_url ?? '')).filter(Boolean);
+          if (urls.length) chatSent += (await postAgentItems(urls, String(org.name ?? 'your workspace'), newItems, SITE_URL)).sent;
         }
       }
-      return json({ runs: results.length, filed: results.reduce((n, r) => n + r.filed, 0), failed: results.filter((r) => r.status === 'failed').length });
+      return json({ runs: results.length, filed: results.reduce((n, r) => n + r.filed, 0), failed: results.filter((r) => r.status === 'failed').length, chat_messages: chatSent });
     }
 
     // "Run now" from the app: admins of the organization.

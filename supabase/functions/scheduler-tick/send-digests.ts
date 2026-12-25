@@ -10,7 +10,7 @@ import { renderDigest, type DigestData, type DigestPeriod } from "./digest.ts";
 
 const SEND_HOUR = 8;
 
-function localParts(tz: string, at = new Date()) {
+export function localParts(tz: string, at = new Date()) {
   let parts: Intl.DateTimeFormatPart[];
   try {
     parts = new Intl.DateTimeFormat("en-US", {
@@ -26,7 +26,7 @@ function localParts(tz: string, at = new Date()) {
 }
 
 /** ISO week key like 2026-W52 for a local calendar date. */
-function isoWeek(date: string) {
+export function isoWeek(date: string) {
   const d = new Date(`${date}T00:00:00Z`);
   const day = (d.getUTCDay() + 6) % 7; // Monday = 0
   d.setUTCDate(d.getUTCDate() - day + 3); // Thursday of this week
@@ -81,6 +81,8 @@ export async function sendDigests(db: SupabaseClient) {
     if (!cache.has(cacheKey)) {
       const { data, error: dErr } = await db.rpc("ss_digest_data", { p_org: p.organization_id, p_days: period === "weekly" ? 7 : 1 });
       if (dErr || !data) { result.errors++; continue; }
+      const { data: agents } = await db.rpc("ss_digest_agents", { p_org: p.organization_id, p_days: period === "weekly" ? 7 : 1 });
+      if (agents) (data as DigestData).agents = agents;
       cache.set(cacheKey, renderDigest(data as DigestData, period, site));
     }
     const email = cache.get(cacheKey)!;

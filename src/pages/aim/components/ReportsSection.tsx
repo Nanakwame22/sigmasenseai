@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import ExecReportSchedule from './ExecReportSchedule';
 import { useAuth } from '../../../contexts/AuthContext';
 import { supabase } from '../../../lib/supabase';
 import { exportToCSV, exportToJSON } from '../../../utils/exportUtils';
@@ -118,8 +119,6 @@ const ReportsSection: React.FC = () => {
   const [generating, setGenerating] = useState(false);
   const [selectedReport, setSelectedReport] = useState<string | null>(null);
   const [showScheduleModal, setShowScheduleModal] = useState(false);
-  const [reportFrequency, setReportFrequency] = useState<string>('monthly');
-  const [selectedRecipients, setSelectedRecipients] = useState<string[]>([]);
   const [selectedTemplate, setSelectedTemplate] = useState<ReportTemplateId>('executive');
   const [reportSections, setReportSections] = useState<ReportSection[]>([
     {
@@ -608,45 +607,6 @@ const ReportsSection: React.FC = () => {
     }
   };
 
-  const scheduleReport = async () => {
-    if (!orgId || selectedRecipients.length === 0) {
-      addToast('Please select at least one recipient', 'warning');
-      return;
-    }
-
-    try {
-      const { error } = await supabase
-        .from('alert_preferences')
-        .upsert({
-          organization_id: orgId,
-          email_enabled: true,
-          frequency: reportFrequency as any,
-          metadata: {
-            report_schedule: {
-              frequency: reportFrequency,
-              recipients: selectedRecipients,
-              sections: reportSections.filter(s => s.included).map(s => s.title),
-              scheduled_at: new Date().toISOString()
-            }
-          }
-        });
-
-      if (error) throw error;
-
-      addToast(`Report scheduled: ${reportFrequency} delivery to ${selectedRecipients.length} recipients`, 'success');
-      setShowScheduleModal(false);
-    } catch (error) {
-      console.error('Error scheduling report:', error);
-      addToast('Failed to schedule report', 'error');
-    }
-  };
-
-  const toggleRecipient = (id: string) => {
-    setSelectedRecipients(prev =>
-      prev.includes(id) ? prev.filter(r => r !== id) : [...prev, id]
-    );
-  };
-
   const toggleSection = (index: number) => {
     setReportSections(prev => {
       const updated = [...prev];
@@ -720,8 +680,8 @@ const ReportsSection: React.FC = () => {
               onClick={() => setShowScheduleModal(true)}
               className="px-4 py-2 bg-white border border-brand-200 text-brand-700 text-sm font-medium rounded-xl hover:bg-brand-50 transition-colors whitespace-nowrap flex items-center gap-2"
             >
-              <i className="ri-calendar-line"></i>
-              Schedule Reports
+              <i className="ri-calendar-line" aria-hidden="true"></i>
+              Executive report
             </button>
             <button
               onClick={() => generateReport(selectedTemplate)}
@@ -1073,116 +1033,8 @@ const ReportsSection: React.FC = () => {
         </div>
       </AIMPanel>
 
-      {/* Schedule Modal */}
-      {showScheduleModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-2xl font-bold text-brand-900">Schedule Automated Reports</h3>
-              <button
-                onClick={() => setShowScheduleModal(false)}
-                className="w-8 h-8 flex items-center justify-center hover:bg-brand-100 rounded-lg transition-colors"
-              >
-                <i className="ri-close-line text-brand-600 text-xl"></i>
-              </button>
-            </div>
-
-            <div className="space-y-6">
-              {/* Frequency */}
-              <div>
-                <label className="text-sm font-semibold text-brand-900 mb-3 block">Report Frequency</label>
-                <div className="grid grid-cols-4 gap-3">
-                  {['weekly', 'monthly', 'quarterly', 'custom'].map((freq) => (
-                    <button
-                      key={freq}
-                      onClick={() => setReportFrequency(freq)}
-                      className={`px-4 py-3 text-sm font-medium rounded-lg transition-all capitalize ${
-                        reportFrequency === freq
-                          ? 'bg-gradient-to-r from-ai-500 to-ai-600 text-white'
-                          : 'bg-brand-50 text-brand-700 hover:bg-brand-100'
-                      }`}
-                    >
-                      {freq}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Recipients */}
-              <div>
-                <label className="text-sm font-semibold text-brand-900 mb-3 block">
-                  Select Recipients ({selectedRecipients.length} selected)
-                </label>
-                {recipients.length === 0 ? (
-                  <div className="text-center py-8 text-brand-600">
-                    No team members found. Add team members to send reports.
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {recipients.map((recipient) => (
-                      <button
-                        key={recipient.id}
-                        onClick={() => toggleRecipient(recipient.id)}
-                        className={`w-full flex items-center gap-3 p-3 border-2 rounded-lg transition-all ${
-                          selectedRecipients.includes(recipient.id)
-                            ? 'border-ai-500 bg-ai-50'
-                            : 'border-brand-200 hover:border-brand-300'
-                        }`}
-                      >
-                        <div className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center ${
-                          selectedRecipients.includes(recipient.id)
-                            ? 'bg-ai-500 border-ai-500'
-                            : 'border-brand-300'
-                        }`}>
-                          {selectedRecipients.includes(recipient.id) && (
-                            <i className="ri-check-line text-white text-sm"></i>
-                          )}
-                        </div>
-                        <div className="flex-1 text-left">
-                          <div className="font-semibold text-brand-900">{recipient.name}</div>
-                          <div className="text-xs text-brand-600">{recipient.role} • {recipient.email}</div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Delivery Options */}
-              <div>
-                <label className="text-sm font-semibold text-brand-900 mb-3 block">Delivery Format</label>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-4 border border-brand-200 rounded-lg">
-                    <input type="checkbox" id="pdf" defaultChecked className="mr-2" />
-                    <label htmlFor="pdf" className="text-sm text-brand-700 cursor-pointer">PDF Document</label>
-                  </div>
-                  <div className="p-4 border border-brand-200 rounded-lg">
-                    <input type="checkbox" id="excel" className="mr-2" />
-                    <label htmlFor="excel" className="text-sm text-brand-700 cursor-pointer">Excel Workbook</label>
-                  </div>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex gap-3 pt-4 border-t border-brand-200">
-                <button
-                  onClick={() => setShowScheduleModal(false)}
-                  className="flex-1 px-4 py-3 bg-brand-100 text-brand-700 text-sm font-medium rounded-lg hover:bg-brand-200 transition-colors whitespace-nowrap"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={scheduleReport}
-                  disabled={selectedRecipients.length === 0}
-                  className="flex-1 px-4 py-3 bg-gradient-to-r from-ai-500 to-ai-600 text-white text-sm font-semibold rounded-lg hover:shadow-lg transition-all whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Schedule Reports
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Executive report recipients */}
+      <ExecReportSchedule open={showScheduleModal} onClose={() => setShowScheduleModal(false)} teammates={recipients} />
 
       {/* Export Format Dialog */}
       <ConfirmDialog

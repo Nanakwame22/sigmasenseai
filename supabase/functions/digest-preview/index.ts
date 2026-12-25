@@ -38,6 +38,9 @@ Deno.serve(async (req) => {
 
   const { data, error } = await db.rpc("ss_digest_data", { p_org: orgId, p_days: period === "weekly" ? 7 : 1 });
   if (error || !data) return json({ error: "Could not build the summary" }, 500);
+  // Agent inbox activity; the summary still renders without it.
+  const { data: agents } = await db.rpc("ss_digest_agents", { p_org: orgId, p_days: period === "weekly" ? 7 : 1 });
+  if (agents) (data as DigestData).agents = agents;
 
   const site = Deno.env.get("SITE_URL") || "https://www.sigmasenseai.com";
   const rendered = renderDigest(data as DigestData, period, site);

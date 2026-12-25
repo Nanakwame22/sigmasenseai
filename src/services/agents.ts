@@ -310,3 +310,17 @@ export async function runBriefNow(briefId: string) {
     throw new Error(message);
   }
 }
+
+/** Fired when inbox items change, so the navigation count can refresh. */
+export const AGENT_INBOX_CHANGED = 'sigmasense:agent-inbox-changed';
+
+/** How many agent proposals and notices are waiting for a decision. */
+export async function countWaiting(orgId: string): Promise<number> {
+  const { count, error } = await supabase
+    .from('ai_investigation_actions')
+    .select('id', { count: 'exact', head: true })
+    .eq('organization_id', orgId)
+    .eq('status', 'proposed');
+  if (error) return 0;
+  return count ?? 0;
+}

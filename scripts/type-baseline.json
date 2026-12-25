@@ -1,6 +1,6 @@
 {
   "src/components/common/VisualizationCard.tsx": 2,
-  "src/components/layout/DashboardLayout.tsx": 3,
+  "src/components/layout/DashboardLayout.tsx": 2,
   "src/hooks/useAIMData.ts": 1,
   "src/hooks/useDashboardData.ts": 2,
   "src/pages/aim/components/ActionCenterSection.tsx": 5,

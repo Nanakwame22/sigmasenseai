@@ -160,7 +160,10 @@ export default function AlertSettingsModal({ onClose }: AlertSettingsModalProps)
       onClose();
     } catch (err) {
       console.error('Error saving preferences:', err);
-      addToast('Failed to save preferences', 'error');
+      const code = (err as { code?: string } | null)?.code;
+      addToast(code === '23514'
+        ? 'That webhook isn’t a Slack or Microsoft Teams address. Paste the incoming-webhook URL from Slack (hooks.slack.com) or Teams.'
+        : 'Failed to save preferences', 'error');
     } finally {
       setSaving(false);
     }
@@ -177,7 +180,7 @@ export default function AlertSettingsModal({ onClose }: AlertSettingsModalProps)
       addToast('Please enter a phone number first', 'warning'); return;
     }
     if (channel === 'slack' && !prefs.slack_webhook_url) {
-      addToast('Please enter a Slack webhook URL first', 'warning'); return;
+      addToast('Please enter a Slack or Teams webhook URL first', 'warning'); return;
     }
 
     setTesting(channel);
@@ -525,7 +528,7 @@ export default function AlertSettingsModal({ onClose }: AlertSettingsModalProps)
                         type="url"
                         value={prefs.slack_webhook_url}
                         onChange={e => setPrefs(prev => ({ ...prev, slack_webhook_url: e.target.value }))}
-                        placeholder="https://hooks.slack.com/services/..."
+                        placeholder="https://hooks.slack.com/services/... or a Teams webhook"
                         disabled={!prefs.slack_enabled}
                         className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-400 bg-white disabled:bg-gray-100 disabled:cursor-not-allowed"
                       />
@@ -540,7 +543,7 @@ export default function AlertSettingsModal({ onClose }: AlertSettingsModalProps)
                     </div>
                     {prefs.slack_enabled && (
                       <p className="text-xs text-gray-400 mt-1.5">
-                        Create an Incoming Webhook in your Slack workspace settings and paste the URL above.
+                        Paste a Slack incoming-webhook URL, or a Microsoft Teams webhook (from a Teams channel’s Workflows). Alerts and new AI agent items are posted there.
                       </p>
                     )}
                     {!prefs.slack_enabled && (

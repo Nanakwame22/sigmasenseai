@@ -14,6 +14,7 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { CPI_INTERVAL_MINUTES, runCpiChecks } from "./cpi.ts";
 import { checkFreshness } from "./freshness.ts";
 import { sendDigests } from "./send-digests.ts";
+import { sendExecReports } from "./send-exec-reports.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -435,6 +436,7 @@ Deno.serve(async (req) => {
       return result;
     });
     await step("digests", () => sendDigests(db));
+    await step("exec_reports", () => sendExecReports(db));
   } else {
     summary.cpi = { ran: false, reason: "ran within the last hour" };
   }

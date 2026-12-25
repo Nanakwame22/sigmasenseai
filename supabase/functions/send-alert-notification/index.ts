@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { chatKind } from '../_shared/chat.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -180,11 +181,31 @@ async function sendSlack(webhookUrl: string, channel: string | null, alert: Aler
 
   if (channel) payload.channel = channel;
 
+  // Only real Slack / Teams webhooks; Teams gets an adaptive card.
+  const kind = chatKind(webhookUrl);
+  if (!kind) return { success: false, error: "That webhook isn't a Slack or Microsoft Teams address." };
+  const body = kind === "slack" ? payload : {
+    type: "message",
+    attachments: [{
+      contentType: "application/vnd.microsoft.card.adaptive",
+      content: {
+        $schema: "http://adaptivecards.io/schemas/adaptive-card.json", type: "AdaptiveCard", version: "1.4",
+        body: [
+          { type: "TextBlock", text: `${alert.severity.toUpperCase()} alert: ${alert.title}`, weight: "Bolder", wrap: true },
+          { type: "TextBlock", text: alert.description || alert.message || "", wrap: true },
+          { type: "TextBlock", text: `${alert.category || "General"} · ${new Date(alert.created_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}`, isSubtle: true, spacing: "Small" },
+        ],
+        actions: [{ type: "Action.OpenUrl", title: "View alert", url: `${Deno.env.get("SITE_URL") || "https://www.sigmasenseai.com"}/dashboard/alerts` }],
+      },
+    }],
+  };
+
   try {
     const res = await fetch(webhookUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
+      redirect: "error",
     });
     if (!res.ok) {
       const err = await res.text();

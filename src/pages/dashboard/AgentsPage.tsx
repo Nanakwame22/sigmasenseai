@@ -15,7 +15,8 @@ import {
   type AgentKey, type AgentRun, type AgentSettings, type InboxItem, type PreviewFinding,
 } from '../../services/agents';
 
-export const AGENT_INBOX_CHANGED = 'sigmasense:agent-inbox-changed';
+import { AGENT_INBOX_CHANGED } from '../../services/agents';
+export { AGENT_INBOX_CHANGED };
 
 const PRIORITY_STYLE: Record<string, string> = {
   critical: 'bg-red-50 text-red-800 ring-red-200',

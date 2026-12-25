@@ -9,6 +9,7 @@ import SessionTimeoutModal from '../common/SessionTimeoutModal';
 import { useSessionTimeout } from '../../hooks/useSessionTimeout';
 import { PlanProvider } from '../../contexts/PlanContext';
 import PlanBanner from '../feature/PlanBanner';
+import { AGENT_INBOX_CHANGED, countWaiting } from '../../services/agents';
 
 interface Alert {
   id: string;
@@ -136,10 +137,26 @@ const matchesMenuPath = (itemPath: string, pathname: string, search: string) => 
   return !queryVariantPaths.has(itemPathname) || !search;
 };
 
+/** Agent inbox items waiting for a decision; refreshes on inbox changes, on navigation and every two minutes. */
+function useAgentInboxCount(orgId: string | null, pathname: string) {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!orgId) { setCount(0); return; }
+    let live = true;
+    const refresh = () => { countWaiting(orgId).then((n) => { if (live) setCount(n); }); };
+    refresh();
+    const timer = window.setInterval(refresh, 120_000);
+    window.addEventListener(AGENT_INBOX_CHANGED, refresh);
+    return () => { live = false; window.clearInterval(timer); window.removeEventListener(AGENT_INBOX_CHANGED, refresh); };
+  }, [orgId, pathname]);
+  return count;
+}
+
 export default function DashboardLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, organization, signOut } = useAuth();
+  const waiting = useAgentInboxCount(organization?.id ?? null, location.pathname);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   // Below the lg breakpoint the sidebar is an off-canvas drawer.
   const [isCompact, setIsCompact] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches);
@@ -294,6 +311,12 @@ export default function DashboardLayout() {
                         )}
                         <i aria-hidden="true" className={`${item.icon} text-[16px] w-4 text-center shrink-0 ${isActive ? 'text-cyan-700' : 'text-slate-400 group-hover:text-slate-600'}`}></i>
                         <span className="truncate">{item.label}</span>
+                        {item.path === '/dashboard/agents' && waiting > 0 && (
+                          <span className="ml-auto rounded-full bg-cyan-700 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white tabular-nums">
+                            {waiting > 99 ? '99+' : waiting}
+                            <span className="sr-only"> waiting for a decision</span>
+                          </span>
+                        )}
                         {BETA_PATHS.has(item.path) && expanded && <BetaTag />}
                       </Link>
                     );
