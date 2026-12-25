@@ -8,6 +8,7 @@ import { useToast } from '../../hooks/useToast';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { Link } from 'react-router-dom';
 import InsightSummary from '../../components/common/InsightSummary';
+import DriverFinder from './components/DriverFinder';
 
 interface RootCauseAnalysis {
   id: string;
@@ -1153,6 +1154,8 @@ export default function RootCausePage() {
           </button>
         </div>
       </div>
+
+      {organizationId && user && <DriverFinder organizationId={organizationId} userId={user.id} onCreated={loadAnalyses} />}
 
       {/* ── ANOMALY CANDIDATES PANEL ── */}
       {visibleCandidates.length > 0 && (

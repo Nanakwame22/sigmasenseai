@@ -208,6 +208,21 @@ const projectCopilot: Agent = async (db, orgId, now) => {
   }
   steps.push(step('get_metric_history', `Read the latest readings of ${metrics.length} project metric${metrics.length === 1 ? '' : 's'}`));
 
+  // Causes the team confirmed on the Root Cause page, per metric.
+  if (metrics.length) {
+    const { data: rcas } = await db.from('root_cause_analyses').select('metric_id, root_causes, categories')
+      .eq('organization_id', orgId).in('metric_id', metrics.map((m) => m.id)).limit(500);
+    for (const rca of rcas ?? []) {
+      const m = metrics.find((x) => x.id === rca.metric_id);
+      if (!m) continue;
+      const fromList = Array.isArray(rca.root_causes) ? rca.root_causes.filter((r: { confirmed?: boolean }) => r?.confirmed).length : 0;
+      const fromFishbone = Array.isArray(rca.categories)
+        ? rca.categories.reduce((n: number, cat: { causes?: Array<{ validated?: boolean }> }) => n + (cat?.causes ?? []).filter((x) => x?.validated).length, 0)
+        : 0;
+      m.confirmedCauses = (m.confirmedCauses ?? 0) + Math.max(fromList, fromFishbone);
+    }
+  }
+
   const findings = reviewProjects(projects, metrics, now);
   const n = (p: string) => findings.filter((f) => f.dedupe_key.startsWith(p)).length;
   steps.push(step('review', `Next-step notices: ${n('copilot-next')}, ready to move on: ${n('copilot-advance')}, closed without results: ${n('copilot-closure')}`));

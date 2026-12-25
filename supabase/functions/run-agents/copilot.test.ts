@@ -118,3 +118,13 @@ describe('moving on and closing', () => {
     expect(run([project({ status: 'cancelled' })])).toEqual([]);
   });
 });
+
+describe('confirmed causes from the Root Cause page', () => {
+  it('count toward the Analyze checklist for the project metric', () => {
+    const before = run([project()]);
+    expect(before[0].description).toContain('Identify root causes');
+    const after = run([project()], [metric({ confirmedCauses: 2 })]);
+    expect(after.map((f) => f.description).join('\n')).not.toContain('Identify root causes');
+  });
+});
+

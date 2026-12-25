@@ -47,6 +47,8 @@ export interface ProjectMetric {
   name: string;
   /** Recent readings, any order. */
   recent: Array<{ value: number; timestamp: string }>;
+  /** Causes the team confirmed in root-cause analyses of this metric (Root Cause page). */
+  confirmedCauses?: number;
 }
 
 const DAY = 86_400_000;
@@ -216,11 +218,13 @@ export function reviewProjects(projects: ProjectRow[], metrics: ProjectMetric[],
     }
     if (status !== 'active') continue;
 
-    const gaps = phaseGaps(c);
+    const metric = (c.metricId && byId.get(c.metricId)) || (c.metricName && byName.get(c.metricName.toLowerCase())) || null;
+    // Causes confirmed on the Root Cause page for this metric count as the project's root causes.
+    const content = metric?.confirmedCauses ? { ...c, rootCauses: c.rootCauses + metric.confirmedCauses } : c;
+    const gaps = phaseGaps(content);
     const reached = reachedPhase(gaps);
     const stored = PHASES.includes(p.phase as Phase) ? p.phase as Phase : 'define';
-    const metric = (c.metricId && byId.get(c.metricId)) || (c.metricName && byName.get(c.metricName.toLowerCase())) || null;
-    const checks = dataChecks(c, metric, nowMs);
+    const checks = dataChecks(content, metric, nowMs);
 
     // Ready to move on: everything in the stored phase is done.
     const storedIdx = PHASES.indexOf(stored);
