@@ -13,6 +13,7 @@
 // (api_key_hash, see cpi-integration-receiver), so those actions are gone.
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { userClient as asUser } from '../_shared/orgAccess.ts';
 
 // No generated database types here, so queries are untyped.
 // deno-lint-ignore no-explicit-any
@@ -91,10 +92,10 @@ serve(async (req: Request) => {
     if (!authHeader) return json({ error: 'Unauthorized' }, 401);
 
     const url = Deno.env.get('SUPABASE_URL') ?? '';
-    const userClient = createClient(url, Deno.env.get('SUPABASE_ANON_KEY') ?? '', {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data: { user }, error: authError } = await userClient.auth.getUser();
+    const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
+    // As the user, with their address forwarded for the workspace's security settings.
+    const userDb = asUser(admin, req);
+    const { data: { user }, error: authError } = await userDb.auth.getUser(authHeader.replace(/^Bearer\s+/i, ''));
     if (authError || !user) return json({ error: 'Invalid token' }, 401);
 
     const action = new URL(req.url).searchParams.get('action');
@@ -106,10 +107,9 @@ serve(async (req: Request) => {
     if (!UUID.test(orgId)) return json({ error: 'Missing organization' }, 400);
 
     // Checked as the caller: members with audit-log access, own org only.
-    const { data: allowed, error: roleError } = await userClient.rpc('ss_can_view_audit_logs', { target_org: orgId });
+    const { data: allowed, error: roleError } = await userDb.rpc('ss_can_view_audit_logs', { target_org: orgId });
     if (roleError || allowed !== true) return json({ error: 'Only admins can view PHI access records.' }, 403);
 
-    const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
     return json(await getStatus(admin, orgId, user));
   } catch (err) {
     console.error('phi-data-handler', err);

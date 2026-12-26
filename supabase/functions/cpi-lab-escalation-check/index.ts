@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { accessDenied } from '../_shared/orgAccess.ts';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -45,6 +46,13 @@ Deno.serve(async (req) => {
   const orgId = requestedOrg && activeOrgs.includes(requestedOrg) ? requestedOrg : activeOrgs[0];
   if (!orgId) {
     return new Response(JSON.stringify({ success: false, error: "No organization found for this user." }), {
+      status: 403,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+  const denied = await accessDenied(supabase, orgId, userId, req);
+  if (denied) {
+    return new Response(JSON.stringify({ success: false, error: denied }), {
       status: 403,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

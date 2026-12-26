@@ -52,6 +52,8 @@ export interface Organization {
   id: string;
   name: string;
   industry: string | null;
+  /** Workspace options (security, data_retention, …), loosely typed. */
+  settings?: Record<string, unknown> | null;
   created_at: string;
   updated_at: string;
 }

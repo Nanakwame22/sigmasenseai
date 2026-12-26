@@ -2,6 +2,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 import { fetchSourceRecords, type SourceConfig, type SourceSecret } from '../_shared/sourceFetch.ts';
 import { autoCreateNames, dedupePoints, planDataPoints, valueMappingsOf, type ExistingReading } from './mapRecords.ts';
+import { accessDenied } from '../_shared/orgAccess.ts';
 
 // No generated database types here, so queries are untyped; this lets the
 // helpers below accept the client createClient returns.
@@ -487,6 +488,13 @@ serve(async (req) => {
       if (!membership) {
         return new Response(JSON.stringify({ error: 'Pipeline not found' }), {
           status: 404,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      const denied = await accessDenied(adminClient, organizationId!, callerId!, req);
+      if (denied) {
+        return new Response(JSON.stringify({ error: denied }), {
+          status: 403,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }

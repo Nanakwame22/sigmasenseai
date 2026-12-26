@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { accessDenied, userClient } from '../_shared/orgAccess.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -71,9 +72,10 @@ serve(async (req) => {
     }
 
     // Verify user
-    const supabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
-      global: { headers: { Authorization: authHeader } },
-    });
+    // Queries run as the user (row-level security), with their address
+    // forwarded so the workspace's security settings apply.
+    const adminClient = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
+    const supabaseClient = userClient(adminClient, req);
 
     // Pass the token explicitly: with no argument getUser() looks for a stored
     // session, which an edge function never has ("Auth session missing").
@@ -98,9 +100,10 @@ serve(async (req) => {
       .map((m: { organization_id: string }) => m.organization_id);
     const requestedOrg = req.headers.get('x-organization-id');
     const orgId = requestedOrg && activeOrgs.includes(requestedOrg) ? requestedOrg : activeOrgs[0];
+    const blocked = !orgId && requestedOrg ? await accessDenied(adminClient, requestedOrg, user.id, req) : null;
     if (!orgId) {
       return new Response(
-        JSON.stringify({ error: 'You are not a member of an active workspace.' }),
+        JSON.stringify({ error: blocked ?? 'You are not a member of an active workspace.' }),
         { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }

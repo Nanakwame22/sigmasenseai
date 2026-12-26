@@ -50,6 +50,7 @@ import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supa
 import { CLOSED, FISHBONE, decideAction } from './decide.ts';
 import { undoAuto } from './autonomy.ts';
 import { BRIEFS_PER_RUN, briefPrompt, clipReport, nextRunAt, reportTitle } from './analyst.ts';
+import { accessDenied, userClient } from '../_shared/orgAccess.ts';
 
 const MODEL = Deno.env.get('OPENAI_MODEL') || 'gpt-6.2-sol';
 // Estimated price in USD per million tokens, for the cost log. Override with
@@ -1199,7 +1200,8 @@ Deno.serve(async (req) => {
 
   const authHeader = req.headers.get('Authorization') ?? '';
   const jwt = authHeader.replace(/^Bearer\s+/i, '');
-  const userDb = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: authHeader } } });
+  // As the user, with their address forwarded for the workspace's security settings.
+  const userDb = userClient(admin, req);
   const { data: { user } } = jwt ? await userDb.auth.getUser(jwt) : { data: { user: null } };
   if (!user) return json({ error: 'Sign in required' }, 401);
 
@@ -1228,6 +1230,8 @@ Deno.serve(async (req) => {
     .eq('user_id', user.id)
     .maybeSingle();
   if (!member) return json({ error: 'Not a member of this organization' }, 403);
+  const denied = await accessDenied(admin, orgId, user.id, req);
+  if (denied) return json({ error: denied }, 403);
 
   // Undoing an automatic action: the member's own permissions apply.
   if (action === 'undo_action') {

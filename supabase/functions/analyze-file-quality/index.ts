@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 import { read, utils } from 'https://esm.sh/xlsx@0.18.5';
+import { accessDenied } from '../_shared/orgAccess.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -59,6 +60,15 @@ serve(async (req) => {
         JSON.stringify({ error: 'File not found' }),
         { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+    // Your own uploads stay readable to you, so apply the workspace's
+    // security settings here too.
+    if (fileData.organization_id) {
+      const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
+      const denied = await accessDenied(admin, fileData.organization_id, user.id, req);
+      if (denied) {
+        return new Response(JSON.stringify({ error: denied }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
     }
 
     // Download file from storage

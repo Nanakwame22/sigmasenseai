@@ -14,6 +14,7 @@
 // Signed-in members of the workspace only.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { fetchSourceRecords, SourceError, type SourceConfig, type SourceSecret } from '../_shared/sourceFetch.ts';
+import { userClient } from '../_shared/orgAccess.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -66,10 +67,11 @@ Deno.serve(async (req) => {
   const url = Deno.env.get('SUPABASE_URL')!;
   const authHeader = req.headers.get('Authorization') ?? '';
   const jwt = authHeader.replace(/^Bearer\s+/i, '');
-  const userDb = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: authHeader } } });
+  const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  // As the user, with their address forwarded for the workspace's security settings.
+  const userDb = userClient(admin, req);
   const { data: { user } } = jwt ? await userDb.auth.getUser(jwt) : { data: { user: null } };
   if (!user) return json({ error: 'Sign in to connect data sources.' }, 401);
-  const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: 'The body must be JSON.' }, 400); }

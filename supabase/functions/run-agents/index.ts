@@ -25,6 +25,7 @@ import { postAgentItems, type ChatItem } from '../_shared/chat.ts';
 import { outdatedNotices, type WaitingNotice } from './supersede.ts';
 import { autoEnabledBy, executeAuto, MAX_AUTO_PER_RUN, type Autonomy } from '../ai-assist/autonomy.ts';
 import { earlyWarnings, type WarningMetric } from './earlyWarning.ts';
+import { userClient } from '../_shared/orgAccess.ts';
 
 // No generated database types here, so queries are untyped.
 // deno-lint-ignore no-explicit-any
@@ -516,8 +517,8 @@ Deno.serve(async (req) => {
 
     // "Run now" from the app: admins of the organization.
     const authHeader = req.headers.get('Authorization') ?? '';
-    const userDb = createClient(url, Deno.env.get('SUPABASE_ANON_KEY') ?? '', { global: { headers: { Authorization: authHeader } } });
-    const { data: { user } } = await userDb.auth.getUser();
+    const userDb = userClient(admin, req);
+    const { data: { user } } = await userDb.auth.getUser(authHeader.replace(/^Bearer\s+/i, ''));
     if (!user) return json({ error: 'Sign in required' }, 401);
     const orgId = req.headers.get('x-organization-id') ?? '';
     if (!UUID.test(orgId)) return json({ error: 'Missing organization' }, 400);

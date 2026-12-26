@@ -1,6 +1,7 @@
 // Shared billing guard. An identical copy sits next to each Stripe function
 // (deploys upload one folder at a time), so edit them together.
 import { createClient, SupabaseClient, User } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
+import { accessDenied } from '../_shared/orgAccess.ts';
 
 export const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -75,6 +76,8 @@ export async function requireBillingAdmin(req: Request, requestedOrgId?: unknown
   if (!BILLING_ROLES.includes(membership.role)) {
     throw new HttpError(403, 'Only organization admins can manage billing');
   }
+  const denied = await accessDenied(admin, membership.organization_id, user.id, req);
+  if (denied) throw new HttpError(403, denied);
 
   return { user, orgId: membership.organization_id, admin };
 }

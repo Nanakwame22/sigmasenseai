@@ -42,6 +42,7 @@ const DataQualityPage = lazy(() => import('../pages/dashboard/DataQualityPage'))
 const AutomationRulesPage = lazy(() => import('../pages/dashboard/AutomationRulesPage'));
 const TeamPage = lazy(() => import('../pages/dashboard/TeamPage'));
 const OrganizationPage = lazy(() => import('../pages/dashboard/OrganizationPage'));
+const AccountSecurityPage = lazy(() => import('../pages/dashboard/AccountSecurityPage'));
 const BillingPage = lazy(() => import('../pages/dashboard/BillingPage'));
 const ETLPipelinesPage = lazy(() => import('../pages/dashboard/ETLPipelinesPage'));
 const APIWebhooksPage = lazy(() => import('../pages/dashboard/APIWebhooksPage'));
@@ -148,6 +149,7 @@ const routes: RouteObject[] = [
       { path: 'api-webhooks', element: <APIWebhooksPage /> },
       { path: 'team', element: <TeamPage /> },
       { path: 'organization', element: <OrganizationPage /> },
+      { path: 'account', element: <AccountSecurityPage /> },
       { path: 'billing', element: <BillingPage /> },
       { path: 'action-tracker', element: <ActionTrackerPage /> },
       { path: 'sop-builder', element: <SOPBuilderPage /> },

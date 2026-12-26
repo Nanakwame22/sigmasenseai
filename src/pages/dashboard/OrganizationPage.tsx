@@ -5,6 +5,19 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, PieChart, Pie, Cel
 import ResponsiveContainer from '../../components/common/ChartContainer';
 import { useToast } from '../../hooks/useToast';
 import AISettingsPanel from '../../components/ai/AISettingsPanel';
+import ConfirmDialog from '../../components/common/ConfirmDialog';
+import {
+  describeCounts,
+  invalidAllowListEntries,
+  normalizeRetention,
+  normalizeSecurity,
+  previewRetention,
+  RETENTION_DEFAULTS,
+  RetentionTab,
+  retentionDeletesMore,
+  SecurityTab,
+  type RetentionSettings,
+} from './components/WorkspaceSecuritySettings';
 
 interface Organization {
   id: string;
@@ -45,11 +58,7 @@ interface Organization {
       password_expiry_days: number;
       ip_whitelist: string[];
     };
-    data_retention: {
-      metrics_days: number;
-      logs_days: number;
-      reports_days: number;
-    };
+    data_retention: RetentionSettings;
   };
   created_at: string;
   updated_at: string;
@@ -65,6 +74,9 @@ const OrganizationPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'general' | 'features' | 'ai' | 'notifications' | 'security' | 'data'>('general');
   const [successMessage, setSuccessMessage] = useState('');
   const [showCreateForm, setShowCreateForm] = useState(false);
+  // Retention as last saved, to tell whether a save could delete more data.
+  const [savedRetention, setSavedRetention] = useState<RetentionSettings>(RETENTION_DEFAULTS);
+  const [retentionConfirm, setRetentionConfirm] = useState<string | null>(null);
 
   useEffect(() => {
     if (organizationId) {
@@ -110,14 +122,10 @@ const OrganizationPage: React.FC = () => {
           security: {
             two_factor_required: false,
             session_timeout: 30,
-            password_expiry_days: 90,
+            password_expiry_days: 0,
             ip_whitelist: [],
           },
-          data_retention: {
-            metrics_days: 365,
-            logs_days: 90,
-            reports_days: 180,
-          },
+          data_retention: { ...RETENTION_DEFAULTS },
         },
       };
 
@@ -163,7 +171,20 @@ const OrganizationPage: React.FC = () => {
         .single();
 
       if (error) throw error;
-      setOrganization(data);
+      // Older workspaces may lack some settings; fill them in so every tab works.
+      const settings = (data.settings ?? {}) as Record<string, unknown>;
+      const retention = normalizeRetention(settings.data_retention);
+      setSavedRetention(retention);
+      setOrganization({
+        ...data,
+        settings: {
+          ...settings,
+          features: (settings.features ?? {}) as Organization['settings']['features'],
+          notifications: (settings.notifications ?? {}) as Organization['settings']['notifications'],
+          security: normalizeSecurity(settings.security),
+          data_retention: retention,
+        },
+      });
     } catch (error) {
       console.error('Error fetching organization:', error);
     } finally {
@@ -171,8 +192,21 @@ const OrganizationPage: React.FC = () => {
     }
   };
 
-  const handleSave = async () => {
+  const handleSave = async (confirmed = false) => {
     if (!organization || !organizationId) return;
+    const sec = organization.settings.security;
+    const bad = invalidAllowListEntries(sec.ip_whitelist);
+    if (bad.length) { showToast(`Not an IP address or range: ${bad.join(', ')}`, 'error'); return; }
+    const retention = organization.settings.data_retention;
+    if (!confirmed && retentionDeletesMore(savedRetention, retention)) {
+      try {
+        const counts = await previewRetention(organizationId, retention);
+        setRetentionConfirm(describeCounts(counts));
+      } catch (e) {
+        showToast(`Could not check what would be deleted: ${(e as { message?: string })?.message ?? 'unknown error'}`, 'error');
+      }
+      return;
+    }
     try {
       setSaving(true);
       setSuccessMessage('');
@@ -206,10 +240,12 @@ const OrganizationPage: React.FC = () => {
         .eq('id', organizationId);
 
       if (error) throw error;
+      setSavedRetention(retention);
       showToast('Settings saved successfully!', 'success');
     } catch (error) {
       console.error('Error saving organization:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      // Supabase errors are plain objects, not Error instances.
+      const errorMessage = (error as { message?: string })?.message || 'Unknown error occurred';
       showToast(`Failed to save settings: ${errorMessage}`, 'error');
     } finally {
       setSaving(false);
@@ -433,7 +469,7 @@ const OrganizationPage: React.FC = () => {
           <p className="text-sm text-gray-600 mt-1">Manage your organization configuration and preferences</p>
         </div>
         <button
-          onClick={handleSave}
+          onClick={() => void handleSave()}
           disabled={saving}
           className="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 disabled:opacity-50 flex items-center gap-2 whitespace-nowrap"
         >
@@ -837,136 +873,33 @@ const OrganizationPage: React.FC = () => {
 
           {/* Security Tab */}
           {activeTab === 'security' && (
-            <div className="space-y-6">
-              <div className="flex items-center justify-between p-4 border border-gray-200 rounded-lg">
-                <div>
-                  <div className="font-medium text-gray-900">Two-Factor Authentication</div>
-                  <div className="text-sm text-gray-600">Require 2FA for all team members</div>
-                </div>
-                <label className="relative inline-flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={organization.settings.security.two_factor_required}
-                    onChange={(e) => {
-                      const newSettings = { ...organization.settings };
-                      newSettings.security.two_factor_required = e.target.checked;
-                      setOrganization({ ...organization, settings: newSettings });
-                    }}
-                    className="sr-only peer"
-                  />
-                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-teal-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-teal-600"></div>
-                </label>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Session Timeout (minutes)</label>
-                <input
-                  type="number"
-                  value={organization.settings.security.session_timeout}
-                  onChange={(e) => {
-                    const newSettings = { ...organization.settings };
-                    newSettings.security.session_timeout = parseInt(e.target.value);
-                    setOrganization({ ...organization, settings: newSettings });
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Password Expiry (days)</label>
-                <input
-                  type="number"
-                  value={organization.settings.security.password_expiry_days}
-                  onChange={(e) => {
-                    const newSettings = { ...organization.settings };
-                    newSettings.security.password_expiry_days = parseInt(e.target.value);
-                    setOrganization({ ...organization, settings: newSettings });
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">IP Whitelist</label>
-                <textarea
-                  value={organization.settings.security.ip_whitelist.join('\n')}
-                  onChange={(e) => {
-                    const newSettings = { ...organization.settings };
-                    newSettings.security.ip_whitelist = e.target.value.split('\n').filter(ip => ip.trim());
-                    setOrganization({ ...organization, settings: newSettings });
-                  }}
-                  rows={4}
-                  placeholder="Enter one IP address per line"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg font-mono text-sm"
-                />
-              </div>
-            </div>
+            <SecurityTab
+              orgId={organization.id}
+              value={organization.settings.security}
+              onChange={(security) => setOrganization({ ...organization, settings: { ...organization.settings, security } })}
+            />
           )}
 
           {/* Data Retention Tab */}
           {activeTab === 'data' && (
-            <div className="space-y-6">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Metrics Data Retention (days)</label>
-                <input
-                  type="number"
-                  value={organization.settings.data_retention.metrics_days}
-                  onChange={(e) => {
-                    const newSettings = { ...organization.settings };
-                    newSettings.data_retention.metrics_days = parseInt(e.target.value);
-                    setOrganization({ ...organization, settings: newSettings });
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                />
-                <p className="text-sm text-gray-600 mt-1">How long to keep historical metrics data</p>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Logs Retention (days)</label>
-                <input
-                  type="number"
-                  value={organization.settings.data_retention.logs_days}
-                  onChange={(e) => {
-                    const newSettings = { ...organization.settings };
-                    newSettings.data_retention.logs_days = parseInt(e.target.value);
-                    setOrganization({ ...organization, settings: newSettings });
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                />
-                <p className="text-sm text-gray-600 mt-1">How long to keep audit logs and activity history</p>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Reports Retention (days)</label>
-                <input
-                  type="number"
-                  value={organization.settings.data_retention.reports_days}
-                  onChange={(e) => {
-                    const newSettings = { ...organization.settings };
-                    newSettings.data_retention.reports_days = parseInt(e.target.value);
-                    setOrganization({ ...organization, settings: newSettings });
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                />
-                <p className="text-sm text-gray-600 mt-1">How long to keep generated reports</p>
-              </div>
-
-              <div className="bg-yellow-50 p-4 rounded-lg">
-                <div className="flex items-start gap-3">
-                  <i className="ri-alert-line text-yellow-600 text-xl"></i>
-                  <div>
-                    <div className="font-medium text-yellow-900">Data Retention Policy</div>
-                    <div className="text-sm text-yellow-700 mt-1">
-                      Data older than the specified retention period will be automatically archived or deleted. 
-                      This action cannot be undone. Ensure compliance with your industry regulations.
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <RetentionTab
+              orgId={organization.id}
+              value={organization.settings.data_retention}
+              onChange={(data_retention) => setOrganization({ ...organization, settings: { ...organization.settings, data_retention } })}
+            />
           )}
+
         </div>
       </div>
+      <ConfirmDialog
+        isOpen={retentionConfirm !== null}
+        title="Permanently delete old data?"
+        message={`Tonight's clean-up will permanently delete ${retentionConfirm ?? ''}, and the same each night as data ages past these periods. This cannot be undone.`}
+        confirmLabel="Save and delete old data"
+        variant="danger"
+        onConfirm={() => { setRetentionConfirm(null); void handleSave(true); }}
+        onCancel={() => setRetentionConfirm(null)}
+      />
     </div>
   );
 };

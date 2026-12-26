@@ -3,6 +3,7 @@
 // uses). Nothing is sent.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { renderDigest, type DigestData, type DigestPeriod } from "./digest.ts";
+import { accessDenied } from '../_shared/orgAccess.ts';
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -35,6 +36,8 @@ Deno.serve(async (req) => {
   const active = (memberships ?? []).filter((m) => (m.status ?? "active") === "active").map((m) => m.organization_id as string);
   const orgId = requestedOrg && active.includes(requestedOrg) ? requestedOrg : requestedOrg ? null : active[0];
   if (!orgId) return json({ error: "You are not a member of this workspace" }, 403);
+  const denied = await accessDenied(db, orgId, userId, req);
+  if (denied) return json({ error: denied }, 403);
 
   const { data, error } = await db.rpc("ss_digest_data", { p_org: orgId, p_days: period === "weekly" ? 7 : 1 });
   if (error || !data) return json({ error: "Could not build the summary" }, 500);

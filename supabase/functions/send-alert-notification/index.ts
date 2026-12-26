@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { chatKind } from '../_shared/chat.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { accessDenied } from '../_shared/orgAccess.ts';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -255,6 +256,8 @@ serve(async (req) => {
       .eq("status", "active")
       .maybeSingle();
     if (!membership) return json({ error: "Not a member of this organization." }, 403);
+    const denied = await accessDenied(supabase, organizationId, caller.id, req);
+    if (denied) return json({ error: denied }, 403);
 
     // Fetch the alert (it must belong to that organization)
     const { data: alert, error: alertError } = await supabase

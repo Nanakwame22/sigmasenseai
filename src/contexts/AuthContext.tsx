@@ -35,6 +35,46 @@ interface PendingInvitation {
   invited_by: string | null;
 }
 
+interface FirstMembership {
+  organization: Organization;
+  role: string;
+  permissions: PermissionMatrix | null;
+}
+
+/**
+ * The user's oldest active membership. Read through ss_my_memberships, which
+ * still returns it when the workspace's security settings currently block
+ * this session (the dashboard then explains how to regain access) — a plain
+ * select on user_organizations would hide it and send them to onboarding.
+ */
+async function loadFirstMembership(userId: string): Promise<FirstMembership | null> {
+  const { data, error } = await supabase.rpc('ss_my_memberships');
+  if (!error) {
+    const row = (data as { membership: Record<string, unknown>; organization: Organization }[] | null)?.[0];
+    if (!row) return null;
+    return {
+      organization: row.organization,
+      role: String(row.membership.role ?? ''),
+      permissions: (row.membership.permissions as PermissionMatrix | null) ?? null,
+    };
+  }
+  console.error('Error loading memberships:', error);
+  const { data: userOrgs, error: orgError } = await supabase
+    .from('user_organizations')
+    .select('*, organizations(*)')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (orgError) console.error('Error loading organization:', orgError);
+  if (!userOrgs?.organizations) return null;
+  return {
+    organization: userOrgs.organizations as Organization,
+    role: userOrgs.role,
+    permissions: (userOrgs.permissions as PermissionMatrix | null) ?? null,
+  };
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -236,38 +276,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await ensureUserProfile(user);
 
-      let { data: userOrgs, error: orgError } = await supabase
-        .from('user_organizations')
-        .select('*, organizations(*)')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: true })
-        .limit(1)
-        .maybeSingle();
+      let first = await loadFirstMembership(user.id);
 
-      if (!userOrgs && user.email) {
+      if (!first && user.email) {
         await claimPendingInvitation(user);
-
-        const retryResult = await supabase
-          .from('user_organizations')
-          .select('*, organizations(*)')
-          .eq('user_id', user.id)
-          .order('created_at', { ascending: true })
-          .limit(1)
-          .maybeSingle();
-
-        userOrgs = retryResult.data;
-        orgError = retryResult.error;
+        first = await loadFirstMembership(user.id);
       }
 
-      if (orgError) {
-        console.error('Error loading organization:', orgError);
-      }
-
-      if (userOrgs) {
-        setActiveOrganization(user.id, (userOrgs.organizations as Organization | null)?.id ?? userOrgs.organization_id ?? null);
-        setOrganization(userOrgs.organizations as Organization);
-        setUserRole(userOrgs.role);
-        setUserPermissions((userOrgs.permissions as PermissionMatrix | null) ?? null);
+      if (first) {
+        setActiveOrganization(user.id, first.organization.id);
+        setOrganization(first.organization);
+        setUserRole(first.role);
+        setUserPermissions(first.permissions);
       } else {
         setActiveOrganization(user.id, null);
         setOrganization(null);

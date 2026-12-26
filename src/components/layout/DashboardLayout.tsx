@@ -7,6 +7,8 @@ import NotificationDropdown from '../feature/NotificationDropdown';
 import PageLoader from '../common/PageLoader';
 import SessionTimeoutModal from '../common/SessionTimeoutModal';
 import { useSessionTimeout } from '../../hooks/useSessionTimeout';
+import AccessGate from '../security/AccessGate';
+import { sessionTimeoutMinutes } from '../../services/accountSecurity';
 import { PlanProvider } from '../../contexts/PlanContext';
 import PlanBanner from '../feature/PlanBanner';
 import { AGENT_INBOX_CHANGED, countInbox } from '../../services/agents';
@@ -187,10 +189,12 @@ export default function DashboardLayout() {
   const [showAskSigma, setShowAskSigma] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
 
-  // HIPAA: Session timeout — warn at 13 min, logout at 15 min
+  // HIPAA: sign out after the workspace's idle timeout (Organization →
+  // Security), with a warning two minutes before.
+  const timeoutMinutes = sessionTimeoutMinutes(organization?.settings);
   const { showWarning, remainingTime, stayLoggedIn } = useSessionTimeout({
-    timeoutDuration: 15 * 60 * 1000,
-    warningDuration: 2 * 60 * 1000,
+    timeoutDuration: timeoutMinutes * 60 * 1000,
+    warningDuration: Math.min(2, timeoutMinutes / 2) * 60 * 1000,
     onTimeout: () => navigate('/auth/login'),
   });
 
@@ -429,6 +433,14 @@ export default function DashboardLayout() {
                     Organization Settings
                   </Link>
                   <Link
+                    to="/dashboard/account"
+                    className="flex items-center px-4 py-2.5 text-sm text-brand-700 hover:bg-background transition-colors cursor-pointer"
+                    onClick={() => setShowUserMenu(false)}
+                  >
+                    <i className="ri-shield-user-line mr-3 text-lg"></i>
+                    Account Security
+                  </Link>
+                  <Link
                     to="/dashboard/team"
                     className="flex items-center px-4 py-2.5 text-sm text-brand-700 hover:bg-background transition-colors cursor-pointer"
                     onClick={() => setShowUserMenu(false)}
@@ -471,7 +483,9 @@ export default function DashboardLayout() {
             </div>
           )}
           <Suspense fallback={<PageLoader />}>
-            <Outlet />
+            <AccessGate onSignOut={handleLogout}>
+              <Outlet />
+            </AccessGate>
           </Suspense>
         </main>
       </div>

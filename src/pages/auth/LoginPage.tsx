@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import { needsTwoFactorCode } from '../../services/accountSecurity';
+import { TwoFactorCodeForm } from '../../components/security/SecurityForms';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -10,6 +12,8 @@ export default function LoginPage() {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // After the password: accounts with two-factor on also enter a code.
+  const [step, setStep] = useState<'password' | 'code'>('password');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,6 +27,10 @@ export default function LoginPage() {
       });
 
       if (signInError) throw signInError;
+      if (await needsTwoFactorCode()) {
+        setStep('code');
+        return;
+      }
       navigate('/dashboard');
     } catch (err: any) {
       setError(err.message || 'Failed to sign in');
@@ -145,6 +153,25 @@ export default function LoginPage() {
             </div>
           )}
 
+          {step === 'code' ? (
+            <div className="space-y-6">
+              <div className="flex items-start gap-3 rounded-premium border border-border bg-white p-4 shadow-elevation-1">
+                <i className="ri-shield-keyhole-line mt-0.5 text-xl text-sapphire-600" aria-hidden="true"></i>
+                <p className="text-sm text-text-secondary">
+                  Two-factor sign-in is on for <span className="font-medium text-text-primary">{formData.email}</span>.
+                  Enter the code from your authenticator app to finish signing in.
+                </p>
+              </div>
+              <TwoFactorCodeForm onDone={() => navigate('/dashboard')} />
+              <button
+                type="button"
+                onClick={async () => { await supabase.auth.signOut(); setStep('password'); setFormData({ ...formData, password: '' }); }}
+                className="text-sm font-medium text-sapphire-600 hover:text-sapphire-700"
+              >
+                Use a different account
+              </button>
+            </div>
+          ) : (<>
           {/* Google Sign In */}
           <button
             onClick={handleGoogleSignIn}
@@ -236,6 +263,7 @@ export default function LoginPage() {
               )}
             </button>
           </form>
+          </>)}
 
           {/* Signup Link */}
           <div className="mt-8 text-center">
