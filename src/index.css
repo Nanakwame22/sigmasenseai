@@ -408,3 +408,27 @@
   .agent-deck::after, .agent-live::after { animation: none; }
   .agent-card, .agent-node { transition: none; }
 }
+
+/* Agent workspace tabs: sticky, frosted, underline marks the open view. */
+.agent-tabs {
+  background: rgba(248,250,252,.86); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px);
+  border-bottom: 1px solid #E2E8F0;
+}
+.agent-tab {
+  position: relative; display: inline-flex; align-items: center; gap: .5rem; min-height: 48px; padding: 0 .875rem;
+  font-size: .875rem; font-weight: 500; color: #64748B; white-space: nowrap; border-radius: 8px 8px 0 0;
+  transition: color var(--pm-dur-fast) ease;
+}
+.agent-tab:hover { color: #0F172A; }
+.agent-tab:focus-visible { outline: 2px solid #0891B2; outline-offset: -2px; }
+.agent-tab[data-active="true"] { color: #0F172A; font-weight: 600; }
+.agent-tab[data-active="true"]::after {
+  content: ""; position: absolute; left: .75rem; right: .75rem; bottom: -1px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, #22D3EE, #0891B2);
+}
+.agent-tab[data-active="true"] i { color: #0891B2; }
+.agent-tab__count {
+  min-width: 1.25rem; padding: 0 .375rem; border-radius: 999px; font-size: .6875rem; font-weight: 600; line-height: 1.25rem;
+  text-align: center; font-variant-numeric: tabular-nums; background: #F1F5F9; color: #475569;
+}
+.agent-tab[data-active="true"] .agent-tab__count { background: #0F172A; color: #67E8F9; }
