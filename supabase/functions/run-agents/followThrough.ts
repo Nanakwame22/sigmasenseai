@@ -7,6 +7,8 @@
 //     compares the metric's daily averages for the 4 weeks before completion
 //     with weeks 2-6 after it, using a significance test (Welch's t-test, or
 //     Mann-Whitney for skewed data), so noise is not mistaken for a result.
+//     Weekly feeds (e.g. CDC data, published about two weeks late) use weekly
+//     averages over 12 weeks either side instead, judged eight weeks on.
 //     If it improved, says so; if it did not, or got worse, proposes
 //     reopening the item. Items with no linked metric get one
 //     notice asking for one.
@@ -15,6 +17,7 @@
 // and stores the findings as inbox items. No AI model is involved.
 
 import { beforeAfter, type BeforeAfterResult } from '../_shared/stats.ts';
+import { bucketStart } from '../_shared/drivers.ts';
 
 export interface ActionItemRow {
   id: string;
@@ -61,10 +64,30 @@ const OPEN = ['open', 'in_progress', 'blocked'];
 export const SETTLE_DAYS = 21;
 /** Stop checking items completed longer ago than this. */
 export const LOOKBACK_DAYS = 120;
-const BEFORE_DAYS = 28;
-const AFTER_START_DAYS = 7;
-const AFTER_END_DAYS = 42;
-const MIN_DAYS_OF_DATA = 5;
+/** Items on weekly metrics are checked for longer, since their windows are longer. */
+export const WEEKLY_LOOKBACK_DAYS = 180;
+const MIN_PERIODS = 5;
+
+export type Cadence = 'day' | 'week';
+/** A feed whose readings are usually this far apart or more is weekly. */
+export const WEEKLY_FROM = 3.5 * DAY;
+
+/** How each cadence is judged. Days are counted from completion. */
+export const WINDOWS: Record<Cadence, { before: number; afterStart: number; afterEnd: number; settle: number; waitForData: number; lookback: number; span: string }> = {
+  day: { before: 28, afterStart: 7, afterEnd: 42, settle: SETTLE_DAYS, waitForData: 60, lookback: LOOKBACK_DAYS, span: '4 weeks' },
+  // 5 weekly readings after the first week, plus about two weeks of reporting lag.
+  week: { before: 84, afterStart: 7, afterEnd: 91, settle: 56, waitForData: 120, lookback: WEEKLY_LOOKBACK_DAYS, span: '12 weeks' },
+};
+
+/** Daily unless readings typically arrive about a week or more apart. */
+export function cadenceOf(readings: Array<{ timestamp: string }>): Cadence {
+  const ts = [...new Set(readings.map((r) => Date.parse(r.timestamp)).filter(Number.isFinite))].sort((a, b) => a - b);
+  if (ts.length < 3) return 'day';
+  const gaps = ts.slice(1).map((t, i) => t - ts[i]).sort((a, b) => a - b);
+  const mid = gaps.length / 2;
+  const median = gaps.length % 2 ? gaps[Math.floor(mid)] : (gaps[mid - 1] + gaps[mid]) / 2;
+  return median >= WEEKLY_FROM ? 'week' : 'day';
+}
 const MAX_SEPARATE_OVERDUE = 5;
 
 /** ISO week like 2026-W52, so overdue reminders repeat at most weekly. */
@@ -93,34 +116,38 @@ export function lowerIsBetter(metric: Pick<MetricRow, 'name' | 'target_value' | 
   return null;
 }
 
-function dailyMeans(readings: Reading[], from: number, to: number): number[] {
-  const byDay = new Map<string, { sum: number; n: number }>();
+/** Mean per day (UTC) or per Monday-start week, for readings in [from, to). */
+export function periodMeans(readings: Array<{ value: number; timestamp: string }>, from: number, to: number, cadence: Cadence): number[] {
+  const by = new Map<number, { sum: number; n: number }>();
   for (const r of readings) {
     const t = Date.parse(r.timestamp);
     const v = Number(r.value);
     if (!Number.isFinite(t) || !Number.isFinite(v) || t < from || t >= to) continue;
-    const k = r.timestamp.slice(0, 10);
-    const e = byDay.get(k) ?? { sum: 0, n: 0 };
+    const k = bucketStart(t, cadence);
+    const e = by.get(k) ?? { sum: 0, n: 0 };
     e.sum += v; e.n++;
-    byDay.set(k, e);
+    by.set(k, e);
   }
-  return [...byDay.values()].map((e) => e.sum / e.n);
+  return [...by.values()].map((e) => e.sum / e.n);
 }
 
 const fmt = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
 const dateOnly = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 export interface EffectResult extends Omit<BeforeAfterResult, 'n1' | 'n2'> {
-  beforeDays: number;
-  afterDays: number;
+  cadence: Cadence;
+  /** Days (or weeks, for weekly feeds) with data before and after. */
+  beforeN: number;
+  afterN: number;
 }
 
 /** Compare the metric before and after the item was completed. */
-export function measureEffect(metric: MetricRow, readings: Reading[], completedMs: number, nowMs: number): EffectResult {
-  const before = dailyMeans(readings, completedMs - BEFORE_DAYS * DAY, completedMs);
-  const after = dailyMeans(readings, completedMs + AFTER_START_DAYS * DAY, Math.min(completedMs + AFTER_END_DAYS * DAY, nowMs));
-  const { n1, n2, ...r } = beforeAfter(before, after, { lowerIsBetter: lowerIsBetter(metric), minN: MIN_DAYS_OF_DATA });
-  return { ...r, beforeDays: n1, afterDays: n2 };
+export function measureEffect(metric: MetricRow, readings: Reading[], completedMs: number, nowMs: number, cadence: Cadence = cadenceOf(readings)): EffectResult {
+  const w = WINDOWS[cadence];
+  const before = periodMeans(readings, completedMs - w.before * DAY, completedMs, cadence);
+  const after = periodMeans(readings, completedMs + w.afterStart * DAY, Math.min(completedMs + w.afterEnd * DAY, nowMs), cadence);
+  const { n1, n2, ...r } = beforeAfter(before, after, { lowerIsBetter: lowerIsBetter(metric), minN: MIN_PERIODS });
+  return { ...r, cadence, beforeN: n1, afterN: n2 };
 }
 
 export function reviewActionItems(
@@ -176,12 +203,13 @@ export function reviewActionItems(
     const doneMs = Date.parse(item.completed_at ?? item.updated_at ?? '');
     if (!Number.isFinite(doneMs)) continue;
     const age = (nowMs - doneMs) / DAY;
-    if (age < SETTLE_DAYS || age > LOOKBACK_DAYS) continue;
+    if (age < SETTLE_DAYS || age > Math.max(LOOKBACK_DAYS, WEEKLY_LOOKBACK_DAYS)) continue;
     const done = dateOnly(doneMs);
     const key = `effect:${item.id}:${done}`;
 
     const metric = item.related_metric_id ? metrics.get(item.related_metric_id) : undefined;
     if (!metric) {
+      if (age > LOOKBACK_DAYS) continue;
       findings.push({
         kind: 'notice',
         title: `Can't check whether "${item.title}" worked`.slice(0, 160),
@@ -195,21 +223,26 @@ export function reviewActionItems(
       continue;
     }
 
-    const r = measureEffect(metric, readings.get(metric.id) ?? [], doneMs, nowMs);
+    const series = readings.get(metric.id) ?? [];
+    const cadence = cadenceOf(series);
+    const w = WINDOWS[cadence];
+    if (age < w.settle || age > w.lookback) continue;
+    const r = measureEffect(metric, series, doneMs, nowMs, cadence);
     const unit = metric.unit ? ` ${metric.unit}` : '';
+    const periods = cadence === 'week' ? 'weeks' : 'days';
     const numbers = r.before !== undefined
-      ? `${metric.name} averaged ${fmt(r.before)}${unit} in the 4 weeks before ${done} and ${fmt(r.after!)}${unit} afterwards`
+      ? `${metric.name} averaged ${fmt(r.before)}${unit} in the ${w.span} before ${done} and ${fmt(r.after!)}${unit} afterwards`
         + (r.changePct != null ? ` (${r.changePct > 0 ? '+' : ''}${r.changePct.toFixed(1)}%)` : '')
-        + `, from ${r.beforeDays} and ${r.afterDays} days of data. The difference is ${r.evidence}.`
+        + `, from ${r.beforeN} and ${r.afterN} ${periods} of data${cadence === 'week' ? ' (weekly averages)' : ''}. The difference is ${r.evidence}.`
       : '';
     const payload = { action_item_id: item.id, metric_id: metric.id, completed_on: done, ...r };
 
     if (r.verdict === 'not_enough_data') {
-      if (age < 60) continue; // more data may still arrive
+      if (age < w.waitForData) continue; // more data may still arrive
       findings.push({
         kind: 'notice',
         title: `Not enough data to tell if "${item.title}" worked`.slice(0, 160),
-        description: `${metric.name} has ${r.beforeDays} days of readings in the 4 weeks before ${done} and ${r.afterDays} afterwards; at least ${MIN_DAYS_OF_DATA} of each are needed.`,
+        description: `${metric.name} has ${r.beforeN} ${periods} of readings in the ${w.span} before ${done} and ${r.afterN} afterwards; at least ${MIN_PERIODS} of each are needed.`,
         rationale: 'Check that this metric is still receiving readings.',
         priority: 'low', dedupe_key: key, subject_id: item.id, payload,
       });

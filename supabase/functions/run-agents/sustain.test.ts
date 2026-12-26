@@ -109,3 +109,29 @@ describe('plan gaps', () => {
     expect(again[0].dedupe_key).toBe(f[0].dedupe_key);
   });
 });
+
+/** One reading a week (like CDC data) for `weeks` weeks, the last `endDaysAgo` ago. */
+const weeklyReadings = (weeks: number, level: number, endDaysAgo = 14) =>
+  Array.from({ length: weeks }, (_, i) => ({ value: level + wob(i), timestamp: iso(endDaysAgo + (weeks - 1 - i) * 7) }));
+
+describe('weekly feeds', () => {
+  it('checks the gain on weekly readings from the last 12 weeks, despite the reporting lag', () => {
+    const r = checkSlip(metric({ readings: weeklyReadings(26, 9) }), item(), NOW);
+    expect(r.cadence).toBe('week');
+    expect(r.periods).toBe(11);
+    expect(r.verdict).toBe('holding');
+    expect(sustainReview([project()], [metric({ readings: weeklyReadings(26, 9) })], [item()], NOW)).toHaveLength(0);
+  });
+  it('spots a weekly metric slipping, in weeks', () => {
+    const slipping = metric({ readings: [...weeklyReadings(14, 9, 98), ...weeklyReadings(12, 10.8)] });
+    const f = sustainReview([project({ status: 'completed' })], [slipping], [item()], NOW);
+    expect(f[0].kind).toBe('reopen_project');
+    expect(f[0].description).toMatch(/over the last 11 weeks with data/);
+    expect(f[0].description).toContain('t-test on weekly readings');
+  });
+  it('asks for data in weeks when a weekly feed stops', () => {
+    const stale = sustainReview([project()], [metric({ readings: weeklyReadings(10, 9, 70) })], [item()], NOW);
+    expect(stale[0].dedupe_key).toBe('sustain-stale:c1:2026-12');
+    expect(stale[0].description).toMatch(/has 3 weeks of readings in the last 12 weeks/);
+  });
+});

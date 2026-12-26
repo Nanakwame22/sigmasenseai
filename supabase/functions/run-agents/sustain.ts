@@ -5,7 +5,8 @@
 //      metric's latest readings (I-MR), how often to measure (from how often
 //      data arrives), a starter reaction plan, and six months of watching.
 //   2. Holding the gain: for each plan item tied to a project, compares the
-//      last four weeks (daily averages) with the level the project achieved.
+//      last four weeks (daily averages; for weekly feeds, the last 12 weeks of
+//      weekly readings) with the level the project achieved.
 //      If the metric has slipped back significantly (one-sample t-test,
 //      p < 0.05) and by a meaningful amount (half the gain lost, or a full
 //      standard deviation), proposes reopening the project. When the
@@ -15,7 +16,7 @@
 // Pure: takes rows, returns findings. No AI model is involved.
 import { imrLimits, mean, sampleSD, tTestPValue } from '../_shared/stats.ts';
 import { readProject, type ProjectRow } from './copilot.ts';
-import { lowerIsBetter, type Finding } from './followThrough.ts';
+import { cadenceOf, lowerIsBetter, periodMeans, type Cadence, type Finding } from './followThrough.ts';
 import { hashKey, typicalGap } from './steward.ts';
 
 export interface SustainMetric {
@@ -50,8 +51,9 @@ export const MONITOR_DAYS = 180;
 /** Readings used to set control limits. */
 const LIMIT_POINTS = 60;
 const MIN_LIMIT_POINTS = 10;
-const CHECK_DAYS = 28;
-const MIN_CHECK_DAYS = 5;
+const CHECK_DAYS: Record<Cadence, number> = { day: 28, week: 84 };
+const CHECK_SPAN: Record<Cadence, string> = { day: 'four weeks', week: '12 weeks' };
+const MIN_CHECK_PERIODS = 5;
 const SLIP_SHARE = 0.5;
 
 const fmtNum = (v: number) => (Math.abs(v) >= 100 ? String(Math.round(v)) : String(Number(v.toPrecision(3))));
@@ -75,18 +77,6 @@ function sortedReadings(m: SustainMetric) {
     .map((r) => ({ t: Date.parse(r.timestamp), v: Number(r.value) }))
     .filter((r) => Number.isFinite(r.t) && Number.isFinite(r.v))
     .sort((a, b) => a.t - b.t);
-}
-
-function dailyMeans(rs: Array<{ t: number; v: number }>, from: number, to: number): number[] {
-  const by = new Map<number, { s: number; n: number }>();
-  for (const r of rs) {
-    if (r.t < from || r.t >= to) continue;
-    const k = Math.floor(r.t / DAY);
-    const e = by.get(k) ?? { s: 0, n: 0 };
-    e.s += r.v; e.n++;
-    by.set(k, e);
-  }
-  return [...by.values()].map((e) => e.s / e.n);
 }
 
 /** Control limits and the rest of a proposed plan item, from the metric's latest readings. */
@@ -122,19 +112,23 @@ export interface SlipResult {
   recent?: number;
   pValue?: number;
   lostShare?: number | null;
-  days: number;
+  /** Days (or weeks, for weekly feeds) with readings in the window. */
+  periods: number;
+  cadence: Cadence;
 }
 
 /** Is the metric still at the level the project achieved? */
 export function checkSlip(metric: SustainMetric, item: PlanItem, nowMs: number): SlipResult {
-  const recent = dailyMeans(sortedReadings(metric), nowMs - CHECK_DAYS * DAY, nowMs + 1);
-  if (recent.length < MIN_CHECK_DAYS || item.locked_center === null) return { verdict: 'not_enough_data', days: recent.length };
+  const cadence = cadenceOf(metric.readings);
+  const recent = periodMeans(metric.readings, nowMs - CHECK_DAYS[cadence] * DAY, nowMs + 1, cadence);
+  const periods = recent.length;
+  if (periods < MIN_CHECK_PERIODS || item.locked_center === null) return { verdict: 'not_enough_data', periods, cadence };
   const c = Number(item.locked_center);
   const before = item.before_value === null ? null : Number(item.before_value);
   let lower = lowerIsBetter(metric);
   if (lower === null && before !== null && before !== c) lower = before > c;
   const m = mean(recent);
-  if (lower === null) return { verdict: 'unknown_direction', recent: m, days: recent.length };
+  if (lower === null) return { verdict: 'unknown_direction', recent: m, periods, cadence };
   const sd = sampleSD(recent);
   const t = sd > 0 ? (m - c) / (sd / Math.sqrt(recent.length)) : m === c ? 0 : Math.sign(m - c) * Infinity;
   const pValue = tTestPValue(t, recent.length - 1);
@@ -142,7 +136,7 @@ export function checkSlip(metric: SustainMetric, item: PlanItem, nowMs: number):
   const lostShare = before !== null && before !== c ? (m - c) / (before - c) : null;
   const sigma = item.locked_sigma === null ? 0 : Number(item.locked_sigma);
   const big = (lostShare !== null && lostShare >= SLIP_SHARE) || (sigma > 0 && Math.abs(m - c) >= sigma);
-  return { verdict: worse && pValue < 0.05 && big ? 'slipped' : 'holding', recent: m, pValue, lostShare, days: recent.length };
+  return { verdict: worse && pValue < 0.05 && big ? 'slipped' : 'holding', recent: m, pValue, lostShare, periods, cadence };
 }
 
 export function sustainReview(projects: ProjectRow[], metrics: SustainMetric[], plan: PlanItem[], nowMs: number): Finding[] {
@@ -208,13 +202,14 @@ export function sustainReview(projects: ProjectRow[], metrics: SustainMetric[], 
     const until = item.monitor_until ? Date.parse(item.monitor_until) : null;
     const watching = until === null || nowMs < until;
     const r = checkSlip(metric, item, nowMs);
+    const unitWord = (n: number) => `${n} ${r.cadence}${n === 1 ? '' : 's'}`;
 
     if (r.verdict === 'not_enough_data') {
       if (!watching) continue;
       findings.push({
         kind: 'notice',
         title: `Can't confirm "${projectName}" is holding its gain`.slice(0, 160),
-        description: `${metric.name} has ${r.days} day${r.days === 1 ? '' : 's'} of readings in the last four weeks; at least ${MIN_CHECK_DAYS} are needed to check it against the improved level of ${withUnit(Number(item.locked_center), metric.unit)}.`,
+        description: `${metric.name} has ${unitWord(r.periods)} of readings in the last ${CHECK_SPAN[r.cadence]}; at least ${MIN_CHECK_PERIODS} are needed to check it against the improved level of ${withUnit(Number(item.locked_center), metric.unit)}.`,
         rationale: 'A control plan only works while its metric keeps reporting.',
         priority: 'low', dedupe_key: `sustain-stale:${item.id}:${month(nowMs)}`, subject_id: item.project_id, subject_table: 'dmaic_projects',
         payload: { project_id: item.project_id, plan_item_id: item.id, metric_id: metric.id },
@@ -225,9 +220,9 @@ export function sustainReview(projects: ProjectRow[], metrics: SustainMetric[], 
       const reopenable = p && (p.status === 'completed' || p.phase === 'control');
       const lost = r.lostShare != null ? ` That is about ${Math.round(Math.min(r.lostShare, 9.99) * 100)}% of the improvement lost.` : '';
       const description =
-        `${metric.name} has averaged ${withUnit(r.recent!, metric.unit)} over the last ${r.days} days, against the improved level of ${withUnit(Number(item.locked_center), metric.unit)}` +
+        `${metric.name} has averaged ${withUnit(r.recent!, metric.unit)} over the last ${unitWord(r.periods)} with data, against the improved level of ${withUnit(Number(item.locked_center), metric.unit)}` +
         (item.before_value !== null ? ` (it was ${withUnit(Number(item.before_value), metric.unit)} before the project)` : '') +
-        `.${lost} The slip is unlikely to be chance (p = ${r.pValue! < 0.001 ? '< 0.001' : r.pValue!.toFixed(3)}, one-sample t-test on daily averages).`;
+        `.${lost} The slip is unlikely to be chance (p = ${r.pValue! < 0.001 ? '< 0.001' : r.pValue!.toFixed(3)}, one-sample t-test on ${r.cadence === 'week' ? 'weekly readings' : 'daily averages'}).`;
       findings.push({
         kind: reopenable ? 'reopen_project' : 'notice',
         title: reopenable ? `Reopen "${projectName}": the gain is slipping`.slice(0, 160) : `"${projectName}" is losing its gain`.slice(0, 160),
@@ -245,7 +240,7 @@ export function sustainReview(projects: ProjectRow[], metrics: SustainMetric[], 
       findings.push({
         kind: 'notice',
         title: `"${projectName}" held its gain`.slice(0, 160),
-        description: `${metric.name} is still at the improved level (${withUnit(r.recent!, metric.unit)} over the last ${r.days} days, against ${withUnit(Number(item.locked_center), metric.unit)}) after the six-month watch. The control plan's limits keep alerting if it drifts.`,
+        description: `${metric.name} is still at the improved level (${withUnit(r.recent!, metric.unit)} over the last ${unitWord(r.periods)} with data, against ${withUnit(Number(item.locked_center), metric.unit)}) after the six-month watch. The control plan's limits keep alerting if it drifts.`,
         rationale: 'Worth recognising the team, and you can reduce how often it is audited.',
         priority: 'low', dedupe_key: `sustain-held:${item.id}`, subject_id: item.project_id, subject_table: 'dmaic_projects',
         payload: { project_id: item.project_id, plan_item_id: item.id, metric_id: metric.id, recent: r.recent },

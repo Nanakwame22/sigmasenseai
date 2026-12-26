@@ -16,7 +16,7 @@
 // when it finds something new or was started by hand, so the log isn't
 // flooded with empty hourly runs. dedupe_key stops a finding being filed twice.
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { reviewActionItems, LOOKBACK_DAYS, type ActionItemRow, type Finding, type MetricRow, type Reading } from './followThrough.ts';
+import { cadenceOf, reviewActionItems, LOOKBACK_DAYS, WEEKLY_LOOKBACK_DAYS as WEEKLY_ITEM_LOOKBACK_DAYS, WINDOWS, type ActionItemRow, type Finding, type MetricRow, type Reading } from './followThrough.ts';
 import { triageAlerts, type AlertRow, type TimedReading, type TriageMetric } from './triage.ts';
 import { stewardReview, type StewardMetric } from './steward.ts';
 import { readProject, reviewProjects, type ProjectMetric, type ProjectRow } from './copilot.ts';
@@ -69,18 +69,25 @@ const followThrough: Agent = async (db, orgId, now) => {
       .eq('organization_id', orgId)
       .in('id', metricIds);
     for (const m of ms ?? []) metrics.set(m.id, m as MetricRow);
-    const since = new Date(now - (LOOKBACK_DAYS + 30) * DAY).toISOString();
+    let weekly = 0;
     for (const id of metrics.keys()) {
+      // Weekly feeds are judged over longer windows, so read further back for them.
+      const { data: latest } = await db
+        .from('metric_data').select('value, timestamp').eq('metric_id', id)
+        .order('timestamp', { ascending: false }).limit(3);
+      const isWeekly = cadenceOf((latest ?? []) as Reading[]) === 'week';
+      if (isWeekly) weekly++;
+      const back = isWeekly ? WEEKLY_ITEM_LOOKBACK_DAYS + WINDOWS.week.before + 7 : LOOKBACK_DAYS + 30;
       const { data: rs } = await db
         .from('metric_data')
         .select('value, timestamp')
         .eq('metric_id', id)
-        .gte('timestamp', since)
+        .gte('timestamp', new Date(now - back * DAY).toISOString())
         .order('timestamp', { ascending: true })
         .limit(5000);
       readings.set(id, (rs ?? []) as Reading[]);
     }
-    steps.push(step('get_metric_history', `Read readings for ${metrics.size} metric${metrics.size === 1 ? '' : 's'} linked to completed items`));
+    steps.push(step('get_metric_history', `Read readings for ${metrics.size} metric${metrics.size === 1 ? '' : 's'} linked to completed items${weekly ? ` (${weekly} weekly)` : ''}`));
   }
 
   const findings = reviewActionItems(rows, metrics, readings, now);

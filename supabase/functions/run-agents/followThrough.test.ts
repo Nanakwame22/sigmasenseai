@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isoWeek, lowerIsBetter, measureEffect, reviewActionItems, type ActionItemRow, type MetricRow, type Reading } from './followThrough';
+import { cadenceOf, isoWeek, lowerIsBetter, measureEffect, reviewActionItems, type ActionItemRow, type MetricRow, type Reading } from './followThrough';
 
 const DAY = 86_400_000;
 const NOW = Date.parse('2026-12-24T12:00:00Z');
@@ -125,5 +125,52 @@ describe('measureEffect', () => {
     expect(r.verdict).toBe('improved');
     expect(r.pValue!).toBeLessThan(0.001);
     expect(r.evidence).toMatch(/^very unlikely to be chance/);
+  });
+});
+
+/** One reading a week, like CDC data, from `fromDaysAgo` to `toDaysAgo` (inclusive). */
+function weekly(fromDaysAgo: number, toDaysAgo: number, fn: (i: number) => number): Reading[] {
+  const out: Reading[] = [];
+  for (let d = fromDaysAgo, i = 0; d >= toDaysAgo; d -= 7, i++) out.push({ value: fn(i), timestamp: ago(d) });
+  return out;
+}
+
+describe('weekly feeds', () => {
+  const metrics = new Map([[wait.id, wait]]);
+  // Completed 70 days ago; data arrives weekly and about two weeks late.
+  const done = item({ status: 'completed', completed_at: ago(70), related_metric_id: 'm1' });
+  const improved = [...weekly(154, 71, wobble(60)), ...weekly(63, 14, wobble(48))];
+
+  it('tells weekly feeds from daily ones', () => {
+    expect(cadenceOf(improved)).toBe('week');
+    expect(cadenceOf(series(30, 0, wobble(50)))).toBe('day');
+    expect(cadenceOf(weekly(14, 7, wobble(50)))).toBe('day'); // too few readings to tell
+  });
+
+  it('judges a weekly metric on weekly averages over 12 weeks', () => {
+    const f = reviewActionItems([done], metrics, new Map([['m1', improved]]), NOW);
+    expect(f).toHaveLength(1);
+    expect(f[0].title).toContain('It worked');
+    expect(f[0].description).toMatch(/in the 12 weeks before .* from 12 and 8 weeks of data \(weekly averages\)/);
+    expect(f[0].payload.cadence).toBe('week');
+  });
+
+  it('would have had too little data with daily windows', () => {
+    const daily = measureEffect(wait, improved, Date.parse(ago(70)), NOW, 'day');
+    expect(daily.verdict).toBe('not_enough_data');
+    expect(measureEffect(wait, improved, Date.parse(ago(70)), NOW).verdict).toBe('improved');
+  });
+
+  it('waits longer before judging, and before saying data is missing', () => {
+    const recent = item({ status: 'completed', completed_at: ago(45), related_metric_id: 'm1' });
+    const early = [...weekly(129, 46, wobble(60)), ...weekly(38, 14, wobble(48))];
+    expect(reviewActionItems([recent], metrics, new Map([['m1', early]]), NOW)).toEqual([]);
+    // Data stopped after the fix: wait (not "not enough data") until 120 days.
+    const stopped = weekly(154, 71, wobble(60));
+    expect(reviewActionItems([done], metrics, new Map([['m1', stopped]]), NOW)).toEqual([]);
+    const old = item({ status: 'completed', completed_at: ago(130), related_metric_id: 'm1' });
+    const f = reviewActionItems([old], metrics, new Map([['m1', weekly(214, 131, wobble(60))]]), NOW);
+    expect(f[0].title).toContain('Not enough data');
+    expect(f[0].description).toMatch(/12 weeks of readings in the 12 weeks before .* 0 afterwards/);
   });
 });
