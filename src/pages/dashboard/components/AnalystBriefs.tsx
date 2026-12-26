@@ -106,10 +106,10 @@ export default function AnalystBriefs({ orgId, userId, canManage, analystOn, aiE
   };
 
   return (
-    <section aria-labelledby="analyst-heading" className="rounded-xl border border-gray-200 bg-white p-5">
+    <section aria-labelledby="analyst-heading" className="agent-card p-5 sm:p-6">
       <div className="flex items-start gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cyan-50 ring-1 ring-cyan-100">
-          <i aria-hidden="true" className="ri-user-search-line text-lg text-cyan-700" />
+        <div className="agent-glyph" data-on="true">
+          <i aria-hidden="true" className="ri-user-search-line" />
         </div>
         <div className="min-w-0">
           <h2 id="analyst-heading" className="text-lg font-semibold text-gray-900">Ask the analyst</h2>

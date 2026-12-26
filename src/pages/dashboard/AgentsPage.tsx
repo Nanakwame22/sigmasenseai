@@ -13,7 +13,7 @@ import { timeAgo } from '../../hooks/useDataFreshness';
 import { decideInvestigationAction } from '../../services/aiAssist';
 import AnalystBriefs from './components/AnalystBriefs';
 import {
-  AGENTS, AGENT_NAME, AUTO_KINDS, loadAgentSettings, loadInbox, loadRuns, previewAgent, runAgentNow, setAgentEnabled, setAutonomy, undoAgentAction,
+  AGENTS, AGENT_NAME, AUTO_KINDS, countInbox, loadAgentSettings, loadInbox, loadRuns, previewAgent, runAgentNow, setAgentEnabled, setAutonomy, undoAgentAction,
   type AgentKey, type AgentRun, type AgentSettings, type InboxItem, type PreviewFinding,
 } from '../../services/agents';
 
@@ -26,6 +26,11 @@ const PRIORITY_STYLE: Record<string, string> = {
   medium: 'bg-amber-50 text-amber-800 ring-amber-200',
   low: 'bg-slate-50 text-slate-700 ring-slate-200',
 };
+const PRIORITY_DOT: Record<string, string> = { critical: 'bg-red-500', high: 'bg-orange-500', medium: 'bg-amber-500', low: 'bg-slate-400' };
+const PRIORITY_RAIL: Record<string, string> = {
+  critical: 'from-red-500 to-red-400', high: 'from-orange-500 to-amber-400', medium: 'from-amber-400 to-amber-300', low: 'from-slate-300 to-slate-200',
+};
+const AGENT_ICON: Record<string, string> = Object.fromEntries(AGENTS.map((a) => [a.key, a.icon]));
 
 const KIND_LABEL: Record<string, string> = {
   notice: 'For your information',
@@ -41,6 +46,11 @@ const KIND_LABEL: Record<string, string> = {
 };
 
 const TRIGGER_LABEL: Record<string, string> = { manual: 'Started by hand', auto: 'Automatic', scheduled: 'Scheduled' };
+
+const BTN_PRIMARY = 'inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-cyan-700 px-4 text-sm font-semibold text-white shadow-[0_8px_20px_-10px_rgba(8,145,178,.9)] transition-colors hover:bg-cyan-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600 disabled:opacity-50';
+const BTN_DARK = 'inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-gray-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-gray-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600 disabled:opacity-50';
+const BTN_GHOST = 'inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-gray-300 bg-white px-4 text-sm font-medium text-gray-800 transition-colors hover:border-gray-400 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600 disabled:opacity-50';
+const BTN_SMALL = 'inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-gray-300 bg-white px-3.5 text-[13px] font-medium text-gray-800 transition-colors hover:border-gray-400 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600 disabled:opacity-50';
 
 function subjectLink(item: InboxItem) {
   if (item.subject_table === 'action_items' || item.kind === 'reopen_action_item') return { to: '/dashboard/action-tracker', label: 'Open action tracker' };
@@ -61,9 +71,9 @@ function Switch({ on, label, disabled, onChange }: { on: boolean; label: string;
       aria-label={label}
       disabled={disabled}
       onClick={onChange}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600 ${on ? 'bg-cyan-600' : 'bg-gray-300'}`}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition-all duration-300 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600 ${on ? 'bg-gradient-to-r from-cyan-500 to-cyan-700 shadow-[0_0_14px_-2px_rgba(34,211,238,.7)]' : 'bg-gray-300'}`}
     >
-      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
+      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-300 ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
     </button>
   );
 }
@@ -107,64 +117,82 @@ function InboxCard({ item, onDecided }: { item: InboxItem; onDecided: () => void
   };
 
   return (
-    <li className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-medium text-gray-900">{AGENT_NAME[item.agent] ?? item.agent}</span>
-        <span className="text-gray-400" aria-hidden="true">·</span>
-        <span className="text-gray-600">{KIND_LABEL[item.kind] ?? item.kind}</span>
-        <span className={`rounded-full px-2 py-0.5 font-medium capitalize ring-1 ${PRIORITY_STYLE[item.priority] ?? PRIORITY_STYLE.low}`}>{item.priority}</span>
-        {item.auto_executed && <span className="rounded-full bg-cyan-50 px-2 py-0.5 font-medium text-cyan-800 ring-1 ring-cyan-200">Done automatically</span>}
-        <span className="ml-auto text-gray-500">{timeAgo(item.created_at)}</span>
-      </div>
-      <h3 className="mt-2 text-[15px] font-semibold leading-snug text-gray-900">{item.title}</h3>
-      {item.description && <p className="mt-1 whitespace-pre-line text-sm leading-6 text-gray-700">{item.description}</p>}
-      {item.rationale && (
-        <p className="mt-2 text-sm leading-6 text-gray-600">
-          <span className="font-medium text-gray-800">{isNotice ? 'Suggestion: ' : 'Why: '}</span>
-          {item.rationale}
-        </p>
-      )}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        {decided ? (
-          <>
-            <span className="text-sm text-gray-600">
-              {item.undone_at ? 'Undone' : item.auto_executed && item.status === 'approved' ? 'Carried out automatically'
-                : item.status === 'approved' ? (isNotice ? 'Read' : 'Approved') : item.status === 'dismissed' ? (isNotice ? 'Dismissed' : 'Rejected') : 'Failed'}
-              {item.undone_at ? ` ${timeAgo(item.undone_at)}` : item.decided_at ? ` ${timeAgo(item.decided_at)}` : ''}
+    <li className="agent-card overflow-hidden">
+      <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 bg-gradient-to-b ${PRIORITY_RAIL[item.priority] ?? PRIORITY_RAIL.low}`} />
+      <div className="p-4 pl-5 sm:p-5 sm:pl-6">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs">
+          <span className="grid h-7 w-7 place-items-center rounded-lg bg-gray-900 text-cyan-300" aria-hidden="true">
+            <i className={`${AGENT_ICON[item.agent] ?? 'ri-sparkling-2-line'} text-sm`} />
+          </span>
+          <span className="font-semibold text-gray-900">{AGENT_NAME[item.agent] ?? item.agent}</span>
+          <span className="text-gray-300" aria-hidden="true">/</span>
+          <span className="text-gray-600">{KIND_LABEL[item.kind] ?? item.kind}</span>
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-medium capitalize ring-1 ${PRIORITY_STYLE[item.priority] ?? PRIORITY_STYLE.low}`}>
+            <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${PRIORITY_DOT[item.priority] ?? PRIORITY_DOT.low}`} />
+            {item.priority}
+          </span>
+          {item.auto_executed && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-cyan-50 px-2 py-0.5 font-medium text-cyan-800 ring-1 ring-cyan-200">
+              <i aria-hidden="true" className="ri-flashlight-line" />Done automatically
             </span>
-            {canUndo && (
-              <button type="button" onClick={undo} disabled={busy !== null}
-                className="min-h-[40px] rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50">
-                {busy === 'undo' ? 'Undoing…' : `Undo (until ${new Date(item.undo_until!).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })})`}
+          )}
+          <span className="ml-auto tabular-nums text-gray-500">{timeAgo(item.created_at)}</span>
+        </div>
+        <h3 className="mt-3 text-base font-semibold leading-snug tracking-[-0.01em] text-gray-900">{item.title}</h3>
+        {item.description && <p className="mt-1.5 whitespace-pre-line text-sm leading-6 text-gray-700">{item.description}</p>}
+        {item.rationale && (
+          <div className="mt-3 rounded-xl bg-gray-50 px-3.5 py-2.5 text-sm leading-6 text-gray-700 ring-1 ring-inset ring-gray-100">
+            <span className="mr-1 inline-flex items-center gap-1 font-semibold text-gray-900">
+              <i aria-hidden="true" className={isNotice ? 'ri-lightbulb-flash-line text-cyan-700' : 'ri-git-branch-line text-cyan-700'} />
+              {isNotice ? 'Suggestion:' : 'Why:'}
+            </span>
+            {item.rationale}
+          </div>
+        )}
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {decided ? (
+            <>
+              <span className="inline-flex items-center gap-1.5 text-sm text-gray-600">
+                <i aria-hidden="true" className={item.status === 'approved' && !item.undone_at ? 'ri-checkbox-circle-line text-emerald-600' : 'ri-close-circle-line text-gray-400'} />
+                {item.undone_at ? 'Undone' : item.auto_executed && item.status === 'approved' ? 'Carried out automatically'
+                  : item.status === 'approved' ? (isNotice ? 'Read' : 'Approved') : item.status === 'dismissed' ? (isNotice ? 'Dismissed' : 'Rejected') : 'Failed'}
+                {item.undone_at ? ` ${timeAgo(item.undone_at)}` : item.decided_at ? ` ${timeAgo(item.decided_at)}` : ''}
+              </span>
+              {canUndo && (
+                <button type="button" onClick={undo} disabled={busy !== null} className={BTN_GHOST}>
+                  <i aria-hidden="true" className="ri-arrow-go-back-line" />
+                  {busy === 'undo' ? 'Undoing…' : `Undo (until ${new Date(item.undo_until!).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })})`}
+                </button>
+              )}
+            </>
+          ) : isNotice ? (
+            <button type="button" onClick={() => decide('approve')} disabled={busy !== null} className={BTN_DARK}>
+              {busy ? 'Saving…' : 'Got it'}
+            </button>
+          ) : (
+            <>
+              <button type="button" onClick={() => decide('approve')} disabled={busy !== null} className={BTN_PRIMARY}>
+                <i aria-hidden="true" className="ri-check-line" />
+                {busy === 'approve' ? 'Approving…' : 'Approve'}
               </button>
-            )}
-          </>
-        ) : isNotice ? (
-          <button type="button" onClick={() => decide('approve')} disabled={busy !== null}
-            className="min-h-[40px] rounded-lg bg-gray-900 px-4 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50">
-            {busy ? 'Saving…' : 'Got it'}
-          </button>
-        ) : (
-          <>
-            <button type="button" onClick={() => decide('approve')} disabled={busy !== null}
-              className="min-h-[40px] rounded-lg bg-cyan-700 px-4 text-sm font-medium text-white hover:bg-cyan-800 disabled:opacity-50">
-              {busy === 'approve' ? 'Approving…' : 'Approve'}
-            </button>
-            <button type="button" onClick={() => decide('dismiss')} disabled={busy !== null}
-              className="min-h-[40px] rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50">
-              {busy === 'dismiss' ? 'Rejecting…' : 'Reject'}
-            </button>
-          </>
-        )}
-        {link && (
-          <Link to={link.to} className="ml-auto text-sm font-medium text-cyan-700 hover:text-cyan-800 hover:underline">
-            {link.label}
-          </Link>
-        )}
+              <button type="button" onClick={() => decide('dismiss')} disabled={busy !== null} className={BTN_GHOST}>
+                {busy === 'dismiss' ? 'Rejecting…' : 'Reject'}
+              </button>
+            </>
+          )}
+          {link && (
+            <Link to={link.to} className="group ml-auto inline-flex min-h-[40px] items-center gap-1 text-sm font-medium text-cyan-700 hover:text-cyan-800">
+              {link.label}
+              <i aria-hidden="true" className="ri-arrow-right-up-line transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            </Link>
+          )}
+        </div>
       </div>
     </li>
   );
 }
+
+const RUN_DOT: Record<string, string> = { failed: 'bg-red-500', running: 'bg-cyan-500 animate-pulse', completed: 'bg-emerald-500' };
 
 function RunRow({ run }: { run: AgentRun }) {
   const [open, setOpen] = useState(false);
@@ -173,22 +201,37 @@ function RunRow({ run }: { run: AgentRun }) {
     : run.status === 'running' ? 'Running…'
     : run.report?.summary ?? run.report?.headline ?? 'Completed';
   return (
-    <li className="py-3">
+    <li className="relative pb-4 pl-6 last:pb-0">
+      <span aria-hidden="true" className={`absolute left-0 top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-white ${RUN_DOT[run.status] ?? 'bg-emerald-500'}`} />
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
-        className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-1 text-left">
-        <span className="text-sm font-medium text-gray-900">{AGENT_NAME[run.agent] ?? run.agent}</span>
-        <span className="text-xs text-gray-500">{TRIGGER_LABEL[run.trigger] ?? run.trigger} · {timeAgo(run.created_at)}</span>
-        <span className={`basis-full text-sm sm:basis-auto sm:flex-1 ${run.status === 'failed' ? 'text-red-700' : 'text-gray-700'}`}>{summary}</span>
+        className="flex w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600">
+        <span className="text-sm font-semibold text-gray-900">{AGENT_NAME[run.agent] ?? run.agent}</span>
+        <span className="text-xs tabular-nums text-gray-500">{TRIGGER_LABEL[run.trigger] ?? run.trigger} · {timeAgo(run.created_at)}</span>
         {run.steps?.length > 0 && (
-          <i aria-hidden="true" className={`ri-arrow-down-s-line text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+          <i aria-hidden="true" className={`ri-arrow-down-s-line ml-auto text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
         )}
+        <span className={`basis-full text-[13px] leading-5 ${run.status === 'failed' ? 'text-red-700' : 'text-gray-600'}`}>{summary}</span>
       </button>
       {open && run.steps?.length > 0 && (
-        <ol className="mt-2 space-y-1 border-l-2 border-gray-100 pl-4 text-sm text-gray-600">
-          {run.steps.map((s, i) => <li key={i}>{s.summary}</li>)}
+        <ol className="mt-2 space-y-1 rounded-xl bg-gray-900 p-3 font-mono text-[12px] leading-5 text-gray-300">
+          {run.steps.map((s, i) => (
+            <li key={i} className="flex gap-2"><span aria-hidden="true" className="text-cyan-400">›</span><span>{s.summary}</span></li>
+          ))}
         </ol>
       )}
     </li>
+  );
+}
+
+function DeckStat({ label, value, hint, icon }: { label: string; value: string; hint?: string; icon: string }) {
+  return (
+    <div className="agent-tile">
+      <p className="flex items-center gap-1.5 text-xs font-medium text-white/55">
+        <i aria-hidden="true" className={`${icon} text-cyan-300`} />{label}
+      </p>
+      <p className="mt-2 text-2xl font-semibold tabular-nums tracking-[-0.02em] text-white sm:text-[28px]">{value}</p>
+      {hint && <p className="mt-0.5 text-xs text-white/45">{hint}</p>}
+    </div>
   );
 }
 
@@ -206,12 +249,13 @@ export default function AgentsPage() {
   const [preview, setPreview] = useState<{ agent: AgentKey; findings: PreviewFinding[]; alreadyFiled: number } | null>(null);
   const [previewing, setPreviewing] = useState<AgentKey | null>(null);
   const [autoRecent, setAutoRecent] = useState(0);
+  const [pendingCount, setPendingCount] = useState(0);
   const [savingAuto, setSavingAuto] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!organizationId) return;
     try {
-      const [items, r, s, manage, auto] = await Promise.all([
+      const [items, r, s, manage, auto, pendingN] = await Promise.all([
         loadInbox(organizationId, tab),
         loadRuns(organizationId),
         loadAgentSettings(organizationId),
@@ -219,8 +263,10 @@ export default function AgentsPage() {
         supabase.from('ai_investigation_actions').select('id', { count: 'exact', head: true })
           .eq('organization_id', organizationId).eq('auto_executed', true).is('undone_at', null)
           .gte('decided_at', new Date(Date.now() - 86_400_000).toISOString()),
+        countInbox(organizationId),
       ]);
       setAutoRecent(auto.count ?? 0);
+      setPendingCount(pendingN);
       setInbox(items);
       setRuns(r);
       setSettings(s);
@@ -278,57 +324,117 @@ export default function AgentsPage() {
     }
   };
 
-  const pending = tab === 'proposed' ? inbox.length : null;
+  const focusAgent = (key: AgentKey) => {
+    const el = document.getElementById(`agent-${key}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    el.focus({ preventScroll: true });
+  };
+
+  const activeCount = AGENTS.filter((a) => isOn(a.key)).length;
+  const aiOff = !!settings && !settings.enabled;
+  const lastRun = runs[0];
+  const status = !settings ? 'Connecting…'
+    : aiOff ? 'AI is off for this organization'
+    : activeCount ? `${activeCount} of ${AGENTS.length} agents on watch` : 'All agents are paused';
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-6 sm:px-6 lg:px-8">
-      <header>
-        <h1 className="text-2xl font-semibold text-gray-900">AI agents</h1>
-        <p className="mt-1 max-w-3xl text-sm leading-6 text-gray-600">
-          Agents watch your workspace and file what they find here. They only propose: nothing changes until someone approves it, and
-          approved changes run with that person&rsquo;s own permissions and are recorded in the audit log.
-        </p>
-      </header>
+      <section className="agent-deck p-5 sm:p-8" aria-labelledby="agents-title">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:items-end">
+          <div>
+            <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-cyan-100" role="status">
+              <span aria-hidden="true" className={`agent-live ${activeCount && !aiOff ? '' : 'agent-live--idle'}`} />
+              {status}
+            </p>
+            <h1 id="agents-title" className="mt-5 text-3xl font-semibold tracking-[-0.03em] text-white sm:text-[40px] sm:leading-[1.05]">
+              AI agents
+            </h1>
+            <p className="mt-3 max-w-xl text-[15px] leading-7 text-white/65">
+              They watch your workspace around the clock and file what they find. Nothing changes until someone approves it,
+              approved changes run with that person&rsquo;s own permissions, and every step is in the audit log.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <DeckStat icon="ri-inbox-2-line" label="Needs a decision" value={String(pendingCount)} hint={pendingCount ? 'Waiting in the inbox' : 'All clear'} />
+            <DeckStat icon="ri-flashlight-line" label="Done automatically" value={String(autoRecent)} hint="Last 24 hours" />
+            <DeckStat icon="ri-radar-line" label="Agents on" value={`${aiOff ? 0 : activeCount}/${AGENTS.length}`} />
+            <DeckStat icon="ri-time-line" label="Last run" value={lastRun ? timeAgo(lastRun.created_at) : '—'} hint={lastRun ? AGENT_NAME[lastRun.agent] ?? lastRun.agent : 'No runs yet'} />
+          </div>
+        </div>
 
-      {settings && !settings.enabled && (
-        <div role="note" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          AI is turned off for this organization, so no agents run. An admin can turn it on in{' '}
-          <Link to="/dashboard/organization" className="font-medium underline">Organization settings</Link>.
+        <div className="mt-8 border-t border-white/10 pt-5">
+          <h2 className="sr-only">Agent roster</h2>
+          <ul className="flex flex-wrap gap-2">
+            {AGENTS.map((a) => {
+              const on = isOn(a.key);
+              return (
+                <li key={a.key}>
+                  <button type="button" className="agent-node" data-on={on} onClick={() => focusAgent(a.key)}
+                    aria-label={`${a.name}: ${on ? 'on' : 'off'}. Show its settings`}>
+                    <span className="agent-node__icon" aria-hidden="true"><i className={a.icon} /></span>
+                    {a.name}
+                    <span aria-hidden="true" className={`agent-live ${on ? '' : 'agent-live--idle'}`} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </section>
+
+      {aiOff && (
+        <div role="note" className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-sm text-amber-900">
+          <i aria-hidden="true" className="ri-error-warning-line mt-0.5 text-base text-amber-600" />
+          <p>
+            AI is turned off for this organization, so no agents run. An admin can turn it on in{' '}
+            <Link to="/dashboard/organization" className="font-semibold underline underline-offset-2">Organization settings</Link>.
+          </p>
         </div>
       )}
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section aria-labelledby="inbox-heading">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="inbox-heading" className="text-lg font-semibold text-gray-900">
-              Inbox{pending ? <span className="ml-2 rounded-full bg-cyan-700 px-2 py-0.5 text-xs font-semibold text-white tabular-nums">{pending}</span> : null}
-            </h2>
-            <div className="flex rounded-full bg-gray-100 p-1 text-sm" role="tablist" aria-label="Inbox">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="agent-label">What the agents found</p>
+              <h2 id="inbox-heading" className="mt-1 flex items-center gap-2 text-xl font-semibold tracking-[-0.02em] text-gray-900">
+                Inbox
+                {pendingCount > 0 && <span className="rounded-full bg-gray-900 px-2 py-0.5 text-xs font-semibold tabular-nums text-cyan-300">{pendingCount}</span>}
+              </h2>
+            </div>
+            <div className="flex rounded-full bg-gray-100 p-1 text-sm ring-1 ring-inset ring-gray-200" role="tablist" aria-label="Inbox">
               {(['proposed', 'decided'] as const).map((t) => (
                 <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-                  className={`rounded-full px-4 py-1.5 font-medium transition-colors ${tab === t ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
+                  className={`min-h-[36px] rounded-full px-4 font-medium transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 ${tab === t ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
                   {t === 'proposed' ? 'Needs a decision' : 'Decided'}
                 </button>
               ))}
             </div>
           </div>
 
-          {error && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+          {error && <p role="alert" className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
           {tab === 'proposed' && autoRecent > 0 && (
-            <p className="mt-4 rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm text-cyan-900">
-              The agents carried out {autoRecent} action{autoRecent === 1 ? '' : 's'} automatically in the last 24 hours.{' '}
-              <button type="button" onClick={() => setTab('decided')} className="font-medium underline">Review or undo</button>
+            <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-cyan-200 bg-gradient-to-r from-cyan-50 to-white px-4 py-3 text-sm text-cyan-900">
+              <i aria-hidden="true" className="ri-flashlight-line text-cyan-700" />
+              The agents carried out {autoRecent} action{autoRecent === 1 ? '' : 's'} automatically in the last 24 hours.
+              <button type="button" onClick={() => setTab('decided')} className="font-semibold underline underline-offset-2">Review or undo</button>
             </p>
           )}
 
           {loading ? (
             <div className="mt-4 space-y-3" aria-label="Loading inbox">
-              {[0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-xl bg-gray-100" />)}
+              {[0, 1, 2].map((i) => <div key={i} className="h-36 animate-pulse rounded-[18px] bg-gray-100" />)}
             </div>
           ) : inbox.length === 0 ? (
-            <div className="mt-4 rounded-xl border border-dashed border-gray-300 px-6 py-10 text-center">
-              <p className="font-medium text-gray-900">{tab === 'proposed' ? 'Nothing needs a decision' : 'No decisions yet'}</p>
-              <p className="mt-1 text-sm text-gray-600">
+            <div className="agent-card mt-4 px-6 py-12 text-center">
+              <div aria-hidden="true" className="relative mx-auto grid h-16 w-16 place-items-center">
+                <span className="absolute inset-0 rounded-full border border-cyan-200" />
+                <span className="absolute inset-2.5 rounded-full border border-cyan-300/70" />
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-gray-900 text-cyan-300"><i className="ri-radar-line" /></span>
+              </div>
+              <p className="mt-4 font-semibold text-gray-900">{tab === 'proposed' ? 'Nothing needs a decision' : 'No decisions yet'}</p>
+              <p className="mx-auto mt-1 max-w-sm text-sm leading-6 text-gray-600">
                 {tab === 'proposed'
                   ? 'Agents check your workspace every hour. New proposals and notices appear here.'
                   : 'Approved and rejected items appear here.'}
@@ -360,20 +466,28 @@ export default function AgentsPage() {
 
         <aside className="space-y-8">
           <section aria-labelledby="agents-heading">
-            <h2 id="agents-heading" className="text-lg font-semibold text-gray-900">Agents</h2>
+            <p className="agent-label">Who&rsquo;s on watch</p>
+            <h2 id="agents-heading" className="mt-1 text-xl font-semibold tracking-[-0.02em] text-gray-900">Agents</h2>
             <ul className="mt-4 space-y-3">
               {AGENTS.map((a) => {
                 const on = isOn(a.key);
                 const last = runs.find((r) => r.agent === a.key);
                 return (
-                  <li key={a.key} className="rounded-xl border border-gray-200 bg-white p-4">
+                  <li key={a.key} id={`agent-${a.key}`} tabIndex={-1} data-on={on}
+                    className="agent-card scroll-mt-24 p-4 outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
                     <div className="flex items-start gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cyan-50 ring-1 ring-cyan-100">
-                        <i aria-hidden="true" className={`${a.icon} text-lg text-cyan-700`} />
+                      <div className="agent-glyph" data-on={on}>
+                        <i aria-hidden="true" className={a.icon} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-3">
-                          <h3 className="text-sm font-semibold text-gray-900">{a.name}</h3>
+                          <div className="min-w-0">
+                            <h3 className="text-sm font-semibold text-gray-900">{a.name}</h3>
+                            <p className={`mt-0.5 flex items-center gap-1.5 text-xs font-medium ${on ? 'text-cyan-700' : 'text-gray-500'}`}>
+                              <span aria-hidden="true" className={`agent-live ${on ? '' : 'agent-live--idle'}`} style={{ width: 6, height: 6 }} />
+                              {on ? 'On watch' : 'Off'}
+                            </p>
+                          </div>
                           <Switch
                             on={on}
                             label={a.key === 'investigator' ? 'Investigate new high and critical alerts automatically'
@@ -382,8 +496,8 @@ export default function AgentsPage() {
                             onChange={() => toggle(a.key)}
                           />
                         </div>
-                        <p className="mt-1 text-xs leading-5 text-gray-600">{a.description}</p>
-                        <p className="mt-2 text-xs text-gray-500">
+                        <p className="mt-2 text-xs leading-5 text-gray-600">{a.description}</p>
+                        <p className="mt-2 text-xs leading-5 text-gray-500">
                           {a.key === 'investigator'
                             ? (on ? 'Runs on new high and critical alerts. ' : 'Run it from any alert. ')
                             : a.key === 'analyst'
@@ -396,37 +510,40 @@ export default function AgentsPage() {
                         {a.runnable && canManage && (
                           <div className="mt-3 flex flex-wrap gap-2">
                             {on && (
-                              <button type="button" onClick={() => runNow(a.key)} disabled={running !== null}
-                                className="min-h-[36px] rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50">
+                              <button type="button" onClick={() => runNow(a.key)} disabled={running !== null} className={BTN_SMALL}>
+                                <i aria-hidden="true" className={running === a.key ? 'ri-loader-4-line animate-spin' : 'ri-play-line'} />
                                 {running === a.key ? 'Running…' : 'Run now'}
                               </button>
                             )}
-                            <button type="button" onClick={() => showPreview(a.key)} disabled={previewing !== null}
-                              className="min-h-[36px] rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50">
+                            <button type="button" onClick={() => showPreview(a.key)} disabled={previewing !== null} className={BTN_SMALL}>
+                              <i aria-hidden="true" className={previewing === a.key ? 'ri-loader-4-line animate-spin' : 'ri-eye-line'} />
                               {previewing === a.key ? 'Checking…' : 'Preview'}
                             </button>
                           </div>
                         )}
                         {preview?.agent === a.key && (
-                          <div className="mt-3 rounded-lg bg-gray-50 p-3 text-xs text-gray-700">
+                          <div className="mt-3 rounded-xl bg-gray-900 p-3.5 text-xs text-gray-300 ring-1 ring-white/5">
                             <div className="flex items-start justify-between gap-2">
-                              <p className="font-medium text-gray-900">
+                              <p className="font-medium text-white">
+                                <span className="mr-1.5 rounded bg-cyan-400/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-cyan-300">DRY RUN</span>
                                 {preview.findings.length
                                   ? `Would file ${preview.findings.length} new item${preview.findings.length === 1 ? '' : 's'}:`
                                   : 'Nothing new to file right now.'}
                                 {preview.alreadyFiled ? ` (${preview.alreadyFiled} already in the inbox.)` : ''}
                               </p>
-                              <button type="button" onClick={() => setPreview(null)} aria-label="Close preview" className="text-gray-500 hover:text-gray-800">
+                              <button type="button" onClick={() => setPreview(null)} aria-label="Close preview" className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-gray-400 hover:bg-white/10 hover:text-white">
                                 <i aria-hidden="true" className="ri-close-line" />
                               </button>
                             </div>
                             {preview.findings.length > 0 && (
-                              <ul className="mt-2 list-disc space-y-1 pl-4">
-                                {preview.findings.slice(0, 8).map((f, i) => <li key={i}>{f.title}</li>)}
-                                {preview.findings.length > 8 && <li>…and {preview.findings.length - 8} more</li>}
+                              <ul className="mt-2.5 space-y-1.5 leading-5">
+                                {preview.findings.slice(0, 8).map((f, i) => (
+                                  <li key={i} className="flex gap-2"><span aria-hidden="true" className="text-cyan-400">›</span><span>{f.title}</span></li>
+                                ))}
+                                {preview.findings.length > 8 && <li className="pl-4 text-gray-400">…and {preview.findings.length - 8} more</li>}
                               </ul>
                             )}
-                            <p className="mt-2 text-gray-500">Nothing was filed or changed.</p>
+                            <p className="mt-2.5 text-gray-400">Nothing was filed or changed.</p>
                           </div>
                         )}
                       </div>
@@ -439,8 +556,9 @@ export default function AgentsPage() {
           </section>
 
           <section aria-labelledby="autonomy-heading">
-            <h2 id="autonomy-heading" className="text-lg font-semibold text-gray-900">Automatic actions</h2>
-            <p className="mt-1 text-sm text-gray-600">
+            <p className="agent-label">Autonomy</p>
+            <h2 id="autonomy-heading" className="mt-1 text-xl font-semibold tracking-[-0.02em] text-gray-900">Automatic actions</h2>
+            <p className="mt-1.5 text-sm leading-6 text-gray-600">
               Let the agents carry out these low-risk actions without waiting for approval. Each one is logged with who allowed it, and anyone can undo it for 24 hours. Everything else always needs approval.
             </p>
             <ul className="mt-3 space-y-3">
@@ -448,12 +566,15 @@ export default function AgentsPage() {
                 const on = settings?.autonomy?.[k.kind]?.mode === 'auto';
                 const since = settings?.autonomy?.[k.kind]?.set_at;
                 return (
-                  <li key={k.kind} className="rounded-xl border border-gray-200 bg-white p-4">
+                  <li key={k.kind} className="agent-card p-4" data-on={on}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-gray-900">{k.label}</p>
+                        <p className="text-sm font-semibold text-gray-900">{k.label}</p>
                         <p className="mt-1 text-xs leading-5 text-gray-600">{k.detail}</p>
-                        <p className="mt-1 text-xs text-gray-500">{on ? `Automatic${since ? ` since ${timeAgo(since)}` : ''}` : 'Needs approval'}</p>
+                        <p className={`mt-1.5 inline-flex items-center gap-1 text-xs font-medium ${on ? 'text-cyan-700' : 'text-gray-500'}`}>
+                          <i aria-hidden="true" className={on ? 'ri-flashlight-line' : 'ri-user-follow-line'} />
+                          {on ? `Automatic${since ? ` since ${timeAgo(since)}` : ''}` : 'Needs approval'}
+                        </p>
                       </div>
                       <Switch on={on} label={`Carry out automatically: ${k.label}`} disabled={!canManage || savingAuto !== null}
                         onChange={async () => {
@@ -471,14 +592,17 @@ export default function AgentsPage() {
           </section>
 
           <section aria-labelledby="activity-heading">
-            <h2 id="activity-heading" className="text-lg font-semibold text-gray-900">Activity</h2>
-            {runs.length === 0 ? (
-              <p className="mt-3 text-sm text-gray-600">No agent runs yet.</p>
-            ) : (
-              <ul className="mt-2 divide-y divide-gray-100">
-                {runs.map((r) => <RunRow key={r.id} run={r} />)}
-              </ul>
-            )}
+            <p className="agent-label">Run log</p>
+            <h2 id="activity-heading" className="mt-1 text-xl font-semibold tracking-[-0.02em] text-gray-900">Activity</h2>
+            <div className="agent-card mt-4 p-5">
+              {runs.length === 0 ? (
+                <p className="text-sm text-gray-600">No agent runs yet.</p>
+              ) : (
+                <ol className="relative before:absolute before:bottom-2 before:left-[4.5px] before:top-2 before:w-px before:bg-gray-200">
+                  {runs.map((r) => <RunRow key={r.id} run={r} />)}
+                </ol>
+              )}
+            </div>
           </section>
         </aside>
       </div>
