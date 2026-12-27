@@ -6,6 +6,7 @@ import ResendConfirmationPage from '../pages/auth/ResendConfirmationPage';
 const HomePage = lazy(() => import('../pages/home/page'));
 const ProductTourPage = lazy(() => import('../pages/product-tour/page'));
 const UseCasesPage = lazy(() => import('../pages/use-cases/page'));
+const UseCaseScenarioPage = lazy(() => import('../pages/use-cases/ScenarioPage'));
 const CaseStudiesPage = lazy(() => import('../pages/case-studies/page'));
 const PrivacyPage = lazy(() => import('../pages/legal/PrivacyPage'));
 const TermsPage = lazy(() => import('../pages/legal/TermsPage'));
@@ -71,6 +72,10 @@ const routes: RouteObject[] = [
   {
     path: '/use-cases',
     element: <UseCasesPage />,
+  },
+  {
+    path: '/use-cases/:scenarioId',
+    element: <UseCaseScenarioPage />,
   },
   {
     path: '/case-studies',

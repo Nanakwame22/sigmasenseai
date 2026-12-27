@@ -30,7 +30,7 @@ export interface ScenarioStep {
 }
 
 export interface Scenario {
-  /** Anchor id. The site navigation and footer link to these. */
+  /** Page address: /use-cases/<id>. */
   id: string;
   category: CategoryId;
   industry: string;
@@ -59,7 +59,7 @@ export interface Scenario {
 
 export const SCENARIOS: Scenario[] = [
   {
-    id: 'healthcare',
+    id: 'readmissions',
     category: 'healthcare',
     industry: 'Hospital quality',
     icon: 'ri-heart-pulse-line',
@@ -169,7 +169,7 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    id: 'manufacturing',
+    id: 'packaging-defects',
     category: 'manufacturing',
     industry: 'Manufacturing quality',
     icon: 'ri-settings-5-line',
@@ -223,7 +223,7 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    id: 'supply-chain',
+    id: 'on-time-delivery',
     category: 'supply-chain',
     industry: 'Supply chain',
     icon: 'ri-truck-line',
@@ -497,7 +497,7 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    id: 'financial',
+    id: 'loan-processing',
     category: 'financial',
     industry: 'Lending operations',
     icon: 'ri-bank-line',
@@ -552,7 +552,7 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    id: 'retail',
+    id: 'store-layout',
     category: 'retail',
     industry: 'Retail stores',
     icon: 'ri-store-2-line',
@@ -607,7 +607,7 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    id: 'technology',
+    id: 'release-errors',
     category: 'technology',
     industry: 'Software and IT',
     icon: 'ri-server-line',
@@ -716,3 +716,16 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
 ];
+
+/**
+ * The page used to hold every scenario, with links like /use-cases#healthcare.
+ * Those old anchors map to the scenario pages here.
+ */
+export const LEGACY_ANCHORS: Record<string, string> = {
+  healthcare: 'readmissions',
+  manufacturing: 'packaging-defects',
+  'supply-chain': 'on-time-delivery',
+  financial: 'loan-processing',
+  retail: 'store-layout',
+  technology: 'release-errors',
+};

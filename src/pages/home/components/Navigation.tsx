@@ -115,37 +115,37 @@ export default function Navigation() {
         title: 'Manufacturing',
         description: 'Reduce defects, improve yield, stabilize cycle time',
         icon: 'ri-settings-3-line',
-        link: '/use-cases#manufacturing'
+        link: '/use-cases?industry=manufacturing'
       },
       {
         title: 'Healthcare',
-        description: 'Readmissions and emergency department waits',
+        description: 'Readmissions, ED waits, infections and lab results',
         icon: 'ri-heart-pulse-line',
-        link: '/use-cases#healthcare'
+        link: '/use-cases?industry=healthcare'
       },
       {
         title: 'Supply Chain & Logistics',
         description: 'Speed fulfillment and reduce bottlenecks',
         icon: 'ri-truck-line',
-        link: '/use-cases#supply-chain'
+        link: '/use-cases?industry=supply-chain'
       },
       {
         title: 'Retail & E-Commerce',
         description: 'Improve demand forecasting and returns reduction',
         icon: 'ri-shopping-cart-line',
-        link: '/use-cases#retail'
+        link: '/use-cases/store-layout'
       },
       {
         title: 'Finance & Banking',
         description: 'Reduce operational risk & SLA breaches',
         icon: 'ri-bank-line',
-        link: '/use-cases#financial'
+        link: '/use-cases/loan-processing'
       },
       {
         title: 'SaaS & IT',
         description: 'Improve uptime, deployment stability & customer experience',
         icon: 'ri-cloud-line',
-        link: '/use-cases#technology'
+        link: '/use-cases/release-errors'
       }
     ],
     cta: {
@@ -238,13 +238,6 @@ export default function Navigation() {
     const data = dropdownData[menu];
     if (!data) return null;
 
-    const handleItemClick = (link: string) => {
-      setActiveDropdown(null);
-      
-      // The Use Cases page opens and scrolls to the scenario named in the hash.
-      if (link.startsWith('/use-cases#')) window.REACT_APP_NAVIGATE?.(link);
-    };
-
     const handleCtaClick = (e: React.MouseEvent<HTMLAnchorElement>, link: string) => {
       if (link.startsWith('#')) {
         e.preventDefault();
@@ -290,25 +283,7 @@ export default function Navigation() {
                 ? 'text-teal-900 group-hover:text-teal-700'
                 : 'text-gray-900 group-hover:text-teal-600';
 
-              return item.link.startsWith('/use-cases#') ? (
-                <div
-                  key={index}
-                  onClick={() => handleItemClick(item.link)}
-                  className={`group flex items-start space-x-4 p-4 rounded-xl transition-all duration-200 cursor-pointer ${itemClass}`}
-                >
-                  <div className={`w-10 h-10 flex-shrink-0 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform duration-200 ${iconBg}`}>
-                    <i className={`${item.icon} text-lg ${iconColor}`}></i>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className={`text-sm font-semibold mb-1 transition-colors duration-200 ${titleColor}`}>
-                      {item.title}
-                    </div>
-                    <div className="text-xs text-gray-500 leading-relaxed">
-                      {item.description}
-                    </div>
-                  </div>
-                </div>
-              ) : (
+              return (
                 <a
                   key={index}
                   href={item.link}
@@ -478,22 +453,7 @@ export default function Navigation() {
                   }`}>
                     <div className="pl-4 pt-2 space-y-1">
                       {menu.data.items.map((item, index) => (
-                        item.link.startsWith('/use-cases#') ? (
-                          <div
-                            key={index}
-                            onClick={() => {
-                              window.REACT_APP_NAVIGATE?.(item.link);
-                              setIsMobileMenuOpen(false);
-                            }}
-                            className="flex items-start space-x-3 px-4 py-3 hover:bg-gray-50 rounded-lg transition-all duration-200 cursor-pointer"
-                          >
-                            <i className={`${item.icon} text-teal-600 text-lg mt-0.5`}></i>
-                            <div>
-                              <div className="text-sm font-medium text-gray-900">{item.title}</div>
-                              <div className="text-xs text-gray-500 mt-0.5">{item.description}</div>
-                            </div>
-                          </div>
-                        ) : (
+                        (
                           <a
                             key={index}
                             href={item.link}

@@ -15,12 +15,12 @@ export default function Footer() {
       { label: 'Data Integration Hub', href: '/dashboard/data-integration' }
     ],
     useCases: [
-      { label: 'Healthcare Operations', href: '/use-cases#healthcare' },
-      { label: 'Manufacturing & Quality', href: '/use-cases#manufacturing' },
-      { label: 'Supply Chain & Logistics', href: '/use-cases#supply-chain' },
-      { label: 'Financial Services', href: '/use-cases#financial' },
-      { label: 'Retail', href: '/use-cases#retail' },
-      { label: 'Technology', href: '/use-cases#technology' }
+      { label: 'Healthcare Operations', href: '/use-cases?industry=healthcare' },
+      { label: 'Manufacturing & Quality', href: '/use-cases?industry=manufacturing' },
+      { label: 'Supply Chain & Logistics', href: '/use-cases?industry=supply-chain' },
+      { label: 'Financial Services', href: '/use-cases/loan-processing' },
+      { label: 'Retail', href: '/use-cases/store-layout' },
+      { label: 'Technology', href: '/use-cases/release-errors' }
     ],
     resources: [
       { label: 'Case Studies', href: '/case-studies' },
@@ -43,7 +43,7 @@ export default function Footer() {
     deploymentOptions: [
       { label: 'Enterprise', href: '/#pricing' },
       { label: 'Small & Midsize', href: '/#pricing' },
-      { label: 'Healthcare Systems', href: '/use-cases#healthcare' }
+      { label: 'Healthcare Systems', href: '/use-cases?industry=healthcare' }
     ]
   };
 
