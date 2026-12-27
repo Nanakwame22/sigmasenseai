@@ -38,7 +38,8 @@ jobs:
 
   e2e:
     name: Browser tests (sign-in, access, agents, alerts)
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.56 can't install Chromium on ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
