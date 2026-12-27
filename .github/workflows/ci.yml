@@ -36,6 +36,31 @@ jobs:
       - name: Build
         run: npm run build
 
+  e2e:
+    name: Browser tests (sign-in, access, agents, alerts)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      # The app is built against a fake Supabase (e2e/fakeSupabase.ts): no
+      # secrets, and production data is never touched.
+      - name: Run browser tests
+        run: npm run test:e2e
+      - name: Keep the failure traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
+
   functions:
     name: Edge functions (Deno type check)
     runs-on: ubuntu-latest

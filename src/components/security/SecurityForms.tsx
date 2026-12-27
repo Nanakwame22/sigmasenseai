@@ -28,7 +28,9 @@ function CodeInput({ value, onChange, autoFocus }: { value: string; onChange: (v
       id="totp-code"
       inputMode="numeric"
       autoComplete="one-time-code"
-      pattern="[0-9]*"
+      // Spaces are allowed: apps show codes as "123 456", and a digits-only
+      // pattern made the browser silently refuse to submit those.
+      pattern="[0-9 ]*"
       maxLength={7}
       autoFocus={autoFocus}
       value={value}

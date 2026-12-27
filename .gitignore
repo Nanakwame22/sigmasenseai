@@ -15,3 +15,8 @@ deno.lock
 # the public Supabase URL and anon key, which ship in the browser bundle.)
 .env.local
 .env.*.local
+
+# Browser tests (Playwright)
+.e2e-build/
+test-results/
+playwright-report/
