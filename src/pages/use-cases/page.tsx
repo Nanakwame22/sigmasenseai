@@ -1,559 +1,317 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Navigation from '../home/components/Navigation';
 import Footer from '../home/components/Footer';
+import BookDemoModal from '../home/components/BookDemoModal';
 import SEOHead from '../../components/common/SEOHead';
 import { useScrollToHash } from '../../hooks/useScrollToHash';
-
-interface UseCase {
-  id: string;
-  title: string;
-  subtitle: string;
-  description: string;
-  /** KPIs this kind of team typically tracks in SigmaSense (no outcome figures). */
-  metrics: {
-    label: string;
-    icon: string;
-  }[];
-  capabilities: string[];
-  image: string;
-  gradient: string;
-}
+import TrendSketch from './TrendSketch';
+import { ALSO_USED_FOR, SCENARIOS, type Scenario } from './scenarios';
 
 const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined) || 'https://www.sigmasenseai.com';
 
-const useCasesJsonLd = [
+const DESCRIPTION =
+  'Follow real-world problems through SigmaSenseAI, from the first early warning to a fix that lasts: hospital readmissions, emergency department waits, manufacturing defects and supply chain delivery.';
+
+const jsonLd = [
   {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
-    name: 'SigmaSenseAI Industry Use Cases | Six Sigma Solutions by Sector',
+    name: 'Use cases | SigmaSenseAI',
     url: `${SITE_URL}/use-cases`,
-    description: 'Explore how SigmaSenseAI delivers AI-powered Six Sigma process improvement solutions across manufacturing, healthcare, supply chain, financial services, retail, and technology sectors.',
-    isPartOf: {
-      '@type': 'WebSite',
-      name: 'SigmaSenseAI',
-      url: SITE_URL,
-    },
+    description: DESCRIPTION,
+    isPartOf: { '@type': 'WebSite', name: 'SigmaSenseAI', url: SITE_URL },
     breadcrumb: {
       '@type': 'BreadcrumbList',
       itemListElement: [
-        {
-          '@type': 'ListItem',
-          position: 1,
-          name: 'Home',
-          item: SITE_URL,
-        },
-        {
-          '@type': 'ListItem',
-          position: 2,
-          name: 'Use Cases',
-          item: `${SITE_URL}/use-cases`,
-        },
+        { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
+        { '@type': 'ListItem', position: 2, name: 'Use Cases', item: `${SITE_URL}/use-cases` },
       ],
     },
   },
   {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
-    name: 'SigmaSenseAI Industry Solutions',
-    description: 'AI-powered Six Sigma and process improvement solutions tailored for specific industries.',
-    numberOfItems: 6,
-    itemListElement: [
-      {
-        '@type': 'ListItem',
-        position: 1,
-        name: 'Manufacturing Excellence',
-        description: 'Deploy AI-powered Six Sigma methodologies to eliminate defects, optimize production lines, and achieve statistical process control across manufacturing operations.',
-        url: `${SITE_URL}/use-cases#manufacturing`,
-      },
-      {
-        '@type': 'ListItem',
-        position: 2,
-        name: 'Healthcare Operations',
-        description: 'Transform healthcare delivery with data-driven insights that reduce wait times, improve patient outcomes, and optimize resource allocation.',
-        url: `${SITE_URL}/use-cases#healthcare`,
-      },
-      {
-        '@type': 'ListItem',
-        position: 3,
-        name: 'Supply Chain Optimization',
-        description: 'Find the causes of delays and stockouts with forecasting, anomaly detection and structured improvement projects.',
-        url: `${SITE_URL}/use-cases#supply-chain`,
-      },
-      {
-        '@type': 'ListItem',
-        position: 4,
-        name: 'Financial Services',
-        description: 'Enhance operational efficiency, reduce processing errors, and ensure regulatory compliance through systematic process improvement.',
-        url: `${SITE_URL}/use-cases#financial`,
-      },
-      {
-        '@type': 'ListItem',
-        position: 5,
-        name: 'Retail Operations',
-        description: 'Optimize store operations, merchandising strategies, and customer journeys using data-driven insights.',
-        url: `${SITE_URL}/use-cases#retail`,
-      },
-      {
-        '@type': 'ListItem',
-        position: 6,
-        name: 'Technology & SaaS',
-        description: 'Build world-class software operations with systematic quality control, performance optimization, and data-driven product development.',
-        url: `${SITE_URL}/use-cases#technology`,
-      },
-    ],
+    name: 'SigmaSenseAI example scenarios',
+    numberOfItems: SCENARIOS.length,
+    itemListElement: SCENARIOS.map((s, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: `${s.industry}: ${s.title}`,
+      description: s.problem,
+      url: `${SITE_URL}/use-cases#${s.id}`,
+    })),
   },
 ];
 
-const useCases: UseCase[] = [
-  {
-    id: 'manufacturing',
-    title: 'Manufacturing Excellence',
-    subtitle: 'Precision-Driven Quality Control',
-    description: 'Deploy AI-powered Six Sigma methodologies to eliminate defects, optimize production lines, and achieve statistical process control across your manufacturing operations.',
-    metrics: [
-      { label: 'Defect Reduction', icon: 'ri-shield-check-line' },
-      { label: 'Cycle Time', icon: 'ri-time-line' },
-      { label: 'Yield Rate', icon: 'ri-line-chart-line' },
-      { label: 'Cost Savings', icon: 'ri-money-dollar-circle-line' }
-    ],
-    capabilities: [
-      'Control charts with ±3σ limits and out-of-control point counts',
-      'DMAIC project workspace with phase tracking',
-      'Driver analysis with multiple regression on your metrics',
-      'Fishbone and 5-whys root cause analysis',
-      'Comparison against benchmark figures you enter'
-    ],
-    image: 'https://readdy.ai/api/search-image?query=modern%20industrial%20manufacturing%20facility%20with%20robotic%20arms%20and%20automated%20assembly%20lines%20in%20a%20clean%20high-tech%20factory%20environment%20with%20blue%20lighting%20and%20precision%20machinery%20showing%20advanced%20automation%20technology&width=1400&height=900&seq=mfg001&orientation=landscape',
-    gradient: 'from-slate-900 via-blue-900 to-slate-900'
-  },
-  {
-    id: 'healthcare',
-    title: 'Healthcare Operations',
-    subtitle: 'Patient-Centric Process Optimization',
-    description: 'Transform healthcare delivery with data-driven insights that reduce wait times, improve patient outcomes, and optimize resource allocation across your entire care continuum.',
-    metrics: [
-      { label: 'Wait Time', icon: 'ri-timer-line' },
-      { label: 'Patient Satisfaction', icon: 'ri-heart-pulse-line' },
-      { label: 'Bed Utilization', icon: 'ri-hospital-line' },
-      { label: 'Cost per Patient', icon: 'ri-funds-line' }
-    ],
-    capabilities: [
-      'ED, lab and readmission threshold checks with response workflows',
-      'Clinical operations view built from your mapped metrics',
-      'Field-level encryption and access logging for patient data',
-      'Hypothesis tests to confirm whether a change made a difference',
-      'DMAIC projects for patient-flow improvement'
-    ],
-    image: 'https://readdy.ai/api/search-image?query=modern%20hospital%20emergency%20department%20with%20advanced%20medical%20technology%20digital%20displays%20and%20clean%20efficient%20layout%20showing%20healthcare%20professionals%20using%20data%20systems%20in%20a%20bright%20professional%20environment&width=1400&height=900&seq=hc001&orientation=landscape',
-    gradient: 'from-cyan-900 via-teal-900 to-cyan-900'
-  },
-  {
-    id: 'supply-chain',
-    title: 'Supply Chain Optimization',
-    subtitle: 'End-to-End Logistics Intelligence',
-    description: 'Find the causes of delays and stockouts with forecasting, anomaly detection and structured improvement projects on your supply chain metrics.',
-    metrics: [
-      { label: 'Inventory Turns', icon: 'ri-stack-line' },
-      { label: 'On-Time Delivery', icon: 'ri-truck-line' },
-      { label: 'Carrying Costs', icon: 'ri-price-tag-3-line' },
-      { label: 'Forecast Accuracy', icon: 'ri-bar-chart-box-line' }
-    ],
-    capabilities: [
-      'Trend and exponential-smoothing forecasts with confidence bands',
-      'KPI scorecards for suppliers, sites or teams',
-      'Anomaly detection on metrics (z-score and IQR)',
-      'Data import from files, ETL pipelines and APIs',
-      'What-if scenarios to compare changes before making them'
-    ],
-    image: 'https://readdy.ai/api/search-image?query=massive%20automated%20warehouse%20with%20robotic%20systems%20conveyor%20belts%20and%20organized%20inventory%20racks%20in%20a%20modern%20logistics%20facility%20with%20blue%20accent%20lighting%20showing%20efficient%20supply%20chain%20operations&width=1400&height=900&seq=sc001&orientation=landscape',
-    gradient: 'from-indigo-900 via-purple-900 to-indigo-900'
-  },
-  {
-    id: 'financial',
-    title: 'Financial Services',
-    subtitle: 'Risk-Aware Process Engineering',
-    description: 'Enhance operational efficiency, reduce processing errors, and ensure regulatory compliance through systematic process improvement and advanced analytics.',
-    metrics: [
-      { label: 'Processing Time', icon: 'ri-speed-line' },
-      { label: 'Error Rate', icon: 'ri-error-warning-line' },
-      { label: 'Compliance Score', icon: 'ri-shield-check-line' },
-      { label: 'Cost Efficiency', icon: 'ri-line-chart-line' }
-    ],
-    capabilities: [
-      'Anomaly detection on operational metrics (z-score and IQR)',
-      'Audit log of account and configuration activity',
-      'Control charts to keep processing times and error rates stable',
-      'Alerts when metrics cross the thresholds you set',
-      'Role-based access for teams'
-    ],
-    image: 'https://readdy.ai/api/search-image?query=modern%20financial%20trading%20floor%20with%20multiple%20digital%20screens%20displaying%20data%20analytics%20and%20charts%20in%20a%20sleek%20professional%20environment%20with%20blue%20lighting%20showing%20advanced%20financial%20technology&width=1400&height=900&seq=fin001&orientation=landscape',
-    gradient: 'from-blue-900 via-slate-900 to-blue-900'
-  },
-  {
-    id: 'retail',
-    title: 'Retail Operations',
-    subtitle: 'Customer Experience Engineering',
-    description: 'Optimize store operations, merchandising strategies, and customer journeys using data-driven insights that drive revenue growth and operational excellence.',
-    metrics: [
-      { label: 'Conversion Rate', icon: 'ri-shopping-cart-line' },
-      { label: 'Basket Size', icon: 'ri-shopping-bag-line' },
-      { label: 'Stock Accuracy', icon: 'ri-checkbox-circle-line' },
-      { label: 'Labor Efficiency', icon: 'ri-team-line' }
-    ],
-    capabilities: [
-      'Forecasts of sales or demand metrics with confidence bands',
-      'KPI scorecards across stores or regions',
-      'Hypothesis tests to compare promotions or layouts (A/B)',
-      'Kaizen and action tracking for store improvements',
-      'Alerts when metrics move outside target'
-    ],
-    image: 'https://readdy.ai/api/search-image?query=modern%20retail%20store%20interior%20with%20clean%20minimalist%20design%20digital%20displays%20and%20organized%20product%20shelves%20in%20a%20bright%20contemporary%20shopping%20environment%20with%20advanced%20technology%20integration&width=1400&height=900&seq=ret001&orientation=landscape',
-    gradient: 'from-emerald-900 via-teal-900 to-emerald-900'
-  },
-  {
-    id: 'technology',
-    title: 'Technology & SaaS',
-    subtitle: 'Engineering-Grade Reliability',
-    description: 'Build world-class software operations with systematic quality control, performance optimization, and data-driven product development methodologies.',
-    metrics: [
-      { label: 'System Uptime', icon: 'ri-server-line' },
-      { label: 'Deploy Frequency', icon: 'ri-rocket-line' },
-      { label: 'MTTR', icon: 'ri-tools-line' },
-      { label: 'Customer NPS', icon: 'ri-star-line' }
-    ],
-    capabilities: [
-      'Anomaly detection on performance metrics',
-      'Two-sample hypothesis tests for A/B comparisons',
-      'Control charts for latency and error-rate metrics',
-      'Classification models trained on your labeled data',
-      'Webhooks and API keys to connect your tools'
-    ],
-    image: 'https://readdy.ai/api/search-image?query=modern%20data%20center%20server%20room%20with%20rows%20of%20illuminated%20server%20racks%20and%20blue%20LED%20lighting%20in%20a%20clean%20high-tech%20facility%20showing%20advanced%20cloud%20computing%20infrastructure%20and%20network%20systems&width=1400&height=900&seq=tech001&orientation=landscape',
-    gradient: 'from-violet-900 via-blue-900 to-violet-900'
-  }
+const LOOP = [
+  { icon: 'ri-radar-line', title: 'Notice early', text: 'Agents check your metrics every hour and flag trouble before a limit is crossed.' },
+  { icon: 'ri-search-eye-line', title: 'Find the cause', text: 'Charts, root cause tools and plain-English questions show why it is happening.' },
+  { icon: 'ri-flow-chart', title: 'Fix it', text: 'Run the change as a DMAIC project or a quick Kaizen, with owners and due dates.' },
+  { icon: 'ri-shield-check-line', title: 'Make it stick', text: 'A control plan and months of watching make sure the gain holds.' },
 ];
+
+function AgentNotice({ notice }: { notice: Scenario['notice'] }) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_12px_32px_-16px_rgba(11,31,41,0.25)]" aria-label="Example of an agent notice">
+      <div className="flex items-center gap-2 text-[12px] font-semibold text-slate-500">
+        <span className="grid h-6 w-6 place-items-center rounded-md bg-cyan-50 text-cyan-700">
+          <i aria-hidden="true" className="ri-robot-2-line text-sm" />
+        </span>
+        {notice.agent} agent
+        <span className="ml-auto rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">
+          Waiting for approval
+        </span>
+      </div>
+      <p className="mt-3 text-[15px] font-semibold leading-snug text-slate-900">{notice.title}</p>
+      <p className="mt-1 text-[13px] leading-relaxed text-slate-600">{notice.suggestion}</p>
+      <div aria-hidden="true" className="mt-3 flex gap-2">
+        <span className="rounded-lg bg-slate-900 px-3 py-1.5 text-[12px] font-semibold text-white">Approve</span>
+        <span className="rounded-lg border border-slate-200 px-3 py-1.5 text-[12px] font-semibold text-slate-600">Dismiss</span>
+      </div>
+    </div>
+  );
+}
+
+function ScenarioSection({ scenario, index, onBookDemo }: { scenario: Scenario; index: number; onBookDemo: () => void }) {
+  const headingId = `${scenario.id}-title`;
+  return (
+    <section id={scenario.id} aria-labelledby={headingId} className={`scroll-mt-24 pm-section ${index % 2 === 0 ? 'bg-white' : 'bg-slate-50'}`}>
+      <div className="pm-container grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+        {/* The problem */}
+        <div className="lg:sticky lg:top-28 lg:self-start">
+          <p className="inline-flex items-center gap-2 text-[13px] font-semibold text-cyan-700">
+            <i aria-hidden="true" className={`${scenario.icon} text-base`} />
+            {scenario.industry}
+          </p>
+          <h2 id={headingId} className="mt-3 text-3xl font-semibold leading-[1.1] tracking-[-0.02em] text-slate-900 text-balance sm:text-4xl">
+            {scenario.title}
+          </h2>
+          <p className="mt-5 text-[17px] leading-relaxed text-slate-600">{scenario.problem}</p>
+
+          <figure className="mt-8 rounded-2xl border border-slate-200 bg-white p-5">
+            <figcaption className="mb-3 flex items-baseline justify-between gap-3">
+              <span className="text-sm font-semibold text-slate-900">{scenario.metric.name}</span>
+              <span className="text-xs text-slate-500">{scenario.metric.period}</span>
+            </figcaption>
+            <TrendSketch metric={scenario.metric} />
+            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+              <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-cyan-600" />Readings</span>
+              {scenario.metric.projected && (
+                <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded border-t-2 border-dashed border-cyan-600" />If nothing changes</span>
+              )}
+            </p>
+          </figure>
+          <p className="mt-3 text-xs text-slate-500">Example scenario. The organisation and figures are illustrations.</p>
+        </div>
+
+        {/* What happens in SigmaSense */}
+        <div>
+          <ol className="relative space-y-6">
+            {scenario.steps.map((step, i) => (
+              <li key={step.title} className="relative rounded-2xl border border-slate-200 bg-white p-6 sm:p-7">
+                <div className="flex items-start gap-4">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-900 text-sm font-semibold text-white" aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-lg font-semibold text-slate-900">
+                      <span className="sr-only">Step {i + 1}: </span>{step.title}
+                    </h3>
+                    <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{step.text}</p>
+
+                    {i === 0 && (
+                      <div className="mt-5 max-w-md">
+                        <AgentNotice notice={scenario.notice} />
+                      </div>
+                    )}
+
+                    <div className="mt-4">
+                      <p className="sr-only">Where in SigmaSense:</p>
+                      <ul className="flex flex-wrap gap-2">
+                        {step.where.map((w) => (
+                          <li key={w} className="rounded-full bg-slate-100 px-3 py-1 text-[12.5px] font-medium text-slate-700">{w}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <details className="group mt-4">
+                      <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded text-sm font-semibold text-cyan-700 hover:text-cyan-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600 [&::-webkit-details-marker]:hidden">
+                        More detail
+                        <i aria-hidden="true" className="ri-arrow-down-s-line text-base transition-transform group-open:rotate-180" />
+                      </summary>
+                      <p className="mt-2 text-[14.5px] leading-relaxed text-slate-600">{step.detail}</p>
+                    </details>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Link
+              to="/product-tour"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-900 px-6 py-3 text-[15px] font-semibold text-white transition hover:bg-slate-800"
+            >
+              See it in the product tour
+              <i aria-hidden="true" className="ri-arrow-right-line" />
+            </Link>
+            <button
+              type="button"
+              onClick={onBookDemo}
+              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-6 py-3 text-[15px] font-semibold text-slate-900 transition hover:border-slate-400"
+            >
+              <i aria-hidden="true" className="ri-calendar-event-line text-cyan-700" />
+              Book a demo
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export default function UseCasesPage() {
   useScrollToHash();
-  const [scrollY, setScrollY] = useState(0);
-  const [visibleSections, setVisibleSections] = useState<Set<string>>(new Set());
-
-  useEffect(() => {
-    const handleScroll = () => {
-      setScrollY(window.scrollY);
-
-      const sections = document.querySelectorAll('[data-use-case]');
-      const newVisible = new Set<string>();
-
-      sections.forEach((section) => {
-        const rect = section.getBoundingClientRect();
-        if (rect.top < window.innerHeight * 0.8) {
-          newVisible.add(section.getAttribute('data-use-case') || '');
-        }
-      });
-
-      setVisibleSections(newVisible);
-    };
-
-    handleScroll();
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  const [demoOpen, setDemoOpen] = useState(false);
+  const openDemo = () => setDemoOpen(true);
 
   return (
-    <div className="min-h-screen bg-[#fafafa]">
+    <div className="min-h-screen bg-white">
       <SEOHead
-        title="SigmaSenseAI Industry Use Cases | Six Sigma Solutions by Sector"
-        description="Explore how SigmaSenseAI delivers AI-powered Six Sigma process improvement across manufacturing, healthcare, supply chain, financial services, retail, and technology."
-        keywords="Six Sigma use cases, manufacturing process improvement, healthcare analytics, supply chain optimization, DMAIC by industry"
+        title="Use cases: from early warning to lasting fix | SigmaSenseAI"
+        description={DESCRIPTION}
+        keywords="hospital readmissions reduction, emergency department wait times, manufacturing defect reduction, supply chain on-time delivery, DMAIC, process improvement software"
         canonicalPath="/use-cases"
-        jsonLd={useCasesJsonLd}
+        jsonLd={jsonLd}
       />
       <Navigation />
 
-      {/* Hero Section */}
-      <section className="relative min-h-screen flex items-center justify-center overflow-hidden bg-gradient-to-br from-[#0a0a0f] via-[#111827] to-[#0a0a0f]">
-        {/* Animated Grid Background */}
-        <div className="absolute inset-0 opacity-20">
-          <div 
-            className="absolute inset-0"
-            style={{
-              backgroundImage: `linear-gradient(to right, #00aaff 1px, transparent 1px), linear-gradient(to bottom, #00aaff 1px, transparent 1px)`,
-              backgroundSize: '60px 60px',
-              transform: `translateY(${scrollY * 0.3}px)`
-            }}
-          />
-        </div>
-
-        {/* Floating Orbs */}
-        <div className="absolute inset-0 overflow-hidden">
-          <div 
-            className="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-500/20 rounded-full blur-3xl"
-            style={{ transform: `translate(${scrollY * 0.1}px, ${scrollY * 0.15}px)` }}
-          />
-          <div 
-            className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-cyan-500/20 rounded-full blur-3xl"
-            style={{ transform: `translate(${-scrollY * 0.1}px, ${-scrollY * 0.15}px)` }}
-          />
-        </div>
-
-        <div className="relative z-10 max-w-7xl mx-auto px-6 py-32 text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 backdrop-blur-sm border border-white/10 mb-8 animate-fade-in-up">
-            <i className="ri-lightbulb-flash-line text-[#00aaff] text-lg"></i>
-            <span className="text-sm font-medium text-white/90 tracking-wide">INDUSTRY SOLUTIONS</span>
+      <main>
+        {/* Opening */}
+        <section className="relative isolate overflow-hidden bg-ink-950 pt-32 pb-20 sm:pt-40 sm:pb-24">
+          <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+            <div className="absolute -top-40 left-1/2 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-teal-500/20 blur-[130px] animate-aurora" />
+            <div className="absolute inset-0 bg-grid-dark mask-fade-b opacity-60" />
           </div>
+          <div className="pm-container">
+            <div className="max-w-3xl">
+              <p className="text-[13px] font-semibold text-teal-300/90">Use cases</p>
+              <h1 className="mt-4 text-4xl font-semibold leading-[1.04] tracking-[-0.03em] text-white text-balance sm:text-6xl">
+                Follow one problem from first warning to{' '}
+                <span className="font-serif font-normal italic text-gradient-premium">lasting fix.</span>
+              </h1>
+              <p className="mt-6 max-w-2xl text-lg leading-relaxed text-white/65">
+                Four example scenarios show how SigmaSense works day to day: it notices the problem early, helps you find the cause, runs the fix, and checks that the fix holds.
+              </p>
+            </div>
 
-          <h1 className="text-6xl md:text-7xl lg:text-8xl font-bold text-white mb-8 tracking-tight leading-none animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
-            Engineering Excellence
-            <br />
-            <span className="bg-gradient-to-r from-[#00aaff] to-[#06b6d4] bg-clip-text text-transparent">
-              Across Industries
-            </span>
-          </h1>
-
-          <p className="text-xl md:text-2xl text-white/70 max-w-3xl mx-auto mb-12 leading-relaxed animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
-            Deploy systematic process improvement methodologies tailored to your sector's unique operational challenges and regulatory requirements.
-          </p>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 animate-fade-in-up" style={{ animationDelay: '0.3s' }}>
-            <Link
-              to="/signup"
-              className="px-8 py-4 bg-[#00aaff] text-white font-semibold rounded-lg hover:bg-[#0099ee] transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-blue-500/50 whitespace-nowrap cursor-pointer"
-            >
-              Start Free Trial
-            </Link>
-            <a
-              href="#use-cases"
-              className="px-8 py-4 bg-transparent text-white font-semibold rounded-lg border-2 border-white/20 hover:border-white/40 hover:bg-white/5 transition-all duration-300 whitespace-nowrap cursor-pointer"
-            >
-              Explore Solutions
-            </a>
-          </div>
-
-          {/* Scroll Indicator */}
-          <div className="absolute bottom-12 left-1/2 -translate-x-1/2 animate-bounce">
-            <i className="ri-arrow-down-line text-white/50 text-3xl"></i>
-          </div>
-        </div>
-      </section>
-
-      {/* Use Cases Grid */}
-      <section id="use-cases" className="py-32 bg-[#fafafa]">
-        <div className="max-w-[1600px] mx-auto px-6">
-          <div className="text-center mb-20">
-            <h2 className="text-5xl md:text-6xl font-bold text-[#111] mb-6 tracking-tight">
-              Sector-Specific Solutions
-            </h2>
-            <p className="text-xl text-[#555] max-w-3xl mx-auto leading-relaxed">
-              Precision-engineered methodologies designed for the operational realities of your industry
-            </p>
-          </div>
-
-          <div className="space-y-32">
-            {useCases.map((useCase, index) => (
-              <div
-                key={useCase.id}
-                id={useCase.id}
-                data-use-case={useCase.id}
-                className={`transition-all duration-1000 ${
-                  visibleSections.has(useCase.id)
-                    ? 'opacity-100 translate-y-0'
-                    : 'opacity-0 translate-y-20'
-                }`}
-              >
-                <div className={`grid lg:grid-cols-2 gap-12 items-center ${index % 2 === 1 ? 'lg:flex-row-reverse' : ''}`}>
-                  {/* Image Side */}
-                  <div className={`${index % 2 === 1 ? 'lg:order-2' : ''}`}>
-                    <div className="relative group">
-                      <div className={`absolute inset-0 bg-gradient-to-br ${useCase.gradient} opacity-20 rounded-2xl blur-2xl group-hover:opacity-30 transition-opacity duration-500`} />
-                      <div className="relative overflow-hidden rounded-2xl border border-[#e5e7eb] shadow-2xl">
-                        <img
-                          src={useCase.image}
-                          alt={useCase.title}
-                          className="w-full h-[600px] object-cover object-center transform group-hover:scale-105 transition-transform duration-700"
-                        />
-                        <div className={`absolute inset-0 bg-gradient-to-t ${useCase.gradient} opacity-20`} />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Content Side */}
-                  <div className={`${index % 2 === 1 ? 'lg:order-1' : ''}`}>
-                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#00aaff]/10 border border-[#00aaff]/20 mb-6">
-                      <span className="text-sm font-semibold text-[#00aaff] tracking-wide uppercase">
-                        {useCase.subtitle}
-                      </span>
-                    </div>
-
-                    <h3 className="text-5xl font-bold text-[#111] mb-6 tracking-tight">
-                      {useCase.title}
-                    </h3>
-
-                    <p className="text-lg text-[#555] mb-10 leading-relaxed">
-                      {useCase.description}
-                    </p>
-
-                    {/* KPIs tracked */}
-                    <p className="text-sm font-semibold text-[#111] mb-3">KPIs you can track</p>
-                    <div className="grid grid-cols-2 gap-3 mb-10">
-                      {useCase.metrics.map((metric, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-center gap-3 p-4 bg-white rounded-xl border border-[#e5e7eb]"
-                        >
-                          <div className="w-10 h-10 flex-shrink-0 flex items-center justify-center bg-[#00aaff]/10 rounded-lg">
-                            <i className={`${metric.icon} text-[#00aaff] text-xl`} aria-hidden="true"></i>
-                          </div>
-                          <div className="text-sm text-[#333] font-medium">{metric.label}</div>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Capabilities List */}
-                    <div className="space-y-4">
-                      <h4 className="text-xl font-bold text-[#111] mb-4">Core Capabilities</h4>
-                      {useCase.capabilities.map((capability, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-start gap-3 group"
-                          style={{ animationDelay: `${idx * 0.05}s` }}
-                        >
-                          <div className="w-6 h-6 flex items-center justify-center bg-[#00aaff]/10 rounded-full mt-0.5 group-hover:bg-[#00aaff]/20 transition-colors duration-300">
-                            <i className="ri-check-line text-[#00aaff] text-sm"></i>
-                          </div>
-                          <p className="text-[#555] leading-relaxed flex-1">
-                            {capability}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-
-                    <Link
-                      to="/signup"
-                      className="inline-flex items-center gap-2 mt-8 px-6 py-3 bg-[#111] text-white font-semibold rounded-lg hover:bg-[#00aaff] transition-all duration-300 hover:scale-105 hover:shadow-lg whitespace-nowrap cursor-pointer group"
+            <nav aria-label="Scenarios" className="mt-12">
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {SCENARIOS.map((s) => (
+                  <li key={s.id}>
+                    <a
+                      href={`#${s.id}`}
+                      className="group flex h-full flex-col rounded-2xl border border-white/10 bg-white/[0.04] p-5 transition hover:border-teal-300/40 hover:bg-white/[0.07] focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-300"
                     >
-                      <span>Get Started</span>
-                      <i className="ri-arrow-right-line text-lg group-hover:translate-x-1 transition-transform duration-300"></i>
-                    </Link>
+                      <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-teal-300">
+                        <i aria-hidden="true" className={s.icon} />
+                        {s.industry}
+                      </span>
+                      <span className="mt-2 text-[15px] font-medium leading-snug text-white">{s.title}</span>
+                      <span className="mt-auto pt-4 text-[13px] text-white/50 transition group-hover:text-white/80">
+                        Read the scenario <i aria-hidden="true" className="ri-arrow-down-line" />
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </div>
+        </section>
+
+        {/* How every scenario runs */}
+        <section aria-labelledby="loop-title" className="border-b border-slate-200 bg-slate-50 py-14 sm:py-16">
+          <div className="pm-container">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <h2 id="loop-title" className="text-2xl font-semibold tracking-[-0.02em] text-slate-900">Every scenario runs the same way</h2>
+              <p className="text-[15px] text-slate-600">Agents suggest. People decide: nothing changes until someone approves it.</p>
+            </div>
+            <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {LOOP.map((step, i) => (
+                <li key={step.title} className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-cyan-50 text-cyan-700">
+                      <i aria-hidden="true" className={`${step.icon} text-lg`} />
+                    </span>
+                    <h3 className="font-semibold text-slate-900"><span className="sr-only">Step {i + 1}: </span>{step.title}</h3>
                   </div>
-                </div>
-              </div>
-            ))}
+                  <p className="mt-3 text-[14.5px] leading-relaxed text-slate-600">{step.text}</p>
+                </li>
+              ))}
+            </ol>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Technical Specifications Section */}
-      <section className="py-32 bg-gradient-to-br from-[#0a0a0f] via-[#111827] to-[#0a0a0f] relative overflow-hidden">
-        <div className="absolute inset-0 opacity-10">
-          <div 
-            className="absolute inset-0"
-            style={{
-              backgroundImage: `radial-gradient(circle at 2px 2px, #00aaff 1px, transparent 0)`,
-              backgroundSize: '40px 40px'
-            }}
-          />
-        </div>
+        {SCENARIOS.map((s, i) => (
+          <ScenarioSection key={s.id} scenario={s} index={i} onBookDemo={openDemo} />
+        ))}
 
-        <div className="relative z-10 max-w-7xl mx-auto px-6">
-          <div className="text-center mb-20">
-            <h2 className="text-5xl md:text-6xl font-bold text-white mb-6 tracking-tight">
-              Platform Specifications
+        {/* Other industries */}
+        <section aria-labelledby="also-title" className="border-t border-slate-200 bg-white pm-section">
+          <div className="pm-container">
+            <h2 id="also-title" className="text-2xl font-semibold tracking-[-0.02em] text-slate-900 sm:text-3xl">Also used for</h2>
+            <p className="mt-2 max-w-2xl text-[15px] text-slate-600">The same steps work for any process you can measure.</p>
+            <div className="mt-8 grid gap-4 md:grid-cols-3">
+              {ALSO_USED_FOR.map((item) => (
+                <div key={item.id} id={item.id} className="scroll-mt-24 rounded-2xl border border-slate-200 p-6">
+                  <h3 className="inline-flex items-center gap-2 font-semibold text-slate-900">
+                    <i aria-hidden="true" className={`${item.icon} text-lg text-cyan-700`} />
+                    {item.industry}
+                  </h3>
+                  <p className="mt-3 text-[14.5px] leading-relaxed text-slate-600">{item.text}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Next step */}
+        <section className="bg-white px-4 pb-16 sm:px-6 lg:pb-24">
+          <div className="relative isolate mx-auto max-w-[1240px] overflow-hidden rounded-[32px] bg-ink-950 px-6 py-16 text-center sm:px-12 lg:py-20">
+            <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+              <div className="absolute -top-32 left-1/2 h-[420px] w-[760px] -translate-x-1/2 rounded-full bg-teal-500/20 blur-[130px]" />
+            </div>
+            <h2 className="mx-auto max-w-2xl text-3xl font-semibold leading-[1.1] tracking-[-0.02em] text-white text-balance sm:text-5xl">
+              Try it on your own numbers.
             </h2>
-            <p className="text-xl text-white/70 max-w-3xl mx-auto leading-relaxed">
-              Enterprise-grade infrastructure built for mission-critical operations
+            <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-white/60">
+              Upload a spreadsheet or connect a system, and see the same steps on your own data.
             </p>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-8">
-            {[
-              {
-                icon: 'ri-shield-check-line',
-                title: 'Security & Compliance',
-                specs: ['Per-organization row-level security', 'Encryption in transit and at rest', 'Field-level PHI encryption', 'PHI access and audit logs', '15-minute automatic logoff']
-              },
-              {
-                icon: 'ri-speed-line',
-                title: 'Analytics',
-                specs: ['DMAIC project workspace', 'Regression and hypothesis testing', 'Control charts and forecasting', 'Root cause analysis', 'Real-time metric updates']
-              },
-              {
-                icon: 'ri-plug-line',
-                title: 'Integration',
-                specs: ['REST API with API keys', 'Webhooks', 'File upload (CSV / Excel)', 'ETL pipelines', 'FHIR connector']
-              }
-            ].map((spec, index) => (
-              <div
-                key={index}
-                className="p-8 bg-white/5 backdrop-blur-sm rounded-2xl border border-white/10 hover:border-[#00aaff]/50 hover:bg-white/10 transition-all duration-300 group"
+            <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link
+                to="/auth/signup"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-8 py-4 text-[15px] font-semibold text-ink-950 transition hover:bg-slate-100"
               >
-                <div className="w-16 h-16 flex items-center justify-center bg-[#00aaff]/10 rounded-xl mb-6 group-hover:bg-[#00aaff]/20 transition-colors duration-300">
-                  <i className={`${spec.icon} text-[#00aaff] text-3xl`}></i>
-                </div>
-                <h3 className="text-2xl font-bold text-white mb-6">{spec.title}</h3>
-                <ul className="space-y-3">
-                  {spec.specs.map((item, idx) => (
-                    <li key={idx} className="flex items-center gap-3 text-white/70">
-                      <i className="ri-checkbox-circle-line text-[#00aaff]"></i>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+                Start free trial
+                <i aria-hidden="true" className="ri-arrow-right-line" />
+              </Link>
+              <button
+                type="button"
+                onClick={openDemo}
+                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-8 py-4 text-[15px] font-semibold text-white transition hover:bg-white/[0.08]"
+              >
+                <i aria-hidden="true" className="ri-calendar-event-line text-teal-300" />
+                Book a demo
+              </button>
+            </div>
+            <p className="mt-6 text-[13px] text-white/40">14-day free trial · No credit card · Cancel anytime</p>
           </div>
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="py-32 bg-[#fafafa]">
-        <div className="max-w-5xl mx-auto px-6 text-center">
-          <h2 className="text-5xl md:text-6xl font-bold text-[#111] mb-8 tracking-tight">
-            Ready to Transform
-            <br />
-            Your Operations?
-          </h2>
-          <p className="text-xl text-[#555] mb-12 leading-relaxed max-w-3xl mx-auto">
-            Join industry leaders who trust SigmaSense to drive operational excellence through data-driven process improvement.
-          </p>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
-            <Link
-              to="/signup"
-              className="px-8 py-4 bg-[#00aaff] text-white font-semibold rounded-lg hover:bg-[#0099ee] transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-blue-500/50 whitespace-nowrap cursor-pointer"
-            >
-              Start Free Trial
-            </Link>
-            <Link
-              to="/contact"
-              className="px-8 py-4 bg-transparent text-[#111] font-semibold rounded-lg border-2 border-[#e5e7eb] hover:border-[#00aaff] hover:bg-[#00aaff]/5 transition-all duration-300 whitespace-nowrap cursor-pointer"
-            >
-              Schedule Demo
-            </Link>
-          </div>
-
-        </div>
-      </section>
+        </section>
+      </main>
 
       <Footer />
-
-      <style>{`
-        @keyframes fade-in-up {
-          from {
-            opacity: 0;
-            transform: translateY(30px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        .animate-fade-in-up {
-          animation: fade-in-up 0.8s ease-out forwards;
-        }
-      `}</style>
+      <BookDemoModal isOpen={demoOpen} onClose={() => setDemoOpen(false)} />
     </div>
   );
 }

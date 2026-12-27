@@ -51,7 +51,7 @@ export default function BookDemoModal({ isOpen, onClose }: BookDemoModalProps) {
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto animate-fade-in flex flex-col">
+      <div role="dialog" aria-modal="true" aria-labelledby="book-demo-title" className="relative bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto animate-fade-in flex flex-col">
 
         {/* Header */}
         <div className="sticky top-0 bg-white border-b border-gray-100 px-8 py-5 flex items-center justify-between rounded-t-2xl z-10">
@@ -60,7 +60,7 @@ export default function BookDemoModal({ isOpen, onClose }: BookDemoModalProps) {
               <i className="ri-calendar-schedule-line text-teal-600 text-lg"></i>
             </div>
             <div>
-              <h2 className="text-lg font-bold text-gray-900">Book a Demo</h2>
+              <h2 id="book-demo-title" className="text-lg font-bold text-gray-900">Book a Demo</h2>
               <p className="text-xs text-gray-500">{CALENDLY_URL ? 'Pick a time or send us a message' : 'Tell us about your team and we will set up a time'}</p>
             </div>
           </div>

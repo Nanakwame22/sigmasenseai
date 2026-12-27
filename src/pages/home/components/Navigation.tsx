@@ -119,7 +119,7 @@ export default function Navigation() {
       },
       {
         title: 'Healthcare',
-        description: 'Optimize patient flow and throughput',
+        description: 'Readmissions and emergency department waits',
         icon: 'ri-heart-pulse-line',
         link: '/use-cases#healthcare'
       },
