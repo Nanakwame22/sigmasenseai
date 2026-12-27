@@ -406,6 +406,17 @@ export default function DashboardLayout() {
               <span className="hidden sm:inline">Ask Sigma</span>
             </button>
 
+            {/* Light / dark switch (the account menu also has Light, Dark and System) */}
+            <button
+              type="button"
+              onClick={() => theme.choose(theme.mode === 'dark' ? 'light' : 'dark')}
+              aria-label={theme.mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme.mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="w-9 h-9 flex items-center justify-center rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600"
+            >
+              <i aria-hidden="true" className={`${theme.mode === 'dark' ? 'ri-sun-line' : 'ri-moon-line'} text-lg`}></i>
+            </button>
+
             {/* Notifications */}
             <NotificationDropdown />
 

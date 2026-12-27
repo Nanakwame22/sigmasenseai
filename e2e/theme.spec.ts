@@ -30,6 +30,19 @@ test('the workspace can switch to dark, remembers it, and the website stays ligh
   expect(await isDark(page)).toBe(false);
 });
 
+test('the top-bar button switches between light and dark @phone', async ({ page }) => {
+  const fake = new FakeSupabase();
+  await fake.install(page, { signedIn: true });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/dashboard');
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+  expect(await isDark(page)).toBe(true);
+  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  expect(await isDark(page)).toBe(false);
+});
+
 test('"System" follows the device setting', async ({ page }) => {
   const fake = new FakeSupabase();
   await fake.install(page, { signedIn: true });
