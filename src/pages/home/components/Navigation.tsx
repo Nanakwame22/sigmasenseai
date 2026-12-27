@@ -241,18 +241,8 @@ export default function Navigation() {
     const handleItemClick = (link: string) => {
       setActiveDropdown(null);
       
-      if (link.startsWith('/use-cases#')) {
-        const hash = link.split('#')[1];
-        if (window.REACT_APP_NAVIGATE) {
-          window.REACT_APP_NAVIGATE('/use-cases');
-          setTimeout(() => {
-            const element = document.getElementById(hash);
-            if (element) {
-              element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-          }, 100);
-        }
-      }
+      // The Use Cases page opens and scrolls to the scenario named in the hash.
+      if (link.startsWith('/use-cases#')) window.REACT_APP_NAVIGATE?.(link);
     };
 
     const handleCtaClick = (e: React.MouseEvent<HTMLAnchorElement>, link: string) => {
@@ -492,17 +482,8 @@ export default function Navigation() {
                           <div
                             key={index}
                             onClick={() => {
-                              const hash = item.link.split('#')[1];
-                              if (window.REACT_APP_NAVIGATE) {
-                                window.REACT_APP_NAVIGATE('/use-cases');
-                                setIsMobileMenuOpen(false);
-                                setTimeout(() => {
-                                  const element = document.getElementById(hash);
-                                  if (element) {
-                                    element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                                  }
-                                }, 100);
-                              }
+                              window.REACT_APP_NAVIGATE?.(item.link);
+                              setIsMobileMenuOpen(false);
                             }}
                             className="flex items-start space-x-3 px-4 py-3 hover:bg-gray-50 rounded-lg transition-all duration-200 cursor-pointer"
                           >
