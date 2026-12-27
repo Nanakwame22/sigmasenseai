@@ -214,7 +214,7 @@ function RunRow({ run }: { run: AgentRun }) {
         <span className={`basis-full text-[13px] leading-5 ${run.status === 'failed' ? 'text-red-700' : 'text-gray-600'}`}>{summary}</span>
       </button>
       {open && run.steps?.length > 0 && (
-        <ol className="mt-2 space-y-1 rounded-xl bg-gray-900 p-3 font-mono text-[12px] leading-5 text-gray-300">
+        <ol className="theme-static mt-2 space-y-1 rounded-xl bg-gray-900 p-3 font-mono text-[12px] leading-5 text-gray-300">
           {run.steps.map((s, i) => (
             <li key={i} className="flex gap-2"><span aria-hidden="true" className="text-cyan-400">›</span><span>{s.summary}</span></li>
           ))}
@@ -398,7 +398,7 @@ export default function AgentsPage() {
   return (
     <div className="mx-auto max-w-7xl">
       {/* Command deck */}
-      <section className="agent-deck p-5 sm:p-7" aria-labelledby="agents-title">
+      <section className="theme-static agent-deck p-5 sm:p-7" aria-labelledby="agents-title">
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,620px)] xl:items-center">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-cyan-100" role="status">
@@ -562,7 +562,7 @@ export default function AgentsPage() {
                 )}
               </div>
 
-              <div className="rounded-2xl bg-gray-900 p-5 text-sm text-gray-300">
+              <div className="theme-static rounded-2xl bg-gray-900 p-5 text-sm text-gray-300">
                 <p className="flex items-center gap-2 font-semibold text-white"><i aria-hidden="true" className="ri-shield-check-line text-cyan-300" />You stay in control</p>
                 <p className="mt-2 leading-6">Approved changes run with your own permissions. Automatic actions can be undone for 24 hours.</p>
               </div>
@@ -640,7 +640,7 @@ export default function AgentsPage() {
                       </button>
                     )}
                     {preview?.agent === a.key && (
-                      <div className="mt-4 rounded-xl bg-gray-900 p-3.5 text-xs text-gray-300 ring-1 ring-white/5" role="region" aria-label={`${a.name} preview`}>
+                      <div className="theme-static mt-4 rounded-xl bg-gray-900 p-3.5 text-xs text-gray-300 ring-1 ring-white/5" role="region" aria-label={`${a.name} preview`}>
                         <div className="flex items-start justify-between gap-2">
                           <p className="font-medium text-white">
                             <span className="mr-1.5 rounded bg-cyan-400/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-cyan-300">DRY RUN</span>

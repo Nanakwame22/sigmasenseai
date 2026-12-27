@@ -12,6 +12,7 @@ import { sessionTimeoutMinutes } from '../../services/accountSecurity';
 import { PlanProvider } from '../../contexts/PlanContext';
 import PlanBanner from '../feature/PlanBanner';
 import { AGENT_INBOX_CHANGED, countInbox } from '../../services/agents';
+import { useWorkspaceTheme, type ThemeChoice } from '../../services/theme';
 
 interface Alert {
   id: string;
@@ -159,6 +160,7 @@ export default function DashboardLayout() {
   const navigate = useNavigate();
   const { user, organization, signOut } = useAuth();
   const waiting = useAgentInboxCount(organization?.id ?? null, location.pathname);
+  const theme = useWorkspaceTheme();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   // Below the lg breakpoint the sidebar is an off-canvas drawer.
   const [isCompact, setIsCompact] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches);
@@ -214,13 +216,13 @@ export default function DashboardLayout() {
 
   return (
     <PlanProvider>
-    <div className="flex h-screen bg-[#F8FAFC]">
+    <div className="flex h-screen bg-page">
       {/* ── Dark Premium Sidebar ── */}
       {isCompact && mobileNavOpen && (
         <div
           aria-hidden="true"
           onClick={() => setMobileNavOpen(false)}
-          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px] lg:hidden"
+          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px] lg:hidden"
         />
       )}
       <aside
@@ -237,7 +239,7 @@ export default function DashboardLayout() {
           {expanded && (
             <Link to="/" className="flex items-center gap-3 min-w-0">
               <img src="/favicon.svg" alt="" className="w-8 h-8 shrink-0" />
-              <span className="text-[17px] font-semibold text-[#0B1F29] tracking-tight leading-none truncate">sigmaSense<span className="text-cyan-700">AI</span></span>
+              <span className="text-[17px] font-semibold text-brand-900 tracking-tight leading-none truncate">sigmaSense<span className="text-cyan-700">AI</span></span>
             </Link>
           )}
           {!expanded && (
@@ -381,7 +383,7 @@ export default function DashboardLayout() {
               </div>
             )}
             <div>
-              <h1 className="text-[17px] font-semibold text-[#0B1F29] leading-tight tracking-[-0.01em] truncate">
+              <h1 className="text-[17px] font-semibold text-brand-900 leading-tight tracking-[-0.01em] truncate">
                 {currentItem?.label || 'Dashboard'}
               </h1>
               {isAIM && (
@@ -457,6 +459,26 @@ export default function DashboardLayout() {
                     Billing
                   </Link>
                   <div className="border-t border-border my-2"></div>
+                  <div className="px-4 py-2">
+                    <p id="theme-label" className="mb-1.5 text-xs font-medium text-slate-500">Appearance</p>
+                    <div role="radiogroup" aria-labelledby="theme-label" className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
+                      {([['light', 'Light', 'ri-sun-line'], ['dark', 'Dark', 'ri-moon-line'], ['system', 'System', 'ri-computer-line']] as [ThemeChoice, string, string][]).map(([value, label, icon]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          role="radio"
+                          aria-checked={theme.choice === value}
+                          onClick={() => theme.choose(value)}
+                          className={`flex min-h-[32px] items-center justify-center gap-1 rounded-md text-xs font-medium transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600 ${
+                            theme.choice === value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <i aria-hidden="true" className={icon}></i>{label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="border-t border-border my-2"></div>
                   <button
                     onClick={handleLogout}
                     className="w-full flex items-center px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
@@ -471,7 +493,7 @@ export default function DashboardLayout() {
         </header>
 
         {/* Page Content */}
-        <main id="workspace-main" className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-[#F8FAFC]">
+        <main id="workspace-main" className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-page">
           <PlanBanner />
           {BETA_PATHS.has(location.pathname) && (
             <div role="note" className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

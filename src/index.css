@@ -5,10 +5,10 @@
 
 @layer base {
   * {
-    border-color: #E4E9F0;
+    border-color: rgb(var(--c-line));
   }
   body {
-    @apply bg-[#F8FAFC] text-[#0B1F29] antialiased;
+    @apply bg-page text-brand-900 antialiased;
     font-family: "DM Sans", system-ui, sans-serif;
     font-optical-sizing: auto;
   }
@@ -432,3 +432,28 @@
   text-align: center; font-variant-numeric: tabular-nums; background: #F1F5F9; color: #475569;
 }
 .agent-tab[data-active="true"] .agent-tab__count { background: #0F172A; color: #67E8F9; }
+
+/* ── Workspace dark mode ─────────────────────────────────────────────────────
+   Tailwind colour classes flip on their own (tailwind.config.ts). These are the
+   hand-written styles and third-party pieces that use fixed colours. */
+html.dark .agent-card { background: rgb(var(--c-white)); border-color: rgb(var(--c-slate-200)); box-shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 28px -18px rgba(0,0,0,.6); }
+html.dark .agent-card:hover { border-color: rgb(var(--c-slate-300)); }
+html.dark .agent-card[data-on="true"] { border-color: rgba(34,211,238,.35); }
+html.dark .agent-glyph { background: rgb(var(--c-slate-100)); color: rgb(var(--c-slate-500)); }
+html.dark .agent-label { color: #67E8F9; }
+html.dark .agent-tabs { background: rgba(8,13,20,.86); border-bottom-color: rgb(var(--c-slate-200)); }
+html.dark .agent-tab { color: rgb(var(--c-slate-500)); }
+html.dark .agent-tab:hover, html.dark .agent-tab[data-active="true"] { color: rgb(var(--c-slate-900)); }
+html.dark .agent-tab[data-active="true"] i { color: #22D3EE; }
+html.dark .agent-tab__count { background: rgb(var(--c-slate-100)); color: rgb(var(--c-slate-600)); }
+html.dark .agent-tab[data-active="true"] .agent-tab__count { background: #22D3EE; color: #05070B; }
+
+/* Charts (Recharts sets light greys inline). */
+html.dark .recharts-cartesian-grid line, html.dark .recharts-polar-grid line { stroke: rgb(var(--c-slate-200)); }
+html.dark .recharts-cartesian-axis-line, html.dark .recharts-cartesian-axis-tick-line { stroke: rgb(var(--c-slate-300)); }
+html.dark .recharts-cartesian-axis-tick-value, html.dark .recharts-text, html.dark .recharts-legend-item-text { fill: rgb(var(--c-slate-500)); color: rgb(var(--c-slate-600)) !important; }
+html.dark .recharts-default-tooltip { background: rgb(var(--c-white)) !important; border-color: rgb(var(--c-slate-200)) !important; color: rgb(var(--c-slate-900)); }
+html.dark .recharts-tooltip-label { color: rgb(var(--c-slate-900)) !important; }
+
+/* Shadows read as smudges on dark surfaces; keep them soft and black. */
+html.dark .shadow-sm, html.dark .shadow, html.dark .shadow-md, html.dark .elevation-low, html.dark .surface-elevated { --tw-shadow-color: rgba(0,0,0,.4); }

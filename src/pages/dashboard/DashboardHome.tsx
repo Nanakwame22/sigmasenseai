@@ -106,7 +106,7 @@ export default function DashboardHome() {
             <div className="h-4 w-40 bg-brand-100 rounded mb-6"></div>
             <div className="h-[260px] bg-brand-50 rounded-xl"></div>
           </div>
-          <div className="bg-brand-900 rounded-premium-lg shadow-elevation-4 p-5 h-[340px]">
+          <div className="theme-static bg-brand-900 rounded-premium-lg shadow-elevation-4 p-5 h-[340px]">
             <div className="h-4 w-28 bg-brand-800 rounded mb-4"></div>
             <div className="space-y-3">
               {[...Array(3)].map((_, i) => (
@@ -162,7 +162,7 @@ export default function DashboardHome() {
     <div className="space-y-6 animate-fade-in">
 
       {/* ── Hero Header Strip ── */}
-      <div className="relative bg-[#0B1F29] rounded-2xl overflow-hidden ring-1 ring-black/5 p-5 sm:p-6">
+      <div className="theme-static relative bg-[#0B1F29] rounded-2xl overflow-hidden ring-1 ring-black/5 p-5 sm:p-6">
         {/* Decorative blobs */}
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
@@ -269,7 +269,7 @@ export default function DashboardHome() {
         </div>
 
         {/* AI Alert Panel — 1/3 */}
-        <div className="bg-[#0B1F29] rounded-2xl ring-1 ring-black/5 p-5 flex flex-col relative overflow-hidden">
+        <div className="theme-static bg-[#0B1F29] rounded-2xl ring-1 ring-black/5 p-5 flex flex-col relative overflow-hidden">
 
           <div className="relative z-10 flex flex-col h-full">
             <div className="flex items-center gap-3 mb-4">
@@ -365,7 +365,7 @@ export default function DashboardHome() {
       <div className="bg-white rounded-2xl border border-slate-200 shadow-[0_1px_2px_rgba(15,42,54,0.04)] p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div>
-            <h2 className="text-lg font-semibold text-[#0B1F29] tracking-[-0.01em]">KPI Health Grid</h2>
+            <h2 className="text-lg font-semibold text-brand-900 tracking-[-0.01em]">KPI Health Grid</h2>
             <p className="text-slate-500 text-sm mt-0.5">Real-time status of all tracked metrics vs targets</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">

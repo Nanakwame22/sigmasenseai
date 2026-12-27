@@ -3125,7 +3125,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
 
   return (
     <>
-      <div className="min-h-screen bg-[#F8F9FB]">
+      <div className="min-h-screen bg-slate-50">
         {/* Top Bar - 64px height */}
         <div className="bg-white border-b border-gray-200 sticky top-0 z-20">
           <div className="px-4 sm:px-8 py-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

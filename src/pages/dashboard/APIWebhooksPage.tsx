@@ -417,7 +417,7 @@ export default function APIWebhooksPage() {
               Your system can post readings with an API key. They attach to metrics with the same name (new names become new metrics),
               repeats of the same metric and time are skipped so retries are safe, and alerts, CPI checks and summaries use them on their next run.
             </p>
-            <pre className="mt-4 overflow-x-auto rounded-lg bg-slate-900 p-4 text-xs leading-5 text-slate-100">{`curl -X POST ${ingestUrl} \\
+            <pre className="theme-static mt-4 overflow-x-auto rounded-lg bg-slate-900 p-4 text-xs leading-5 text-slate-100">{`curl -X POST ${ingestUrl} \\
   -H "x-api-key: YOUR_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"readings":[{"metric":"ED Wait Time","value":42,"unit":"min","timestamp":"${new Date().toISOString().slice(0, 16)}:00Z"}]}'`}</pre>
@@ -516,7 +516,7 @@ export default function APIWebhooksPage() {
               <code className="mx-1">X-SigmaSense-Timestamp</code> and <code className="mx-1">X-SigmaSense-Signature</code>.
             </p>
             <p className="mt-2">To check a request came from SigmaSense, compute an HMAC-SHA256 of <code>timestamp + "." + raw body</code> with the webhook's signing secret and compare it with the signature:</p>
-            <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-900 p-4 text-xs leading-5 text-slate-100">{`// Node.js
+            <pre className="theme-static mt-2 overflow-x-auto rounded-lg bg-slate-900 p-4 text-xs leading-5 text-slate-100">{`// Node.js
 const crypto = require('crypto');
 const expected = 'v1=' + crypto.createHmac('sha256', SIGNING_SECRET)
   .update(req.headers['x-sigmasense-timestamp'] + '.' + rawBody).digest('hex');

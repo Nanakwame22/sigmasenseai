@@ -200,13 +200,13 @@ export default function GettingStartedChecklist() {
           <i aria-hidden="true" className="ri-check-double-line text-emerald-600 text-lg"></i>
         </div>
         <div className="flex-1">
-          <h2 className="text-base font-semibold text-[#0B1F29]">Your workspace is ready</h2>
+          <h2 className="text-base font-semibold text-brand-900">Your workspace is ready</h2>
           <p className="text-sm text-slate-500 mt-0.5">Data, metrics, a project and alerts are all in place. Nice work.</p>
         </div>
         <button
           type="button"
           onClick={hide}
-          className="self-start sm:self-auto h-10 px-4 rounded-full border border-slate-200 text-sm font-semibold text-[#0B1F29] hover:bg-slate-50 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500"
+          className="self-start sm:self-auto h-10 px-4 rounded-full border border-slate-200 text-sm font-semibold text-brand-900 hover:bg-slate-50 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500"
         >
           Dismiss
         </button>
@@ -224,7 +224,7 @@ export default function GettingStartedChecklist() {
     >
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 id="getting-started-title" className="text-lg font-semibold text-[#0B1F29] tracking-[-0.01em]">
+          <h2 id="getting-started-title" className="text-lg font-semibold text-brand-900 tracking-[-0.01em]">
             Get your workspace ready
           </h2>
           <p className="text-sm text-slate-500 mt-0.5">
@@ -274,7 +274,7 @@ export default function GettingStartedChecklist() {
                   {step.done && <i className="ri-check-line text-sm"></i>}
                 </span>
                 <div className="min-w-0">
-                  <p className={`text-sm font-semibold ${step.done ? 'text-slate-400 line-through decoration-slate-300' : 'text-[#0B1F29]'}`}>
+                  <p className={`text-sm font-semibold ${step.done ? 'text-slate-400 line-through decoration-slate-300' : 'text-brand-900'}`}>
                     {step.title}
                     <span className="sr-only">{step.done ? ' (done)' : ' (to do)'}</span>
                   </p>
@@ -285,7 +285,7 @@ export default function GettingStartedChecklist() {
               {!step.done && (
                 <div className="flex items-center gap-3 pl-9 sm:pl-0 flex-shrink-0">
                   {step.alt && isNext && (
-                    <Link to={step.alt.to} className="text-sm font-medium text-slate-500 hover:text-[#0B1F29] underline-offset-2 hover:underline">
+                    <Link to={step.alt.to} className="text-sm font-medium text-slate-500 hover:text-brand-900 underline-offset-2 hover:underline">
                       {step.alt.label}
                     </Link>
                   )}
@@ -293,8 +293,8 @@ export default function GettingStartedChecklist() {
                     to={step.to}
                     className={`inline-flex items-center gap-1.5 h-10 px-4 rounded-full text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 ${
                       isNext
-                        ? 'bg-[#0B1F29] text-white hover:bg-[#143340]'
-                        : 'border border-slate-200 text-[#0B1F29] hover:bg-slate-50'
+                        ? 'bg-brand-900 text-white hover:bg-brand-800'
+                        : 'border border-slate-200 text-brand-900 hover:bg-slate-50'
                     }`}
                   >
                     {step.action}
@@ -310,14 +310,14 @@ export default function GettingStartedChecklist() {
       {offerSample && (
         <div className="mt-5 flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl bg-slate-50 border border-slate-200 px-4 py-3.5">
           <p className="flex-1 text-sm text-slate-600">
-            <span className="font-semibold text-[#0B1F29]">Want to look around first?</span> Load a sample emergency
+            <span className="font-semibold text-brand-900">Want to look around first?</span> Load a sample emergency
             department with 30 days of metrics and a DMAIC project. You can remove it in one click.
           </p>
           <button
             type="button"
             onClick={() => runSample('load')}
             disabled={!!sampleBusy}
-            className="self-start sm:self-auto inline-flex items-center gap-1.5 h-10 px-4 rounded-full border border-slate-300 bg-white text-sm font-semibold text-[#0B1F29] hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60 disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500"
+            className="self-start sm:self-auto inline-flex items-center gap-1.5 h-10 px-4 rounded-full border border-slate-300 bg-white text-sm font-semibold text-brand-900 hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60 disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500"
           >
             <i aria-hidden="true" className="ri-flask-line"></i>
             {sampleBusy === 'load' ? 'Loading…' : 'Load sample data'}

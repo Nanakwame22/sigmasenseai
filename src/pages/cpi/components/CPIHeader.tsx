@@ -81,7 +81,7 @@ export default function CPIHeader() {
 
   return (
     <div className="px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">
-      <div className="mx-auto max-w-[1600px] rounded-2xl bg-[#0B1F29] p-5 ring-1 ring-black/5 sm:p-6">
+      <div className="theme-static mx-auto max-w-[1600px] rounded-2xl bg-[#0B1F29] p-5 ring-1 ring-black/5 sm:p-6">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-white">Clinical Process Intelligence</h1>
           <p className="text-sm text-white/65">ED flow, inpatient throughput, lab escalation, staffing and discharge, in one view.</p>

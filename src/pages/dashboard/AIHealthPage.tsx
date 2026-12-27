@@ -167,7 +167,7 @@ export default function AIHealthPage() {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl bg-gradient-to-br from-slate-950 via-[#102638] to-[#0f3d44] p-8 text-white shadow-elevation-3">
+      <section className="theme-static rounded-3xl bg-gradient-to-br from-slate-950 via-[#102638] to-[#0f3d44] p-8 text-white shadow-elevation-3">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-ai-300/30 bg-ai-300/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.28em] text-ai-200">

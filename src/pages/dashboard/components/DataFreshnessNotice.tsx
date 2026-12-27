@@ -56,7 +56,7 @@ export default function DataFreshnessNotice({ freshness }: { freshness: DataFres
         </Link>
         <Link
           to="/dashboard/data-integration"
-          className="h-10 px-4 inline-flex items-center rounded-full bg-[#0B1F29] text-sm font-semibold text-white hover:bg-[#143340] transition-colors whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+          className="h-10 px-4 inline-flex items-center rounded-full bg-brand-900 text-sm font-semibold text-white hover:bg-brand-800 transition-colors whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
         >
           Check data sources
         </Link>
