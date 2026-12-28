@@ -2,7 +2,7 @@ import type { Scenario } from './scenarios';
 
 const W = 320;
 const H = 150;
-const PAD = { top: 14, right: 64, bottom: 14, left: 8 };
+const PAD = { top: 14, right: 82, bottom: 14, left: 8 };
 
 const fmt = (v: number, unit: string) => `${Number.isInteger(v) ? v : v.toFixed(1)}${unit}`;
 

@@ -58,7 +58,20 @@ test('the use cases page has featured stories, search, filters and pages of pict
   await cards.filter({ hasText: 'Critical lab results wait too long to be seen' }).click();
   await expect(page).toHaveURL(/\/use-cases\/lab-results$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Critical lab results wait too long to be seen' })).toBeVisible();
-  await expect(page.locator('main ol > li').filter({ has: page.getByRole('heading', { level: 3 }) })).toHaveCount(4);
+  // The business problem: key numbers, why it was missed, what it costs.
+  await expect(page.locator('#problem-title')).toBeVisible();
+  await expect(page.locator('dl[aria-label^="Key numbers"] dt')).toHaveCount(4);
+  await expect(page.getByRole('heading', { name: 'Why nobody acted yet' })).toBeVisible();
+  await expect(page.locator('#problem').getByRole('heading', { name: 'What it costs if nothing changes' })).toBeVisible();
+  await expect(page.locator('#problem ul.grid > li')).toHaveCount(3);
+  // The solution: four steps, each with its own visual.
+  await expect(page.locator('#solution li[id^="step-"]')).toHaveCount(4);
+  await expect(page.locator('#step-2 figure')).toContainText('What’s driving it');
+  await expect(page.locator('#step-3 figure')).toContainText('Action plan');
+  await expect(page.locator('#step-4 svg[role="img"]')).toHaveAttribute('aria-label', /before and after the fix/);
+  // The result and the tools used.
+  await expect(page.locator('#result')).toContainText('From first warning to result');
+  await expect(page.getByRole('heading', { level: 2, name: 'SigmaSense tools used here' })).toBeVisible();
 
   // Next goes to the following scenario; the breadcrumb leads back to the list.
   await page.getByRole('navigation', { name: 'More scenarios' }).getByRole('link', { name: /Next/ }).click();

@@ -1,0 +1,679 @@
+/**
+ * The longer write-up behind each example scenario: what the problem costs,
+ * why nobody acted yet, the causes the team found, the plan they ran and the
+ * result. Kept apart from scenarios.ts so the cards stay light.
+ *
+ * Every figure here is an illustration for an imagined organisation, not a
+ * customer result. The page says so next to the numbers.
+ */
+
+export interface ScenarioDetail {
+  /** The setting and scale, after the one-paragraph problem. */
+  context: string;
+  /** Why the usual reports and alerts didn't catch it. */
+  whyMissed: string;
+  /** Who feels the problem. */
+  affects: string[];
+  /** What the problem costs if nothing changes. */
+  impact: { icon: string; value: string; label: string }[];
+  /** Causes found in step 2, as a share of cases (%), largest first. */
+  causes: { name: string; share: number }[];
+  /** The changes made in step 3. */
+  actions: { task: string; owner: string; week: string }[];
+  /** Where the metric settled once the fix was in place. */
+  result: { value: number; weeks: number; wins: string[] };
+}
+
+export const DETAILS: Record<string, ScenarioDetail> = {
+  readmissions: {
+    context:
+      'The cardiology service discharges about 140 heart-failure patients a month. One in five comes back within 30 days, often through the emergency department, and each return is a longer, costlier stay than the first.',
+    whyMissed:
+      'The monthly quality report compares the rate with the 20% penalty line. At 19.4% it still shows green, so the slow climb looks like normal variation until the month it tips over.',
+    affects: ['Patients and families', 'Cardiology ward nurses', 'Emergency department', 'Finance and quality'],
+    impact: [
+      { icon: 'ri-money-dollar-circle-line', value: '$1.4M', label: 'a year in penalties at risk if the rate passes 20%' },
+      { icon: 'ri-hotel-bed-line', value: '27', label: 'extra readmissions a month at the current rate' },
+      { icon: 'ri-time-line', value: '5.6 days', label: 'average length of each return stay' },
+    ],
+    causes: [
+      { name: 'Medicines not reviewed with the patient at discharge', share: 41 },
+      { name: 'No follow-up call within 48 hours', share: 29 },
+      { name: 'Clinic appointment more than 14 days away', share: 17 },
+      { name: 'Other', share: 13 },
+    ],
+    actions: [
+      { task: 'Pharmacist reviews medicines with every patient before discharge', owner: 'Pharmacy lead', week: 'Week 2' },
+      { task: 'Nurse calls each patient within 48 hours of going home', owner: 'Ward manager', week: 'Week 3' },
+      { task: 'Book a clinic slot within 7 days before the patient leaves', owner: 'Clinic coordinator', week: 'Week 4' },
+      { task: 'Add the discharge checklist to the SOP library', owner: 'Quality lead', week: 'Week 5' },
+    ],
+    result: {
+      value: 15.6,
+      weeks: 10,
+      wins: ['Back under the 20% penalty line with room to spare', 'Every discharge now gets a medicines review', 'Gain held through six months of watching'],
+    },
+  },
+  'emergency-department': {
+    context:
+      'The department sees about 260 patients a day, with a peak between 6 and 10 pm. Evening staff change over at 7 pm, right in the middle of the rush.',
+    whyMissed:
+      'The daily average mixes quiet mornings with busy evenings, so the full-day figure looks fine. Only the evening waits are drifting, and nobody looks at them on their own.',
+    affects: ['Patients waiting to be seen', 'Triage nurses', 'Emergency doctors', 'Hospital managers'],
+    impact: [
+      { icon: 'ri-walk-line', value: '6%', label: 'of evening patients leave without being seen on bad nights' },
+      { icon: 'ri-emotion-unhappy-line', value: '3×', label: 'more complaints on nights the wait passes 40 minutes' },
+      { icon: 'ri-alarm-warning-line', value: '45 min', label: 'limit the department is heading for within two weeks' },
+    ],
+    causes: [
+      { name: 'Too few triage staff at the 7 pm shift change', share: 46 },
+      { name: 'Beds not freed quickly on the wards', share: 24 },
+      { name: 'Slow handover between shifts', share: 18 },
+      { name: 'Other', share: 12 },
+    ],
+    actions: [
+      { task: 'Stagger the evening shift so half the team starts at 5 pm', owner: 'Nursing manager', week: 'Week 1' },
+      { task: 'Add a rapid-triage nurse from 6 to 10 pm', owner: 'ED lead', week: 'Week 1' },
+      { task: 'Write the new triage steps up as a standard procedure', owner: 'Charge nurse', week: 'Week 2' },
+      { task: 'Compare waits before and after with a hypothesis test', owner: 'Quality analyst', week: 'Week 4' },
+    ],
+    result: {
+      value: 27,
+      weeks: 5,
+      wins: ['Evening waits back under the 30-minute target', 'Fewer people leaving without being seen', 'Fixed with a one-week Kaizen, not a long project'],
+    },
+  },
+  'packaging-defects': {
+    context:
+      'The line fills and seals about 48,000 units a shift. Defective packs are pulled at the end of the line, but some reach customers as leaking or split packs.',
+    whyMissed:
+      'The line’s alarm only fires at 2.5%. A jump to 2.1% stays below it, so without a control chart the change would look like a slightly worse day.',
+    affects: ['Line operators', 'Quality team', 'Customers', 'Purchasing'],
+    impact: [
+      { icon: 'ri-delete-bin-line', value: '430', label: 'extra scrapped units every shift' },
+      { icon: 'ri-money-dollar-circle-line', value: '$18K', label: 'a week in scrap and rework' },
+      { icon: 'ri-customer-service-line', value: '2.4×', label: 'more customer complaints about leaking packs' },
+    ],
+    causes: [
+      { name: 'New supplier’s film seals poorly at current settings', share: 58 },
+      { name: 'Sealing temperature drifting on one head', share: 21 },
+      { name: 'Operator changeover steps skipped', share: 11 },
+      { name: 'Other', share: 10 },
+    ],
+    actions: [
+      { task: 'Check each incoming film batch against the spec', owner: 'Goods-in inspector', week: 'Week 1' },
+      { task: 'Adjust sealing temperature and dwell time for the new film', owner: 'Process engineer', week: 'Week 2' },
+      { task: 'Add the sealing check to the changeover SOP', owner: 'Shift supervisor', week: 'Week 2' },
+      { task: 'Agree a film specification with the supplier', owner: 'Purchasing', week: 'Week 4' },
+    ],
+    result: {
+      value: 1.0,
+      weeks: 4,
+      wins: ['Defects back to normal within a month', 'Supplier now meets an agreed film spec', 'Control chart catches the next jump on day one'],
+    },
+  },
+  'on-time-delivery': {
+    context:
+      'The distributor relies on 40 suppliers across three regional sites. Late inbound stock turns straight into late orders for its own customers.',
+    whyMissed:
+      'The overall figure hides that two suppliers cause most of the lateness. And one supplier’s data feed had stopped, so part of the picture was a week out of date.',
+    affects: ['Customers waiting on orders', 'Buyers', 'Warehouse planners', 'Supplier managers'],
+    impact: [
+      { icon: 'ri-truck-line', value: '1 in 13', label: 'orders now arrive late' },
+      { icon: 'ri-money-dollar-circle-line', value: '$62K', label: 'a month in expedited freight' },
+      { icon: 'ri-file-warning-line', value: '2', label: 'key customer contracts with late-delivery penalties' },
+    ],
+    causes: [
+      { name: 'Two suppliers missing agreed lead times', share: 52 },
+      { name: 'Lead times in the system out of date', share: 23 },
+      { name: 'Stale data from a stopped supplier feed', share: 14 },
+      { name: 'Other', share: 11 },
+    ],
+    actions: [
+      { task: 'Agree realistic lead times with the two suppliers', owner: 'Supplier manager', week: 'Week 2' },
+      { task: 'Start a weekly review call with each of them', owner: 'Buyer', week: 'Week 2' },
+      { task: 'Reconnect the stopped data feed and add a freshness check', owner: 'Data team', week: 'Week 1' },
+      { task: 'Move some volume to a backup supplier', owner: 'Procurement lead', week: 'Week 5' },
+    ],
+    result: {
+      value: 95.3,
+      weeks: 9,
+      wins: ['On-time delivery back above the 95% target', 'The Data steward agent now flags stale feeds', 'Expedited freight spend cut by more than half'],
+    },
+  },
+  infections: {
+    context:
+      'The 24-bed intensive care unit has about 4,500 central-line days a year. Each infection means a sicker patient, a longer stay and a report to the regulator.',
+    whyMissed:
+      'Infections are rare, so the rate jumps around from week to week. Three high weeks in a row look like bad luck unless someone tests whether the level has truly shifted.',
+    affects: ['Critically ill patients', 'ICU nurses', 'Infection prevention team', 'Hospital board'],
+    impact: [
+      { icon: 'ri-virus-line', value: '3', label: 'extra infections a quarter at the current level' },
+      { icon: 'ri-money-dollar-circle-line', value: '$46K', label: 'extra cost of care for each infection' },
+      { icon: 'ri-government-line', value: 'Public', label: 'rates are reported to the regulator' },
+    ],
+    causes: [
+      { name: 'Line-care checklist skipped on night shifts', share: 54 },
+      { name: 'Dressing changes overdue', share: 22 },
+      { name: 'New staff not yet trained on the bundle', share: 15 },
+      { name: 'Other', share: 9 },
+    ],
+    actions: [
+      { task: 'Bring in a standard line-care bundle on every shift', owner: 'ICU nurse educator', week: 'Week 2' },
+      { task: 'Name a night-shift line-care champion', owner: 'ICU manager', week: 'Week 2' },
+      { task: 'Train new starters on the bundle in their first week', owner: 'Nurse educator', week: 'Week 3' },
+      { task: 'Audit checklist completion weekly', owner: 'Infection prevention', week: 'Week 4' },
+    ],
+    result: {
+      value: 0.8,
+      weeks: 12,
+      wins: ['Rate back to its usual level within a quarter', 'Checklist completion above 95% on every shift', 'Weekly audit runs from the same data'],
+    },
+  },
+  'lab-results': {
+    context:
+      'The laboratory phones or messages about 90 critical results a day. Each one, such as a dangerously low potassium level, needs a clinician to act quickly.',
+    whyMissed:
+      'Most results are still acknowledged in time, so the weekly figure only dips a little. The misses hide at handover and weekends, which the average smooths away.',
+    affects: ['Patients with critical results', 'Doctors on call', 'Laboratory staff', 'Patient safety team'],
+    impact: [
+      { icon: 'ri-alarm-warning-line', value: '35', label: 'critical results a week acknowledged late' },
+      { icon: 'ri-shield-cross-line', value: 'Safety', label: 'risk: delayed treatment for the sickest patients' },
+      { icon: 'ri-file-list-3-line', value: 'Audit', label: 'finding if the rate drops below 95%' },
+    ],
+    causes: [
+      { name: 'Results sent to a shared inbox nobody owns at handover', share: 49 },
+      { name: 'Weekend cover not set up in the system', share: 27 },
+      { name: 'Wrong contact number on file', share: 13 },
+      { name: 'Other', share: 11 },
+    ],
+    actions: [
+      { task: 'Route each critical result to a named clinician', owner: 'Lab manager', week: 'Week 1' },
+      { task: 'Alert a backup clinician after 15 minutes with no response', owner: 'IT systems lead', week: 'Week 2' },
+      { task: 'Set up weekend cover rotas in the system', owner: 'Medical rota team', week: 'Week 2' },
+      { task: 'Write the handover steps up as a standard procedure', owner: 'Patient safety lead', week: 'Week 3' },
+    ],
+    result: {
+      value: 98.7,
+      weeks: 4,
+      wins: ['Above the 98% target again', 'Every critical result has a named owner', 'Weekend misses almost gone'],
+    },
+  },
+  'surgery-starts': {
+    context:
+      'The hospital runs 12 operating theatres. A first case that starts 20 minutes late pushes back every operation after it, and the last one is often cancelled.',
+    whyMissed:
+      'Each late start has its own excuse, such as a late porter or a missing form. Looking case by case, nobody sees that the overall rate has fallen for six weeks.',
+    affects: ['Patients waiting for surgery', 'Surgeons and anaesthetists', 'Theatre nurses', 'Waiting list managers'],
+    impact: [
+      { icon: 'ri-calendar-close-line', value: '9', label: 'operations cancelled a week because lists overrun' },
+      { icon: 'ri-money-dollar-circle-line', value: '$2,300', label: 'cost of each hour of idle theatre time' },
+      { icon: 'ri-hourglass-line', value: '+3 weeks', label: 'added to the waiting list this quarter' },
+    ],
+    causes: [
+      { name: 'Patient arrives late from the ward', share: 38 },
+      { name: 'Consent form missing or unsigned', share: 27 },
+      { name: 'Surgeon or anaesthetist not ready', share: 19 },
+      { name: 'Equipment not set up', share: 9 },
+      { name: 'Other', share: 7 },
+    ],
+    actions: [
+      { task: 'Phone each patient the evening before surgery', owner: 'Pre-op nurse', week: 'Week 1' },
+      { task: 'Check consent is signed the day before', owner: 'Ward clerk', week: 'Week 1' },
+      { task: 'Send the porter for the first patient at 7:30', owner: 'Theatre coordinator', week: 'Week 2' },
+      { task: 'Publish the pre-op checklist in the SOP Builder', owner: 'Theatre manager', week: 'Week 2' },
+    ],
+    result: {
+      value: 86,
+      weeks: 6,
+      wins: ['On-time first starts above the 85% target', 'Fewer cancellations at the end of the day', 'Same checklist used on every ward'],
+    },
+  },
+  'patient-falls': {
+    context:
+      'The hospital has 420 inpatient beds, and about a third of patients are over 75. A fall can mean a broken hip, a longer stay and a formal investigation.',
+    whyMissed:
+      'Falls are reported one at a time as incidents. Each is investigated, but the monthly rate is only reviewed at a committee that meets every quarter.',
+    affects: ['Older patients', 'Night nurses', 'Families', 'Patient safety team'],
+    impact: [
+      { icon: 'ri-first-aid-kit-line', value: '11', label: 'falls a month at the current rate' },
+      { icon: 'ri-hotel-bed-line', value: '+8 days', label: 'added to the stay after a fall with injury' },
+      { icon: 'ri-money-dollar-circle-line', value: '$14K', label: 'average cost of a fall with injury' },
+    ],
+    causes: [
+      { name: 'Getting up alone at night to use the bathroom', share: 44 },
+      { name: 'New medicines causing dizziness', share: 21 },
+      { name: 'Call bell out of reach', share: 17 },
+      { name: 'Other', share: 18 },
+    ],
+    actions: [
+      { task: 'Hourly rounding from midnight to 6 am', owner: 'Night sister', week: 'Week 2' },
+      { task: 'Bed alarms for patients flagged as high risk', owner: 'Ward managers', week: 'Week 3' },
+      { task: 'Pharmacist review of medicines that cause dizziness', owner: 'Ward pharmacist', week: 'Week 4' },
+      { task: 'Write the rounding routine up as a standard procedure', owner: 'Patient safety lead', week: 'Week 5' },
+    ],
+    result: {
+      value: 2.4,
+      weeks: 12,
+      wins: ['Falls back to their usual level', 'Night falls down by more than half', 'High-risk patients flagged on admission'],
+    },
+  },
+  downtime: {
+    context:
+      'The plant runs three bottling lines around the clock. Every hour a line stands still costs about 36,000 bottles of output.',
+    whyMissed:
+      'Stoppages are logged by shift, and each one is short. Added up over a week the hours are climbing, but nobody adds them up until the monthly review.',
+    affects: ['Line operators', 'Maintenance engineers', 'Production planners', 'Customers waiting on orders'],
+    impact: [
+      { icon: 'ri-time-line', value: '2.4 h', label: 'extra lost production a week' },
+      { icon: 'ri-money-dollar-circle-line', value: '$21K', label: 'a week in lost output and overtime' },
+      { icon: 'ri-truck-line', value: '3', label: 'customer orders delayed last month' },
+    ],
+    causes: [
+      { name: 'Filler service interval stretched to save time', share: 51 },
+      { name: 'Worn parts not replaced at service', share: 22 },
+      { name: 'Slow changeovers between products', share: 16 },
+      { name: 'Other', share: 11 },
+    ],
+    actions: [
+      { task: 'Restore the original filler service interval', owner: 'Maintenance manager', week: 'Week 1' },
+      { task: 'Add a weekly 20-minute check on the filler', owner: 'Maintenance technician', week: 'Week 2' },
+      { task: 'Keep a stock of the parts that wear fastest', owner: 'Stores', week: 'Week 3' },
+      { task: 'Track downtime per machine on the dashboard', owner: 'Production manager', week: 'Week 3' },
+    ],
+    result: {
+      value: 3.7,
+      weeks: 8,
+      wins: ['Downtime back under the 4-hour target', 'No more long unplanned stops on the filler', 'Service plan written into the control plan'],
+    },
+  },
+  'first-pass-yield': {
+    context:
+      'The plant welds about 1,800 steel frames a week across six welding cells and two shifts. A frame that fails inspection goes back for grinding and re-welding.',
+    whyMissed:
+      'Yield is reported as a weekly total for the whole plant. The night shift’s lower yield is diluted by the day shift, so the drop looks small.',
+    affects: ['Welders', 'Inspectors', 'Production planners', 'Customers waiting on frames'],
+    impact: [
+      { icon: 'ri-tools-line', value: '45', label: 'extra frames reworked every week' },
+      { icon: 'ri-money-dollar-circle-line', value: '$9K', label: 'a week in rework labour' },
+      { icon: 'ri-calendar-close-line', value: '2 days', label: 'added to lead time on busy weeks' },
+    ],
+    causes: [
+      { name: 'Wire feed settings drift as machines warm up', share: 47 },
+      { name: 'Worn contact tips not changed', share: 24 },
+      { name: 'Parts badly fitted before welding', share: 18 },
+      { name: 'Other', share: 11 },
+    ],
+    actions: [
+      { task: 'Check welder settings at the start of every shift', owner: 'Cell leaders', week: 'Week 1' },
+      { task: 'Fit a simple gauge to each machine', owner: 'Maintenance', week: 'Week 1' },
+      { task: 'Change contact tips on a fixed schedule', owner: 'Welders', week: 'Week 2' },
+      { task: 'Add both checks to the shift-start SOP', owner: 'Production engineer', week: 'Week 2' },
+    ],
+    result: {
+      value: 96.4,
+      weeks: 5,
+      wins: ['First-pass yield above the 96% target', 'Night shift now matches days', 'Rework hours cut by two thirds'],
+    },
+  },
+  inventory: {
+    context:
+      'The wholesaler stocks about 12,000 products across two warehouses. Around 300 fast-moving items make up most of the orders.',
+    whyMissed:
+      'Reorder points were set a year ago and are reviewed once a year. Demand for the top items has grown since, but the system keeps ordering for last year’s volumes.',
+    affects: ['Customers whose orders are short', 'Buyers', 'Warehouse teams', 'Sales reps'],
+    impact: [
+      { icon: 'ri-shopping-cart-line', value: '1 in 30', label: 'order lines now go out short' },
+      { icon: 'ri-money-dollar-circle-line', value: '$85K', label: 'a month in lost or delayed sales' },
+      { icon: 'ri-user-unfollow-line', value: '4', label: 'regular customers asking for credit notes' },
+    ],
+    causes: [
+      { name: 'Reorder points too low for current demand', share: 53 },
+      { name: 'Supplier lead times longer than recorded', share: 22 },
+      { name: 'Stock counts wrong in the system', share: 14 },
+      { name: 'Other', share: 11 },
+    ],
+    actions: [
+      { task: 'Reset reorder points for the top 300 items from the forecast', owner: 'Inventory planner', week: 'Week 2' },
+      { task: 'Update supplier lead times in the system', owner: 'Buyers', week: 'Week 2' },
+      { task: 'Cycle-count the top items every week', owner: 'Warehouse manager', week: 'Week 3' },
+      { task: 'Hold a monthly forecast review', owner: 'Supply chain lead', week: 'Week 4' },
+    ],
+    result: {
+      value: 98.3,
+      weeks: 8,
+      wins: ['Fill rate back above the 98% target', 'Safety stock set from a forecast, not a guess', 'Extra stock cost kept within budget'],
+    },
+  },
+  'warehouse-picking': {
+    context:
+      'The warehouse picks about 26,000 order lines a day. A wrong item means a return, a re-ship and an unhappy customer.',
+    whyMissed:
+      'Mistakes are recorded as returns days later, often by a different team. Nobody links them back to where the item was stored.',
+    affects: ['Customers', 'Pickers', 'Returns team', 'Customer service'],
+    impact: [
+      { icon: 'ri-arrow-go-back-line', value: '110', label: 'wrong items shipped every day' },
+      { icon: 'ri-money-dollar-circle-line', value: '$24', label: 'cost of each return and re-ship' },
+      { icon: 'ri-emotion-unhappy-line', value: '+40%', label: 'complaints since the new range arrived' },
+    ],
+    causes: [
+      { name: 'Look-alike products stored side by side', share: 55 },
+      { name: 'Labels hard to read on new shelving', share: 19 },
+      { name: 'New pickers not yet trained', share: 15 },
+      { name: 'Other', share: 11 },
+    ],
+    actions: [
+      { task: 'Move look-alike products at least one bay apart', owner: 'Warehouse supervisor', week: 'Week 1' },
+      { task: 'Print larger labels with product photos', owner: 'Operations lead', week: 'Week 2' },
+      { task: 'Add a scan check for look-alike items', owner: 'Systems analyst', week: 'Week 3' },
+      { task: 'Write a slotting rule for new products', owner: 'Inventory manager', week: 'Week 3' },
+    ],
+    result: {
+      value: 1.8,
+      weeks: 6,
+      wins: ['Wrong picks back under the target', 'New products slotted correctly from day one', 'Returns cost down by more than half'],
+    },
+  },
+  'loan-processing': {
+    context:
+      'The lender receives about 1,900 personal loan applications a month through branches and online. Each day of delay raises the chance an applicant goes elsewhere.',
+    whyMissed:
+      'Applications that bounce back for missing documents restart the clock quietly. The report shows only the final decision time, not how many times a case went round.',
+    affects: ['Applicants', 'Loan officers', 'Branch staff', 'Compliance team'],
+    impact: [
+      { icon: 'ri-user-unfollow-line', value: '12%', label: 'of applicants drop out when decisions take over 4 days' },
+      { icon: 'ri-money-dollar-circle-line', value: '$310K', label: 'a month in lost interest income' },
+      { icon: 'ri-scales-3-line', value: 'Breach', label: 'of the service promise at 5 days' },
+    ],
+    causes: [
+      { name: 'Applications missing documents bounce back', share: 48 },
+      { name: 'Income checks waiting in a queue', share: 24 },
+      { name: 'Manual re-keying between systems', share: 16 },
+      { name: 'Other', share: 12 },
+    ],
+    actions: [
+      { task: 'Add a document checklist at the start of every application', owner: 'Operations manager', week: 'Week 2' },
+      { task: 'Same-day call for any missing item', owner: 'Loan officers', week: 'Week 3' },
+      { task: 'Make the checklist a standard procedure', owner: 'Process lead', week: 'Week 3' },
+      { task: 'Report rework counts on the scorecard', owner: 'MI analyst', week: 'Week 4' },
+    ],
+    result: {
+      value: 2.9,
+      weeks: 9,
+      wins: ['Decisions back within the 3-day promise', 'Bounced applications cut by two thirds', 'Full audit trail for compliance'],
+    },
+  },
+  'invoice-processing': {
+    context:
+      'The finance team pays about 6,500 supplier invoices a month. Many contracts allow 30 days, after which suppliers can charge late fees.',
+    whyMissed:
+      'Invoices waiting for approval sit in managers’ inboxes, outside the finance system. Finance only sees the delay when the invoice finally comes back.',
+    affects: ['Suppliers', 'Accounts payable team', 'Budget-holding managers', 'Finance director'],
+    impact: [
+      { icon: 'ri-money-dollar-circle-line', value: '$12K', label: 'a month in late-payment fees' },
+      { icon: 'ri-percent-line', value: '$40K', label: 'a quarter in early-payment discounts missed' },
+      { icon: 'ri-shake-hands-line', value: '3', label: 'suppliers threatening to put the account on hold' },
+    ],
+    causes: [
+      { name: 'Waiting for a manager to approve', share: 51 },
+      { name: 'Missing purchase order number', share: 23 },
+      { name: 'Price differs from the order', share: 15 },
+      { name: 'Other', share: 11 },
+    ],
+    actions: [
+      { task: 'Automation rule: create a task when an invoice waits 5 days', owner: 'AP team lead', week: 'Week 1' },
+      { task: 'Raise the approval limit for invoices under $2,000', owner: 'Finance director', week: 'Week 2' },
+      { task: 'Data Quality check for missing PO numbers on arrival', owner: 'Finance systems', week: 'Week 2' },
+      { task: 'Tell suppliers how to quote PO numbers', owner: 'Procurement', week: 'Week 3' },
+    ],
+    result: {
+      value: 19,
+      weeks: 7,
+      wins: ['Back under the 20-day target', 'Late fees almost gone', 'Early-payment discounts captured again'],
+    },
+  },
+  'store-layout': {
+    context:
+      'The retailer has 80 stores and moved 40 of them to a new layout last month. The plan is to change the other 40 next quarter.',
+    whyMissed:
+      'Sales often dip after a change while shoppers get used to it. The team was ready to wait it out, with no way to tell a settling-in dip from a real problem.',
+    affects: ['Shoppers', 'Store managers', 'Merchandising team', 'Regional directors'],
+    impact: [
+      { icon: 'ri-shopping-bag-line', value: '−15%', label: 'fewer visitors buying in changed stores' },
+      { icon: 'ri-money-dollar-circle-line', value: '$540K', label: 'a month in lost sales across 40 stores' },
+      { icon: 'ri-store-2-line', value: '40', label: 'more stores due to change next quarter' },
+    ],
+    causes: [
+      { name: 'Best-selling section moved away from the entrance', share: 57 },
+      { name: 'New signs hard to follow', share: 21 },
+      { name: 'Checkout queue blocks an aisle', share: 12 },
+      { name: 'Other', share: 10 },
+    ],
+    actions: [
+      { task: 'Move the best-selling section back near the entrance', owner: 'Merchandising lead', week: 'Week 1' },
+      { task: 'Replace the confusing signs', owner: 'Store design', week: 'Week 2' },
+      { task: 'Re-test changed against unchanged stores', owner: 'Insights analyst', week: 'Week 4' },
+      { task: 'Update the layout plan before the next 40 stores', owner: 'Retail operations', week: 'Week 5' },
+    ],
+    result: {
+      value: 3.5,
+      weeks: 6,
+      wins: ['Conversion back to target in changed stores', 'Layout fixed before it reached 40 more stores', 'Decision backed by a proper A/B test'],
+    },
+  },
+  'online-returns': {
+    context:
+      'The shop ships about 40,000 orders a month. Free returns are part of the offer, but each one costs postage, handling and often a discounted resale.',
+    whyMissed:
+      'Returns are expected to rise in busy seasons, so a higher rate looked normal. The reasons are free-text comments that nobody had time to read.',
+    affects: ['Shoppers', 'Returns warehouse', 'Buyers and merchandisers', 'Finance'],
+    impact: [
+      { icon: 'ri-arrow-go-back-line', value: '1,800', label: 'extra returns a month' },
+      { icon: 'ri-money-dollar-circle-line', value: '$11', label: 'average cost of each return' },
+      { icon: 'ri-leaf-line', value: '9 t', label: 'extra packaging and transport a year' },
+    ],
+    causes: [
+      { name: 'One brand’s size chart doesn’t match its cut', share: 46 },
+      { name: 'Colour looks different from the photo', share: 22 },
+      { name: 'Ordered several sizes to try on', share: 19 },
+      { name: 'Other', share: 13 },
+    ],
+    actions: [
+      { task: 'Update the size chart for half the brand’s products', owner: 'Product content lead', week: 'Week 1' },
+      { task: 'Test returns on changed against unchanged products', owner: 'Insights analyst', week: 'Week 4' },
+      { task: 'Roll the new chart out to the rest of the brand', owner: 'Ecommerce manager', week: 'Week 5' },
+      { task: 'Retake photos for the worst colour mismatches', owner: 'Studio', week: 'Week 6' },
+    ],
+    result: {
+      value: 18.4,
+      weeks: 8,
+      wins: ['Returns back near the 18% target', 'Size returns for the brand halved', 'Fix proven on half the range first'],
+    },
+  },
+  'release-errors': {
+    context:
+      'The company’s API handles about 3 million requests an hour for its customers’ apps. It ships a new release most days.',
+    whyMissed:
+      'Alerts fire only at 2% errors. A jump to 1.4% is serious for customers but below that line, so on-call would not have been paged.',
+    affects: ['Customers’ end users', 'On-call engineers', 'Support team', 'Account managers'],
+    impact: [
+      { icon: 'ri-error-warning-line', value: '27K', label: 'failed requests an hour' },
+      { icon: 'ri-customer-service-2-line', value: '60+', label: 'support tickets in the first hour' },
+      { icon: 'ri-file-shield-line', value: '99.9%', label: 'uptime promise in customer contracts' },
+    ],
+    causes: [
+      { name: 'One changed endpoint rejecting valid requests', share: 72 },
+      { name: 'Timeouts from a slower database query', share: 16 },
+      { name: 'Other', share: 12 },
+    ],
+    actions: [
+      { task: 'Roll back the change to the failing endpoint', owner: 'On-call engineer', week: 'Hour 1' },
+      { task: 'Add a test for the failing case', owner: 'API team', week: 'Day 1' },
+      { task: 'Speed up the slow query', owner: 'Database engineer', week: 'Week 1' },
+      { task: 'Send control-chart alerts to the team’s Slack channel', owner: 'Platform lead', week: 'Week 1' },
+    ],
+    result: {
+      value: 0.4,
+      weeks: 1,
+      wins: ['Caught within the hour, not the next morning', 'Error rate back to normal the same day', 'Unusual releases now flagged automatically'],
+    },
+  },
+  'checkout-speed': {
+    context:
+      'The shop takes about 9,000 orders a day, almost all on phones. Slow checkouts on mobile data are where most shoppers give up.',
+    whyMissed:
+      'Each release added a tenth of a second or so. No single release looked bad, and the alert only fires at 3 seconds.',
+    affects: ['Shoppers on mobile', 'Web developers', 'Marketing team', 'Ecommerce director'],
+    impact: [
+      { icon: 'ri-shopping-cart-line', value: '−7%', label: 'conversion for every extra second at checkout' },
+      { icon: 'ri-money-dollar-circle-line', value: '$190K', label: 'a month in abandoned baskets' },
+      { icon: 'ri-smartphone-line', value: '82%', label: 'of checkouts happen on phones' },
+    ],
+    causes: [
+      { name: 'Unused tracking scripts loading on checkout', share: 44 },
+      { name: 'Large uncompressed images', share: 31 },
+      { name: 'Extra API calls added for a new feature', share: 15 },
+      { name: 'Other', share: 10 },
+    ],
+    actions: [
+      { task: 'Remove two unused tracking scripts', owner: 'Frontend lead', week: 'Week 1' },
+      { task: 'Compress and resize checkout images', owner: 'Web developer', week: 'Week 1' },
+      { task: 'Combine the new feature’s API calls into one', owner: 'Backend developer', week: 'Week 2' },
+      { task: 'Automation rule: task when load time passes 2.2 s', owner: 'Engineering manager', week: 'Week 2' },
+    ],
+    result: {
+      value: 1.7,
+      weeks: 3,
+      wins: ['Checkout faster than the 1.8-second target', 'Creep caught before shoppers gave up', 'Every future slowdown raises a task'],
+    },
+  },
+  'customer-service': {
+    context:
+      'The contact centre takes about 5,000 calls a day with 120 agents. A new product launch has brought in more calls than the rota was built for.',
+    whyMissed:
+      'The daily abandonment rate looks only slightly high because quiet afternoons balance busy mornings. The Monday morning spike disappears in the average.',
+    affects: ['Customers calling for help', 'Contact-centre agents', 'Team leaders', 'Product team'],
+    impact: [
+      { icon: 'ri-phone-line', value: '340', label: 'callers a day hang up before reaching someone' },
+      { icon: 'ri-emotion-unhappy-line', value: '−9 pts', label: 'satisfaction score drop on Mondays' },
+      { icon: 'ri-repeat-line', value: '1 in 3', label: 'abandoned callers try again, adding to the queue' },
+    ],
+    causes: [
+      { name: 'Too few agents on Monday mornings', share: 45 },
+      { name: 'Extra calls about the new product', share: 30 },
+      { name: 'Long calls while agents look up answers', share: 15 },
+      { name: 'Other', share: 10 },
+    ],
+    actions: [
+      { task: 'Add two agents to Monday mornings', owner: 'Workforce planner', week: 'Week 1' },
+      { task: 'Offer callers a callback when the wait passes 3 minutes', owner: 'Telephony lead', week: 'Week 2' },
+      { task: 'Write a product FAQ for agents', owner: 'Product team', week: 'Week 2' },
+      { task: 'Make the callback process a standard procedure', owner: 'Operations manager', week: 'Week 3' },
+    ],
+    result: {
+      value: 4.6,
+      weeks: 4,
+      wins: ['Abandoned calls back under 5%', 'Rota tested in a simulation before changing shifts', 'Callback keeps peak queues short'],
+    },
+  },
+  'field-service': {
+    context:
+      'The company sends 150 technicians to about 1,100 homes a day to repair boilers and heating. A second visit doubles the cost of the job.',
+    whyMissed:
+      'Jobs are closed as complete when the second visit fixes them. Unless someone counts repeat visits, the job looks like a success.',
+    affects: ['Customers without heating', 'Technicians', 'Schedulers', 'Parts and stores team'],
+    impact: [
+      { icon: 'ri-repeat-line', value: '240', label: 'second visits a day' },
+      { icon: 'ri-money-dollar-circle-line', value: '$95', label: 'cost of each extra visit' },
+      { icon: 'ri-temp-cold-line', value: '2 days', label: 'average extra wait for customers' },
+    ],
+    causes: [
+      { name: 'Right part not in the van', share: 52 },
+      { name: 'Booking didn’t capture the boiler model', share: 21 },
+      { name: 'Job needed a specialist', share: 15 },
+      { name: 'Other', share: 12 },
+    ],
+    actions: [
+      { task: 'Add the five most-needed parts to every van', owner: 'Stores manager', week: 'Week 1' },
+      { task: 'Ask for the boiler model when booking', owner: 'Contact-centre lead', week: 'Week 1' },
+      { task: 'Route specialist jobs to trained technicians', owner: 'Scheduling lead', week: 'Week 2' },
+      { task: 'Publish the new van stock list as a standard procedure', owner: 'Field operations manager', week: 'Week 2' },
+    ],
+    result: {
+      value: 86,
+      weeks: 6,
+      wins: ['First-time fix above the 85% target', 'Second visits cut by a third', 'Effect estimated with What-If before spending on stock'],
+    },
+  },
+  permits: {
+    context:
+      'The council’s planning team handles about 320 building permit applications a month, from home extensions to new shops.',
+    whyMissed:
+      'Applications move between officers, inspectors and committees in different systems. Each step reports its own times, but nobody sees the full journey.',
+    affects: ['Residents and builders', 'Planning officers', 'Building inspectors', 'Councillors'],
+    impact: [
+      { icon: 'ri-file-list-3-line', value: '180', label: 'applications waiting at any time' },
+      { icon: 'ri-scales-3-line', value: '45 days', label: 'legal deadline the council must meet' },
+      { icon: 'ri-chat-1-line', value: '2×', label: 'complaints to councillors this spring' },
+    ],
+    causes: [
+      { name: 'Waiting for a site inspection', share: 49 },
+      { name: 'Incomplete applications sent back', share: 24 },
+      { name: 'Waiting for a committee date', share: 15 },
+      { name: 'Other', share: 12 },
+    ],
+    actions: [
+      { task: 'Add 20 inspection slots a week', owner: 'Building control manager', week: 'Week 2' },
+      { task: 'Let simple cases skip the site inspection', owner: 'Head of planning', week: 'Week 3' },
+      { task: 'Add an online completeness check to the form', owner: 'Digital services', week: 'Week 4' },
+      { task: 'Write the skip-inspection rules up as a procedure', owner: 'Planning lead', week: 'Week 4' },
+    ],
+    result: {
+      value: 28,
+      weeks: 10,
+      wins: ['Decisions back under the 30-day target', 'Backlog of waiting applications cleared', 'Councillors see the figures on the dashboard'],
+    },
+  },
+  'outage-restoration': {
+    context:
+      'The network serves about 900,000 homes and businesses. It handles around 70 unplanned outages a week, from storm damage to failed cables.',
+    whyMissed:
+      'Restoration times vary a lot with the weather, so a slow week can always be blamed on storms. A steady rise underneath took months to show.',
+    affects: ['Homes and businesses without power', 'Field crews', 'Control room', 'Regulator'],
+    impact: [
+      { icon: 'ri-flashlight-line', value: '18 min', label: 'longer without power per outage' },
+      { icon: 'ri-money-dollar-circle-line', value: '$2.1M', label: 'a year in regulatory penalties at 120 minutes' },
+      { icon: 'ri-home-4-line', value: '7,000', label: 'customers affected each week' },
+    ],
+    causes: [
+      { name: 'Long travel to a growing area far from the depot', share: 47 },
+      { name: 'Waiting for the right equipment', share: 22 },
+      { name: 'Dispatch sending the nearest crew, not the free one', share: 18 },
+      { name: 'Other', share: 13 },
+    ],
+    actions: [
+      { task: 'Move two crews to a new base in the growing area', owner: 'Field operations manager', week: 'Week 3' },
+      { task: 'Stock that base with common spares', owner: 'Logistics lead', week: 'Week 3' },
+      { task: 'Update dispatch rules to send the first free crew', owner: 'Control room manager', week: 'Week 2' },
+      { task: 'Write the new dispatch rules up as a procedure', owner: 'Operations lead', week: 'Week 4' },
+    ],
+    result: {
+      value: 87,
+      weeks: 8,
+      wins: ['Restoration back under the 90-minute target', 'Well clear of the regulator’s limit', 'Crew move tested in a simulation first'],
+    },
+  },
+};
+
+/**
+ * Readings after the fix: a short move from the last reading to the new level,
+ * then small ups and downs around it. Fixed numbers, so the chart is the same
+ * on every visit.
+ */
+export function afterReadings(last: number, settled: number): number[] {
+  const steps = [0.45, 0.8];
+  const wiggle = [0.6, -0.4, 0.3, -0.7, 0.5, -0.2];
+  const amp = Math.max(Math.abs(last - settled) * 0.06, Math.abs(settled) * 0.004);
+  const round = (v: number) => Math.round(v * 100) / 100;
+  return [...steps.map((f) => round(last + (settled - last) * f)), ...wiggle.map((w) => round(settled + w * amp))];
+}

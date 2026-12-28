@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import TrendSketch from './TrendSketch';
 import type { Scenario } from './scenarios';
 
 export const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined) || 'https://www.sigmasenseai.com';
@@ -31,72 +30,6 @@ export function AgentNotice({ notice }: { notice: Scenario['notice'] }) {
         <span className="rounded-lg bg-slate-900 px-3 py-1.5 text-[12px] font-semibold text-white">Approve</span>
         <span className="rounded-lg border border-slate-200 px-3 py-1.5 text-[12px] font-semibold text-slate-600">Dismiss</span>
       </div>
-    </div>
-  );
-}
-
-/** The problem in words plus the metric's trend chart. */
-export function ProblemPanel({ scenario }: { scenario: Scenario }) {
-  return (
-    <div>
-      <h2 className="text-sm font-semibold text-slate-900">The problem</h2>
-      <p className="mt-2 text-[17px] leading-relaxed text-slate-600">{scenario.problem}</p>
-      <figure className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
-        <figcaption className="mb-3 flex items-baseline justify-between gap-3">
-          <span className="text-sm font-semibold text-slate-900">{scenario.metric.name}</span>
-          <span className="shrink-0 text-xs text-slate-500">{scenario.metric.period}</span>
-        </figcaption>
-        <TrendSketch metric={scenario.metric} />
-        <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
-          <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-cyan-600" />Readings</span>
-          {scenario.metric.projected && (
-            <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-cyan-600" />If nothing changes</span>
-          )}
-        </p>
-      </figure>
-      <p className="mt-3 text-xs text-slate-500">Example scenario. The organisation and figures are illustrations.</p>
-    </div>
-  );
-}
-
-/** The four steps, each with the pages used and optional extra detail. */
-export function StepList({ scenario }: { scenario: Scenario }) {
-  return (
-    <div>
-      <h2 className="text-sm font-semibold text-slate-900">What happens in SigmaSense</h2>
-      <ol className="mt-3 space-y-4">
-        {scenario.steps.map((step, i) => (
-          <li key={step.title} className="flex items-start gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-900 text-sm font-semibold text-white" aria-hidden="true">
-              {i + 1}
-            </span>
-            <div className="min-w-0 flex-1">
-              <h3 className="text-lg font-semibold text-slate-900">
-                <span className="sr-only">Step {i + 1}: </span>{step.title}
-              </h3>
-              <p className="mt-1.5 text-[15px] leading-relaxed text-slate-600">{step.text}</p>
-              {i === 0 && (
-                <div className="mt-4 max-w-md">
-                  <AgentNotice notice={scenario.notice} />
-                </div>
-              )}
-              <p className="sr-only">Where in SigmaSense:</p>
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {step.where.map((w) => (
-                  <li key={w} className="rounded-full bg-slate-100 px-3 py-1 text-[12.5px] font-medium text-slate-700">{w}</li>
-                ))}
-              </ul>
-              <details className="group mt-3">
-                <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded text-sm font-semibold text-cyan-700 hover:text-cyan-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600 [&::-webkit-details-marker]:hidden">
-                  More detail
-                  <i aria-hidden="true" className="ri-arrow-down-s-line text-base transition-transform group-open:rotate-180" />
-                </summary>
-                <p className="mt-2 text-[14.5px] leading-relaxed text-slate-600">{step.detail}</p>
-              </details>
-            </div>
-          </li>
-        ))}
-      </ol>
     </div>
   );
 }
