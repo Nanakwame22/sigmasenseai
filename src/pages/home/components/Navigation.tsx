@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import AskSigmaModal from '../../../components/feature/AskSigmaModal';
 import BookDemoModal from './BookDemoModal';
-import { SCENARIOS } from '../../use-cases/scenarios';
+import { CATEGORIES, SCENARIOS } from '../../use-cases/scenarios';
 
 interface DropdownItem {
   title: string;
@@ -222,7 +222,7 @@ export default function Navigation() {
 
     return (
       <div 
-        className={`absolute top-full left-1/2 -translate-x-1/2 mt-2 w-[720px] bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden transition-all duration-300 ${
+        className={`absolute top-full left-1/2 -translate-x-1/2 mt-2 ${menu === 'usecases' ? 'w-[900px]' : 'w-[720px]'} bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden transition-all duration-300 ${
           activeDropdown === menu 
             ? 'opacity-100 translate-y-0 pointer-events-auto' 
             : 'opacity-0 -translate-y-2 pointer-events-none'
@@ -231,6 +231,40 @@ export default function Navigation() {
         onMouseLeave={handleMouseLeave}
       >
         <div className="p-6">
+          {menu === 'usecases' ? (
+            // Many scenarios: a compact list grouped by industry.
+            <div className="columns-3 gap-8">
+              {CATEGORIES.map((c) => {
+                const group = SCENARIOS.filter((sc) => sc.category === c.id);
+                if (group.length === 0) return null;
+                return (
+                  <div key={c.id} className="mb-5 break-inside-avoid">
+                    <a
+                      href={`/use-cases?industry=${c.id}`}
+                      className="flex items-center gap-2 text-[12.5px] font-semibold text-gray-500 hover:text-teal-700"
+                    >
+                      <span className="grid h-6 w-6 place-items-center rounded-md bg-teal-50 text-teal-600">
+                        <i aria-hidden="true" className={`${c.icon} text-sm`} />
+                      </span>
+                      {c.label}
+                    </a>
+                    <ul className="mt-1.5 space-y-0.5">
+                      {group.map((sc) => (
+                        <li key={sc.id}>
+                          <a
+                            href={`/use-cases/${sc.id}`}
+                            className="block rounded-md px-2 py-1.5 text-[13.5px] leading-snug text-gray-800 transition-colors hover:bg-teal-50 hover:text-teal-800"
+                          >
+                            {sc.title}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
           <div className="grid grid-cols-2 gap-3">
             {data.items.map((item, index) => {
               const isAIM = item.title.includes('AIM');
@@ -274,6 +308,7 @@ export default function Navigation() {
               );
             })}
           </div>
+          )}
           
           {data.cta && (
             <div className="mt-4 pt-4 border-t border-gray-100">

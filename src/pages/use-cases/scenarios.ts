@@ -8,7 +8,16 @@
  * belong on the Case Studies page.
  */
 
-export type CategoryId = 'healthcare' | 'manufacturing' | 'supply-chain' | 'financial' | 'retail' | 'technology' | 'service';
+export type CategoryId =
+  | 'healthcare'
+  | 'manufacturing'
+  | 'supply-chain'
+  | 'financial'
+  | 'retail'
+  | 'technology'
+  | 'service'
+  | 'public'
+  | 'energy';
 
 /** Display order of the groups on the page. */
 export const CATEGORIES: { id: CategoryId; label: string; icon: string }[] = [
@@ -19,6 +28,8 @@ export const CATEGORIES: { id: CategoryId; label: string; icon: string }[] = [
   { id: 'retail', label: 'Retail', icon: 'ri-store-2-line' },
   { id: 'technology', label: 'Technology', icon: 'ri-server-line' },
   { id: 'service', label: 'Customer service', icon: 'ri-customer-service-2-line' },
+  { id: 'public', label: 'Public sector', icon: 'ri-government-line' },
+  { id: 'energy', label: 'Energy and utilities', icon: 'ri-flashlight-line' },
 ];
 
 export interface ScenarioStep {
@@ -395,6 +406,118 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    id: 'surgery-starts',
+    category: 'healthcare',
+    industry: 'Operating theatres',
+    icon: 'ri-surgical-mask-line',
+    photoAlt: 'Four surgeons in blue scrubs operating under bright theatre lights',
+    title: 'First operations of the day keep starting late',
+    summary: 'On-time first starts slip below the limit; a fishbone session and a new checklist get theatres back on schedule.',
+    problem:
+      'A hospital aims to start 85% of first operations of the day on time, and treats anything under 70% as a problem. Over six weeks the rate has slipped from 82% to 72%, and late starts push every later case back.',
+    metric: {
+      name: 'First operations starting on time',
+      unit: '%',
+      values: [82, 81, 79, 78, 76, 74, 72],
+      projected: [70, 68],
+      target: 85,
+      limit: 70,
+      limitSide: 'lower',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'On-time first starts are on course to fall below 70%',
+      suggestion: 'Suggested task: find out why first operations start late',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees a steady fall, not a bad week, and suggests a task before the rate drops below 70%.',
+        where: ['AI Agents inbox', 'KPI Scorecards', 'Action Tracker'],
+        detail:
+          'A scorecard for each theatre shows which ones are slipping most, so the team knows where to look first.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'The team runs a fishbone session in Root Cause Analysis. Patients arriving late from the ward and missing consent forms come out as the two biggest causes.',
+        where: ['Root Cause Analysis', 'Hypothesis Testing', 'Ask Sigma'],
+        detail:
+          'A hypothesis test compares days with and without a pre-op phone call the evening before, and shows the calls make a real difference, not a chance one.',
+      },
+      {
+        title: 'Fix it fast',
+        text: 'A Kaizen event adds an evening phone call to each patient and a consent check the day before. Each change is a task with an owner.',
+        where: ['Kaizen', 'Action Tracker', 'SOP Builder'],
+        detail:
+          'The new pre-op checklist is written up in the SOP Builder so every ward follows the same steps.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'The Sustain agent proposes a control plan and watches on-time starts for six months. The Follow-through agent checks the checklist really moved the rate.',
+        where: ['AI Agents inbox', 'Control charts', 'Dashboard'],
+        detail:
+          'Theatre managers see the rate on the dashboard and in the digest email each morning.',
+      },
+    ],
+  },
+  {
+    id: 'patient-falls',
+    category: 'healthcare',
+    industry: 'Nursing quality',
+    icon: 'ri-wheelchair-line',
+    photoAlt: 'A nurse in green scrubs smiling with an elderly patient',
+    title: 'Patient falls on the wards are rising',
+    summary: 'Falls per 1,000 patient days climb toward the limit; the team finds the riskiest hours and changes rounding.',
+    problem:
+      'A hospital keeps inpatient falls near 2.5 per 1,000 patient days, with a limit of 4. Over two months the rate has crept up to 3.4, mostly among older patients at night.',
+    metric: {
+      name: 'Falls per 1,000 patient days',
+      unit: '',
+      values: [2.4, 2.6, 2.5, 2.8, 3.0, 3.1, 3.4],
+      projected: [3.7, 4.0],
+      target: 2.5,
+      limit: 4,
+      limitSide: 'upper',
+      period: 'Monthly by week',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Falls are on course to reach 4 per 1,000 patient days',
+      suggestion: 'Suggested task: review falls by ward and time of day',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent flags a sustained rise and suggests a review before the rate reaches its limit.',
+        where: ['AI Agents inbox', 'Metrics', 'Action Tracker'],
+        detail:
+          'Because falls are rare events, the agent waits for a real trend rather than reacting to a single bad week.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Anomaly Detection shows most falls happen between midnight and 6am. Root Cause Analysis links them to patients getting up alone to use the bathroom.',
+        where: ['Anomaly Detection', 'Root Cause Analysis', 'Classification Models'],
+        detail:
+          'A classification model can be trained on past records to flag patients who look like those who fell. The team reviews its accuracy before relying on it.',
+      },
+      {
+        title: 'Fix it as a project',
+        text: 'A DMAIC project brings in hourly night rounding and bed alarms for high-risk patients, with tasks and owners for each ward.',
+        where: ['DMAIC Projects', 'Action Tracker', 'SOP Builder'],
+        detail:
+          'The Project co-pilot agent notices when a phase is done or stuck, and the rounding routine is written up as a standard procedure.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'The Sustain agent watches the falls rate for six months and proposes reopening the project if it slips back.',
+        where: ['AI Agents inbox', 'Control charts', 'Audit Log'],
+        detail:
+          'Every approval and change is recorded in the Audit Log, ready for the next quality review.',
+      },
+    ],
+  },
+  {
     id: 'downtime',
     category: 'manufacturing',
     industry: 'Maintenance',
@@ -447,6 +570,62 @@ export const SCENARIOS: Scenario[] = [
         where: ['AI Agents inbox', 'Control charts'],
         detail:
           'If downtime drifts back up by a meaningful amount, it proposes reopening the project. It also flags plan items without an owner or a reaction plan.',
+      },
+    ],
+  },
+  {
+    id: 'first-pass-yield',
+    category: 'manufacturing',
+    industry: 'Metal fabrication',
+    icon: 'ri-hammer-line',
+    photoAlt: 'A welder in a mask working on metal in a factory',
+    title: 'Fewer welds pass inspection the first time',
+    summary: 'First-pass yield drops on the night shift; a hypothesis test proves it and a short Kaizen fixes the cause.',
+    problem:
+      'A fabrication plant expects 96% of welded frames to pass inspection first time, with a lower limit of 92%. Yield has slid to 93.5%, and every rework costs labour and delays orders.',
+    metric: {
+      name: 'Frames passing inspection first time',
+      unit: '%',
+      values: [96.2, 95.8, 95.9, 95.1, 94.6, 94.0, 93.5],
+      projected: [92.9, 92.3],
+      target: 96,
+      limit: 92,
+      limitSide: 'lower',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'First-pass yield is on course to fall below 92%',
+      suggestion: 'Suggested task: compare yield across shifts and welding cells',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent spots the downward trend and suggests comparing shifts and cells before more frames need rework.',
+        where: ['AI Agents inbox', 'KPI Scorecards'],
+        detail:
+          'Scorecards by shift and welding cell make the gap between them easy to see.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'A hypothesis test confirms the night shift has a lower yield than days. Root Cause Analysis traces it to wire feed settings that drift as the machines warm up.',
+        where: ['Hypothesis Testing', 'Root Cause Analysis', 'Ask Sigma'],
+        detail:
+          'Ask Sigma can answer questions like “Which cell had the most rework last month?” straight from the data.',
+      },
+      {
+        title: 'Fix it fast',
+        text: 'A Kaizen event adds a settings check at the start of each shift and a simple gauge on each machine.',
+        where: ['Kaizen', 'Action Tracker', 'SOP Builder'],
+        detail:
+          'The Follow-through agent checks whether yield recovered once the tasks were done.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'Control charts watch yield per shift, and the Sustain agent keeps an eye on it for six months.',
+        where: ['Control charts', 'AI Agents inbox', 'Dashboard'],
+        detail:
+          'If the gain slips back by a tested amount, the agent proposes looking at it again.',
       },
     ],
   },
@@ -507,6 +686,62 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    id: 'warehouse-picking',
+    category: 'supply-chain',
+    industry: 'Warehousing',
+    icon: 'ri-archive-stack-line',
+    photoAlt: 'A warehouse worker taking an item from a shelf of blue bins',
+    title: 'Picking mistakes are climbing in the warehouse',
+    summary: 'Wrong-item picks rise toward the limit; clustering shows which shelves cause them and a re-slot fixes it.',
+    problem:
+      'A warehouse aims for fewer than 2 wrong picks per 1,000 order lines, with a limit of 5. Since a range of new products arrived, the rate has climbed to 4.1 and customer complaints are rising.',
+    metric: {
+      name: 'Wrong picks per 1,000 order lines',
+      unit: '',
+      values: [1.9, 2.1, 2.4, 2.9, 3.3, 3.8, 4.1],
+      projected: [4.6, 5.1],
+      target: 2,
+      limit: 5,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Wrong picks are on course to pass 5 per 1,000 lines',
+      suggestion: 'Suggested task: find which locations the mistakes come from',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees the rate climbing steadily and suggests finding the source before it crosses the limit.',
+        where: ['AI Agents inbox', 'Action Tracker'],
+        detail:
+          'Pick data arrives from the warehouse system through a data connection, so nobody has to export spreadsheets.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Clustering groups the mistakes and shows most come from look-alike products stored side by side. Root Cause Analysis confirms it.',
+        where: ['Clustering', 'Root Cause Analysis', 'Data Integration'],
+        detail:
+          'Clustering looks for natural groups in the data without being told what to look for, which is useful when the cause isn’t obvious.',
+      },
+      {
+        title: 'Fix it fast',
+        text: 'A Kaizen event moves look-alike products apart and adds clear labels. Each aisle change is a task with an owner.',
+        where: ['Kaizen', 'Action Tracker', 'SOP Builder'],
+        detail:
+          'A new slotting rule is written up in the SOP Builder so new products are placed the right way from day one.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'Control charts track the error rate, and the Follow-through agent confirms the re-slot worked.',
+        where: ['Control charts', 'AI Agents inbox', 'Dashboard'],
+        detail:
+          'The Data steward agent warns if pick data stops arriving, so the chart never quietly goes stale.',
+      },
+    ],
+  },
+  {
     id: 'loan-processing',
     category: 'financial',
     industry: 'Lending operations',
@@ -559,6 +794,62 @@ export const SCENARIOS: Scenario[] = [
         where: ['AI Agents inbox', 'Control charts', 'Audit Log'],
         detail:
           'The Audit Log and role-based access give compliance reviewers a clear record of who approved what and when.',
+      },
+    ],
+  },
+  {
+    id: 'invoice-processing',
+    category: 'financial',
+    industry: 'Finance operations',
+    icon: 'ri-file-list-3-line',
+    photoAlt: 'A person checking printed invoices with a calculator and laptop',
+    title: 'Supplier invoices take too long to pay',
+    summary: 'Days to pay creep toward the limit and late fees start; automation rules route stuck invoices before they age.',
+    problem:
+      'A finance team aims to pay supplier invoices within 20 days, with a limit of 30, after which late fees apply. Over two months the average has grown to 26 days.',
+    metric: {
+      name: 'Average days to pay an invoice',
+      unit: ' days',
+      values: [19, 20, 21, 22, 23, 25, 26],
+      projected: [28, 30],
+      target: 20,
+      limit: 30,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Days to pay are on course to reach 30',
+      suggestion: 'Suggested task: find where invoices are waiting',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees the average rising week after week and suggests a task before late fees become routine.',
+        where: ['AI Agents inbox', 'KPI Scorecards', 'Action Tracker'],
+        detail:
+          'If the average does pass 30 days, an alert goes to the finance lead by email or Slack.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Root Cause Analysis shows most delays happen while invoices wait for a manager to approve them. Anomaly Detection pins the jump to a change in approval rules.',
+        where: ['Root Cause Analysis', 'Anomaly Detection', 'Ask Sigma'],
+        detail:
+          'Data Quality checks also catch invoices with missing purchase order numbers, which send them to the back of the queue.',
+      },
+      {
+        title: 'Fix it',
+        text: 'An automation rule creates a task when an invoice waits more than five days for approval, and the approval limit is raised for small amounts.',
+        where: ['Automation Rules', 'Action Tracker', 'Data Quality'],
+        detail:
+          'Automation rules can be set off by a metric threshold or a schedule, and can send an alert, send an email or create a task.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'Control charts track days to pay, and the Follow-through agent checks that the new rule brought the average down.',
+        where: ['Control charts', 'AI Agents inbox', 'Audit Log'],
+        detail:
+          'The Audit Log records who changed the approval rule and when, which auditors will ask for.',
       },
     ],
   },
@@ -619,6 +910,62 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    id: 'online-returns',
+    category: 'retail',
+    industry: 'Online retail',
+    icon: 'ri-arrow-go-back-line',
+    photoAlt: 'A woman checking a parcel with her phone beside a laptop and boxes',
+    title: 'More online orders are coming back',
+    summary: 'Returns climb toward the limit; grouping the reasons points to one size chart, and a test proves the fix.',
+    problem:
+      'An online clothing shop expects about 18% of orders to be returned, with a limit of 25%. Over the season the rate has risen to 22.5%, and each return costs postage and handling.',
+    metric: {
+      name: 'Orders returned',
+      unit: '%',
+      values: [18.1, 18.6, 19.2, 20.0, 21.1, 21.8, 22.5],
+      projected: [23.6, 24.8],
+      target: 18,
+      limit: 25,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Returns are on course to pass 25%',
+      suggestion: 'Suggested task: look at return reasons by product',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees the rise is steady, not a holiday spike, and suggests looking at the reasons.',
+        where: ['AI Agents inbox', 'KPI Scorecards'],
+        detail:
+          'Scorecards by product range show the rise is concentrated in one brand’s trousers and dresses.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Clustering groups return reasons and shows “too small” dominates for one brand. Root Cause Analysis links it to a size chart that doesn’t match the brand’s cut.',
+        where: ['Clustering', 'Root Cause Analysis', 'Ask Sigma'],
+        detail:
+          'Ask Sigma answers questions like “Which products had the most returns for size last month?”',
+      },
+      {
+        title: 'Fix it',
+        text: 'The team updates the size chart for half the brand’s products first. A hypothesis test then confirms returns fell for those products and not the others.',
+        where: ['Hypothesis Testing', 'Action Tracker'],
+        detail:
+          'Testing on half first means the team knows the size chart was the fix, not a change in season.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'Forecasts show the expected return rate for the next season, and control charts flag any range that drifts up.',
+        where: ['Advanced Forecasting', 'Control charts', 'Dashboard'],
+        detail:
+          'The merchandising team gets the figures in the weekly digest email.',
+      },
+    ],
+  },
+  {
     id: 'release-errors',
     category: 'technology',
     industry: 'Software and IT',
@@ -670,6 +1017,62 @@ export const SCENARIOS: Scenario[] = [
         where: ['Control charts', 'AI Agents inbox', 'Dashboard'],
         detail:
           'The Data steward agent warns if the readings stop arriving, which can itself be a sign of an outage.',
+      },
+    ],
+  },
+  {
+    id: 'checkout-speed',
+    category: 'technology',
+    industry: 'E-commerce platform',
+    icon: 'ri-speed-up-line',
+    photoAlt: 'A laptop showing code on a bright desk',
+    title: 'The checkout page is getting slower',
+    summary: 'Page load time creeps up week by week; forecasting shows when it will cross the limit and the team fixes it first.',
+    problem:
+      'An online shop keeps checkout loading in about 1.8 seconds, with a limit of 3 seconds, after which more shoppers give up. Each release has added a little, and it now takes 2.6 seconds.',
+    metric: {
+      name: 'Checkout page load time',
+      unit: ' s',
+      values: [1.8, 1.9, 2.0, 2.1, 2.3, 2.4, 2.6],
+      projected: [2.8, 3.0],
+      target: 1.8,
+      limit: 3,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Checkout load time is on course to reach 3 seconds',
+      suggestion: 'Suggested task: find what made checkout slower',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'Timings arrive through the API. The Early Warning agent sees a slow, steady rise that no single release would trigger an alarm for.',
+        where: ['AI Agents inbox', 'API & Webhooks'],
+        detail:
+          'Slow creep is easy to miss because each release only adds a little. A trend test catches it.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Advanced Forecasting shows the limit will be crossed in about two weeks. Root Cause Analysis narrows the slowdown to new tracking scripts and larger images.',
+        where: ['Advanced Forecasting', 'Root Cause Analysis', 'Anomaly Detection'],
+        detail:
+          'Anomaly Detection shows which releases added the most time, so the team knows where to start.',
+      },
+      {
+        title: 'Fix it',
+        text: 'The team removes two unused scripts and compresses images. Both are tasks with owners in the Action Tracker.',
+        where: ['Action Tracker'],
+        detail:
+          'Once the tasks are done, the Follow-through agent checks that load time actually came down.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'Control charts keep watching load time, and an automation rule creates a task whenever it passes 2.2 seconds.',
+        where: ['Control charts', 'Automation Rules', 'Dashboard'],
+        detail:
+          'Webhooks can also post the warning into the team’s own tools.',
       },
     ],
   },
@@ -726,6 +1129,174 @@ export const SCENARIOS: Scenario[] = [
         where: ['Control charts', 'AI Agents inbox', 'Dashboard'],
         detail:
           'The rate appears on the dashboard and in the daily digest email for the contact centre manager.',
+      },
+    ],
+  },
+  {
+    id: 'field-service',
+    category: 'service',
+    industry: 'Field service',
+    icon: 'ri-tools-line',
+    photoAlt: 'A technician in a hard hat repairing equipment on a wall',
+    title: 'Technicians need second visits more often',
+    summary: 'First-time fix rate slips below target; the cause turns out to be missing parts, and a new van stock list fixes it.',
+    problem:
+      'A home services company aims to fix 85% of jobs on the first visit, with a lower limit of 75%. The rate has fallen to 78%, and each second visit costs a technician’s time and annoys the customer.',
+    metric: {
+      name: 'Jobs fixed on the first visit',
+      unit: '%',
+      values: [85, 84, 83, 82, 80, 79, 78],
+      projected: [76, 75],
+      target: 85,
+      limit: 75,
+      limitSide: 'lower',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'First-time fix rate is on course to fall below 75%',
+      suggestion: 'Suggested task: find why jobs need a second visit',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent spots the steady decline and suggests a task before the rate passes its lower limit.',
+        where: ['AI Agents inbox', 'KPI Scorecards', 'Action Tracker'],
+        detail:
+          'Scorecards by region and by technician team show where the drop is largest.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Root Cause Analysis shows most second visits happen because the right part wasn’t in the van. A newer boiler model accounts for most of them.',
+        where: ['Root Cause Analysis', 'Ask Sigma', 'What-If Analysis'],
+        detail:
+          'What-If Analysis estimates how much the rate would rise if vans carried the five most-needed parts.',
+      },
+      {
+        title: 'Fix it fast',
+        text: 'A Kaizen event adds the missing parts to every van and a parts check to the job booking script.',
+        where: ['Kaizen', 'Action Tracker', 'SOP Builder'],
+        detail:
+          'The new van stock list and booking questions are written up as standard procedures.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'The Sustain agent watches the rate for six months, and the Follow-through agent checks each region made the change.',
+        where: ['AI Agents inbox', 'Control charts', 'Dashboard'],
+        detail:
+          'Regional managers see the rate in the daily digest email.',
+      },
+    ],
+  },
+  {
+    id: 'permits',
+    category: 'public',
+    industry: 'Local government',
+    icon: 'ri-government-line',
+    photoAlt: 'An architect checking building plans at a desk',
+    title: 'Building permits take longer to approve',
+    summary: 'Approval times creep toward the legal deadline; the council finds the hold-up and clears the backlog.',
+    problem:
+      'A city council aims to decide building permits within 30 days, and must decide within 45. Since a busy spring, the average has grown to 39 days and complaints are rising.',
+    metric: {
+      name: 'Average days to decide a permit',
+      unit: ' days',
+      values: [29, 30, 32, 34, 35, 37, 39],
+      projected: [42, 45],
+      target: 30,
+      limit: 45,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Permit decisions are on course to reach 45 days',
+      suggestion: 'Suggested task: find where applications are waiting',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees the average rising steadily and suggests a task while there is still time before the legal deadline.',
+        where: ['AI Agents inbox', 'Action Tracker'],
+        detail:
+          'If the average does pass 45 days, an alert goes to the planning manager by email or Slack.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Root Cause Analysis shows most applications wait for a site inspection. Simulations test how many inspection slots would clear the backlog.',
+        where: ['Root Cause Analysis', 'Simulations', 'Ask Sigma'],
+        detail:
+          'Ask Sigma answers questions like “How many applications are waiting for inspection?” straight from the data.',
+      },
+      {
+        title: 'Fix it as a project',
+        text: 'A DMAIC project adds inspection slots, lets simple cases skip inspection, and sets owners and due dates for each change.',
+        where: ['DMAIC Projects', 'Action Tracker', 'SOP Builder'],
+        detail:
+          'The rules for which cases can skip inspection are written up so every officer applies them the same way.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'The Sustain agent watches decision times for six months, and the Audit Log keeps a record of each change.',
+        where: ['AI Agents inbox', 'Control charts', 'Audit Log'],
+        detail:
+          'Councillors can see the figures on the dashboard without asking staff for a report.',
+      },
+    ],
+  },
+  {
+    id: 'outage-restoration',
+    category: 'energy',
+    industry: 'Electricity network',
+    icon: 'ri-flashlight-line',
+    photoAlt: 'Two line workers repairing a power pole from bucket trucks',
+    title: 'Power takes longer to restore after outages',
+    summary: 'Restoration times creep up toward the regulator’s limit; crews are repositioned using a simulation first.',
+    problem:
+      'An electricity network aims to restore power within 90 minutes on average, and the regulator’s limit is 120. Over the autumn the average has risen to 108 minutes.',
+    metric: {
+      name: 'Average minutes to restore power',
+      unit: ' min',
+      values: [88, 91, 94, 97, 101, 104, 108],
+      projected: [113, 119],
+      target: 90,
+      limit: 120,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Restoration time is on course to reach 120 minutes',
+      suggestion: 'Suggested task: review where crews are waiting or travelling',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees a steady rise across several weeks and suggests a task before the regulator’s limit is reached.',
+        where: ['AI Agents inbox', 'KPI Scorecards'],
+        detail:
+          'Outage records arrive from the network’s systems through an ETL pipeline every hour.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Root Cause Analysis shows travel time is the biggest part of the delay. Most outages now happen in a growing area far from the nearest depot.',
+        where: ['Root Cause Analysis', 'Simulations', 'ETL Pipelines'],
+        detail:
+          'Simulations test how restoration times would change if two crews started their shift from a new location.',
+      },
+      {
+        title: 'Fix it',
+        text: 'Two crews are moved to a new base, and the dispatch rules are updated. Each change is a task with an owner.',
+        where: ['Action Tracker', 'SOP Builder'],
+        detail:
+          'The Follow-through agent checks restoration time actually came down once the crews moved.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'Control charts watch restoration times, and the Data steward agent warns if outage records stop arriving.',
+        where: ['Control charts', 'AI Agents inbox', 'Dashboard'],
+        detail:
+          'Monthly figures for the regulator come straight from the same data, so nobody rebuilds them by hand.',
       },
     ],
   },

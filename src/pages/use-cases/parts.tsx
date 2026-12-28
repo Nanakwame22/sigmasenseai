@@ -138,6 +138,8 @@ export const CATEGORY_TONE: Record<string, string> = {
   retail: 'bg-indigo-50 text-indigo-700',
   technology: 'bg-cyan-50 text-cyan-800',
   service: 'bg-orange-50 text-orange-700',
+  public: 'bg-teal-50 text-teal-800',
+  energy: 'bg-yellow-50 text-yellow-800',
 };
 
 /** A picture card that links to a scenario's own page. */

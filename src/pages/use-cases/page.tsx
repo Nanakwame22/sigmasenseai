@@ -8,7 +8,7 @@ import { CATEGORIES, LEGACY_ANCHORS, SCENARIOS, type CategoryId, type Scenario }
 import { CATEGORY_TONE, LOOP, SITE_URL, ScenarioCard, ScenarioPhoto, TryItBand, scenarioPath } from './parts';
 
 const DESCRIPTION =
-  'Example scenarios showing how SigmaSenseAI takes a problem from the first early warning to a fix that lasts, across healthcare, manufacturing, supply chain, financial services, retail, technology and customer service.';
+  'Example scenarios showing how SigmaSenseAI takes a problem from the first early warning to a fix that lasts, across healthcare, manufacturing, supply chain, financial services, retail, technology, customer service, the public sector and utilities.';
 
 const FEATURED = ['readmissions', 'packaging-defects', 'customer-service'];
 const PAGE_SIZE = 9;
@@ -132,7 +132,7 @@ export default function UseCasesPage() {
       <SEOHead
         title="Use cases: from early warning to lasting fix | SigmaSenseAI"
         description={DESCRIPTION}
-        keywords="hospital readmissions, emergency department wait times, infection prevention, manufacturing defects, unplanned downtime, inventory stockouts, loan processing time, contact centre abandoned calls, DMAIC, process improvement software"
+        keywords="hospital readmissions, emergency department wait times, infection prevention, manufacturing defects, unplanned downtime, inventory stockouts, loan processing time, contact centre abandoned calls, surgery start times, warehouse picking errors, invoice processing, permit approval times, power restoration, DMAIC, process improvement software"
         canonicalPath="/use-cases"
         jsonLd={jsonLd}
       />
@@ -152,7 +152,7 @@ export default function UseCasesPage() {
                 Real problems, solved step by step.
               </h1>
               <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/85">
-                See how teams in hospitals, factories, warehouses, banks, shops and contact centres use SigmaSense to catch problems early and make the fix last.
+                See how teams in hospitals, factories, warehouses, banks, shops, contact centres, councils and utilities use SigmaSense to catch problems early and make the fix last.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <button

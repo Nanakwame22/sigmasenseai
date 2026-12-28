@@ -18,5 +18,15 @@ use, no attribution required. Cropped to 16:10 and saved as WebP at 1200 and
 | store-layout | photo-1753354868403-bb9e04e74668 |
 | release-errors | photo-1758873268695-1b55590e507a |
 | customer-service | photo-1766066014237-00645c74e9c6 |
+| surgery-starts | photo-1579684453423-f84349ef60b0 |
+| patient-falls | photo-1765896387398-1e1ae8d2eb85 |
+| first-pass-yield | photo-1641893823219-38b433f736c0 |
+| warehouse-picking | photo-1741707038859-cc6eea7af51d |
+| invoice-processing | photo-1772588627327-1eeddcf73c11 |
+| online-returns | photo-1770013413878-2530e2c3d82b |
+| checkout-speed | photo-1498050108023-c5249f4df085 |
+| field-service | photo-1621905251918-48416bd8575a |
+| permits | photo-1503387762-592deb58ef4e |
+| outage-restoration | photo-1759542877886-39d81e8f2eee |
 
 To view one: https://images.unsplash.com/<photo id>
