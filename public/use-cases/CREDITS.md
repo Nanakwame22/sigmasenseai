@@ -28,5 +28,11 @@ use, no attribution required. Cropped to 16:10 and saved as WebP at 1200 and
 | field-service | photo-1621905251918-48416bd8575a |
 | permits | photo-1503387762-592deb58ef4e |
 | outage-restoration | photo-1759542877886-39d81e8f2eee |
+| sepsis-bundle | photo-1563233269-7e86880558a7 |
+| discharge-before-noon | photo-1646082275130-347d10885c5f |
+| medication-errors | photo-1755191020535-0e335ad7ee85 |
+| clinic-no-shows | photo-1758691462126-2ee47c8bf9e7 |
+| claim-denials | photo-1708449903767-c4e97772c26e |
+| radiology-turnaround | photo-1758206523830-a5b8afb372a6 |
 
 To view one: https://images.unsplash.com/<photo id>

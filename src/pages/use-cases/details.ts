@@ -663,6 +663,180 @@ export const DETAILS: Record<string, ScenarioDetail> = {
       wins: ['Restoration back under the 90-minute target', 'Well clear of the regulator’s limit', 'Crew move tested in a simulation first'],
     },
   },
+  'sepsis-bundle': {
+    context:
+      'The hospital treats about 110 patients with suspected sepsis a month, a third of them on wards rather than in the emergency department. Every hour without antibiotics raises the risk of death.',
+    whyMissed:
+      'The emergency department’s own figures still look good. The drop is on the wards, which report sepsis cases on paper and only once a month.',
+    affects: ['Patients with sepsis', 'Ward nurses', 'Junior doctors', 'Pharmacy'],
+    impact: [
+      { icon: 'ri-heart-pulse-line', value: '23', label: 'patients a month waiting more than an hour' },
+      { icon: 'ri-hotel-bed-line', value: '+3 days', label: 'longer stay when treatment is late' },
+      { icon: 'ri-government-line', value: 'National', label: 'sepsis audit the hospital reports to' },
+    ],
+    causes: [
+      { name: 'Antibiotics not stocked on the ward', share: 43 },
+      { name: 'Sepsis not flagged at nursing handover', share: 26 },
+      { name: 'Waiting for a doctor to prescribe', share: 19 },
+      { name: 'Other', share: 12 },
+    ],
+    actions: [
+      { task: 'Stock first-dose antibiotics in every ward cupboard', owner: 'Pharmacy lead', week: 'Week 2' },
+      { task: 'Add a sepsis flag to the nursing handover sheet', owner: 'Nurse educator', week: 'Week 2' },
+      { task: 'Let nurses start antibiotics under an agreed protocol', owner: 'Sepsis lead', week: 'Week 4' },
+      { task: 'Publish the ward sepsis pathway in the SOP Builder', owner: 'Quality lead', week: 'Week 5' },
+    ],
+    result: {
+      value: 91,
+      weeks: 10,
+      wins: ['Above the 90% target again', 'Ward patients now treated as fast as in ED', 'Same pathway on every ward'],
+    },
+  },
+  'discharge-before-noon': {
+    context:
+      'The 500-bed hospital discharges about 120 patients a day. Most leave between 3 and 6pm, just as emergency admissions peak.',
+    whyMissed:
+      'The daily discharge count looks normal, because the same number of patients still go home. It is the time of day that has moved, and nobody tracks it ward by ward.',
+    affects: ['Patients waiting for a bed', 'Emergency department', 'Ward nurses', 'Bed managers'],
+    impact: [
+      { icon: 'ri-time-line', value: '4.5 h', label: 'average wait in ED for a bed in the afternoon' },
+      { icon: 'ri-hotel-bed-line', value: '30', label: 'beds still full at 2pm that could be free' },
+      { icon: 'ri-calendar-close-line', value: '6', label: 'planned operations cancelled a week for lack of beds' },
+    ],
+    causes: [
+      { name: 'Waiting for take-home medicines', share: 41 },
+      { name: 'Transport booked for the afternoon', share: 24 },
+      { name: 'Discharge letter written after the ward round', share: 21 },
+      { name: 'Other', share: 14 },
+    ],
+    actions: [
+      { task: 'Hold a 9am board round on every ward', owner: 'Ward managers', week: 'Week 1' },
+      { task: 'Order take-home medicines the day before', owner: 'Ward pharmacist', week: 'Week 1' },
+      { task: 'Book transport for the morning', owner: 'Discharge coordinator', week: 'Week 2' },
+      { task: 'Write the board round up as a standard procedure', owner: 'Patient flow lead', week: 'Week 2' },
+    ],
+    result: {
+      value: 36,
+      weeks: 6,
+      wins: ['Morning discharges above the 35% target', 'Beds free in time for the afternoon rush', 'The routine holds at weekends too'],
+    },
+  },
+  'medication-errors': {
+    context:
+      'Nurses give about 40,000 doses of medicine a week across 18 wards. Most errors cause no harm, but a missed or wrong dose of a high-risk drug can.',
+    whyMissed:
+      'Each error is reported and reviewed on its own. The reviews find a different small reason each time, so the overall rise and its common pattern go unseen.',
+    affects: ['Patients', 'Ward nurses', 'Pharmacists', 'Medicines safety committee'],
+    impact: [
+      { icon: 'ri-capsule-line', value: '80', label: 'reported errors a week at the current rate' },
+      { icon: 'ri-shield-cross-line', value: '1 in 10', label: 'involve a high-risk medicine' },
+      { icon: 'ri-file-list-3-line', value: 'Review', label: 'for every error, taking nurse and pharmacist time' },
+    ],
+    causes: [
+      { name: 'Nurse interrupted during the drug round', share: 39 },
+      { name: 'Medicine not available on the ward', share: 25 },
+      { name: 'Unclear or changed prescription', share: 22 },
+      { name: 'Other', share: 14 },
+    ],
+    actions: [
+      { task: 'Introduce “do not disturb” tabards on drug rounds', owner: 'Ward managers', week: 'Week 2' },
+      { task: 'Second nurse check for high-risk medicines', owner: 'Medicines safety nurse', week: 'Week 3' },
+      { task: 'Daily top-up of the most-missed medicines', owner: 'Pharmacy technician', week: 'Week 3' },
+      { task: 'Write the new drug round up as a standard procedure', owner: 'Chief pharmacist', week: 'Week 5' },
+    ],
+    result: {
+      value: 1.0,
+      weeks: 12,
+      wins: ['Error rate back to its usual level', 'Interruptions on drug rounds cut sharply', 'High-risk medicines always double-checked'],
+    },
+  },
+  'clinic-no-shows': {
+    context:
+      'The hospital runs about 30,000 outpatient appointments a month across 40 clinics. A missed slot is a consultant’s time lost, and the patient still needs to be seen.',
+    whyMissed:
+      'Each clinic overbooks a little to cover missed slots, so clinics still look full. The extra misses show up only as longer waiting lists months later.',
+    affects: ['Patients on waiting lists', 'Consultants', 'Clinic booking staff', 'Hospital managers'],
+    impact: [
+      { icon: 'ri-calendar-close-line', value: '3,500', label: 'appointments missed a month' },
+      { icon: 'ri-money-dollar-circle-line', value: '$560K', label: 'a month in clinic time lost' },
+      { icon: 'ri-hourglass-line', value: '+2 weeks', label: 'added to the average wait for a first appointment' },
+    ],
+    causes: [
+      { name: 'Booked more than six weeks ahead and forgotten', share: 42 },
+      { name: 'Letter sent to an old address', share: 23 },
+      { name: 'No easy way to cancel or rebook', share: 21 },
+      { name: 'Other', share: 14 },
+    ],
+    actions: [
+      { task: 'Call patients flagged as likely to miss, three days ahead', owner: 'Booking team lead', week: 'Week 1' },
+      { task: 'Automation rule: build the daily call list as a task', owner: 'Outpatient manager', week: 'Week 1' },
+      { task: 'Check contact details at every visit', owner: 'Reception staff', week: 'Week 2' },
+      { task: 'Offer freed slots to patients on the waiting list', owner: 'Booking team', week: 'Week 3' },
+    ],
+    result: {
+      value: 8.1,
+      weeks: 8,
+      wins: ['Missed appointments back near the 8% target', 'Freed slots go to patients on the waiting list', 'Calls focused on the patients most likely to miss'],
+    },
+  },
+  'claim-denials': {
+    context:
+      'The hospital group submits about 45,000 insurance claims a month. A denied claim takes staff time to fix and delays payment by weeks.',
+    whyMissed:
+      'Denials are worked one by one by the billing team, who fix and resend them. Nobody counts the reasons, so the rise looks like a busier workload rather than a problem.',
+    affects: ['Billing team', 'Front-desk registration staff', 'Patients who get unexpected bills', 'Finance director'],
+    impact: [
+      { icon: 'ri-file-warning-line', value: '4,000', label: 'claims denied a month' },
+      { icon: 'ri-money-dollar-circle-line', value: '$3.2M', label: 'held up in denied claims at any time' },
+      { icon: 'ri-time-line', value: '$25', label: 'staff cost to fix and resend each claim' },
+    ],
+    causes: [
+      { name: 'Missing prior authorisation', share: 38 },
+      { name: 'Wrong patient or insurance details', share: 29 },
+      { name: 'Missing or wrong procedure codes', share: 19 },
+      { name: 'Other', share: 14 },
+    ],
+    actions: [
+      { task: 'Data Quality check for missing details before sending', owner: 'Revenue cycle analyst', week: 'Week 1' },
+      { task: 'Automation rule: create a task for each flagged claim', owner: 'Billing manager', week: 'Week 2' },
+      { task: 'Check authorisation when the appointment is booked', owner: 'Scheduling lead', week: 'Week 3' },
+      { task: 'Update the registration checklist in the SOP Builder', owner: 'Front-desk supervisor', week: 'Week 3' },
+    ],
+    result: {
+      value: 4.8,
+      weeks: 9,
+      wins: ['First-pass denials under the 5% target', 'Problems caught before claims go out', 'Cash arrives weeks sooner'],
+    },
+  },
+  'radiology-turnaround': {
+    context:
+      'The department performs about 900 CT and MRI scans a week for inpatients. Many patients can’t start treatment or go home until the report is back.',
+    whyMissed:
+      'Urgent scans are still reported quickly, so the most visible cases look fine. Routine inpatient scans done in the evening wait overnight, and that delay is spread across many wards.',
+    affects: ['Inpatients waiting for results', 'Ward doctors', 'Radiologists', 'Bed managers'],
+    impact: [
+      { icon: 'ri-scan-2-line', value: '260', label: 'scans a week waiting more than 12 hours' },
+      { icon: 'ri-hotel-bed-line', value: '+0.6 days', label: 'added to stays while results are awaited' },
+      { icon: 'ri-money-dollar-circle-line', value: '$48K', label: 'a week in extra bed days' },
+    ],
+    causes: [
+      { name: 'Evening scans waiting until the next morning', share: 47 },
+      { name: 'Urgent and routine scans mixed on one worklist', share: 23 },
+      { name: 'Too little weekend reporting cover', share: 18 },
+      { name: 'Other', share: 12 },
+    ],
+    actions: [
+      { task: 'Add an evening reporting session, Monday to Friday', owner: 'Clinical director', week: 'Week 3' },
+      { task: 'Sort the worklist so urgent inpatient scans come first', owner: 'PACS manager', week: 'Week 1' },
+      { task: 'Add a Saturday morning reporting session', owner: 'Radiology manager', week: 'Week 4' },
+      { task: 'Write the worklist rules up as a standard procedure', owner: 'Lead radiographer', week: 'Week 4' },
+    ],
+    result: {
+      value: 5.6,
+      weeks: 8,
+      wins: ['Turnaround back under the 6-hour target', 'Evening scans reported the same night', 'Rota change compared with What-If first'],
+    },
+  },
 };
 
 /**

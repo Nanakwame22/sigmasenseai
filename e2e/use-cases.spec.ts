@@ -16,18 +16,19 @@ test('the use cases page has featured stories, search, filters and pages of pict
   const browse = page.locator('#browse');
   const cards = browse.locator('ul a[href^="/use-cases/"]');
   await expect(cards).toHaveCount(9);
-  await expect(browse.getByText('Displaying 1–9 (22)')).toBeVisible();
+  await expect(browse.getByText('Displaying 1–9 (28)')).toBeVisible();
   await browse.getByRole('button', { name: 'Page 2' }).click();
   await expect(cards).toHaveCount(9);
-  await expect(browse.getByText('Displaying 10–18 (22)')).toBeVisible();
-  await browse.getByRole('button', { name: 'Page 3' }).click();
-  await expect(cards).toHaveCount(4);
-  await expect(browse.getByText('Displaying 19–22 (22)')).toBeVisible();
+  await expect(browse.getByText('Displaying 10–18 (28)')).toBeVisible();
+  await browse.getByRole('button', { name: 'Page 4' }).click();
+  await expect(cards).toHaveCount(1);
+  await expect(browse.getByText('Displaying 28–28 (28)')).toBeVisible();
 
   // The filter narrows the list and is kept in the address.
   const filters = page.getByRole('group', { name: 'Filter by industry' });
   await filters.getByRole('button', { name: /^Healthcare/ }).click();
-  await expect(cards).toHaveCount(6);
+  await expect(cards).toHaveCount(9);
+  await expect(browse.getByText('Displaying 1–9 (12)')).toBeVisible();
   await expect(page).toHaveURL(/\?industry=healthcare$/);
   await filters.getByRole('button', { name: /^Public sector/ }).click();
   await expect(cards).toHaveCount(1);
@@ -79,7 +80,8 @@ test('the use cases page has featured stories, search, filters and pages of pict
   await expect(page.getByRole('heading', { level: 1, name: 'First operations of the day keep starting late' })).toBeVisible();
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Healthcare' }).click();
   await expect(page).toHaveURL(/\/use-cases\?industry=healthcare$/);
-  await expect(cards).toHaveCount(6);
+  await expect(cards).toHaveCount(9);
+  await expect(browse.getByText('Displaying 1–9 (12)')).toBeVisible();
 });
 
 test('scenario pages offer a demo and a trial', async ({ page }) => {
@@ -110,7 +112,7 @@ test('the Use Cases menu lists every scenario and opens its page', async ({ page
   await page.goto('/');
   await page.getByText('Use Cases', { exact: true }).first().hover();
   const links = page.locator('nav a[href^="/use-cases/"]');
-  await expect(links).toHaveCount(22);
+  await expect(links).toHaveCount(28);
   // Grouped under industry headings that open the filtered list.
   await expect(page.locator('nav a[href="/use-cases?industry=energy"]').first()).toContainText('Energy and utilities');
   await links.filter({ hasText: 'More callers hang up before they reach someone' }).click();

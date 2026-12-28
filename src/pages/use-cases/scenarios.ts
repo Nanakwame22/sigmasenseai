@@ -518,6 +518,342 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    id: 'sepsis-bundle',
+    category: 'healthcare',
+    industry: 'Acute care',
+    icon: 'ri-syringe-line',
+    photoAlt: 'A patient’s hand with an IV line taped in place',
+    title: 'Sepsis patients wait longer for antibiotics',
+    summary: 'Fewer sepsis patients get antibiotics within the hour; the team finds where minutes are lost and fixes the handoff.',
+    problem:
+      'A hospital aims to give 90% of patients with suspected sepsis their first antibiotics within one hour, and treats anything under 75% as unsafe. Over two months the rate has slipped from 88% to 79%.',
+    metric: {
+      name: 'Sepsis patients given antibiotics within 1 hour',
+      unit: '%',
+      values: [88, 87, 86, 84, 83, 81, 79],
+      projected: [77, 75],
+      target: 90,
+      limit: 75,
+      limitSide: 'lower',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Antibiotics within the hour are on course to fall below 75%',
+      suggestion: 'Suggested task: find where time is lost before the first dose',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees a steady decline over eight weeks and suggests a task while the rate is still above the unsafe line.',
+        where: ['AI Agents inbox', 'Metrics', 'Action Tracker'],
+        detail:
+          'If the rate does fall below 75%, an alert goes to the sepsis lead by email or Slack.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Root Cause Analysis maps each step from triage to first dose. Most time is lost waiting for antibiotics to arrive from pharmacy, and on wards rather than in the emergency department.',
+        where: ['Root Cause Analysis', 'Anomaly Detection', 'Hypothesis Testing'],
+        detail:
+          'A hypothesis test confirms ward patients wait longer than emergency patients, so the fix targets the wards first.',
+      },
+      {
+        title: 'Fix it as a project',
+        text: 'A DMAIC project puts first-dose antibiotics in ward stock cupboards and adds a sepsis alert to the nursing handover. Each change is a task with an owner.',
+        where: ['DMAIC Projects', 'Action Tracker', 'SOP Builder'],
+        detail:
+          'The sepsis pathway is written up in the SOP Builder so every ward follows the same steps.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'The Sustain agent proposes a control plan and watches the rate for six months. The Follow-through agent checks each change moved the rate.',
+        where: ['AI Agents inbox', 'Control charts', 'Audit Log'],
+        detail:
+          'The Audit Log keeps a record of each change for the hospital’s sepsis audit.',
+      },
+    ],
+  },
+  {
+    id: 'discharge-before-noon',
+    category: 'healthcare',
+    industry: 'Patient flow',
+    icon: 'ri-hotel-bed-line',
+    photoAlt: 'A patient sitting in a wheelchair in a hospital corridor',
+    title: 'Fewer patients go home before noon',
+    summary: 'Late discharges leave the emergency department waiting for beds; a daily board round brings discharges forward.',
+    problem:
+      'A hospital aims to send 35% of patients home before noon, so beds are free for the afternoon rush. The share has fallen from 34% to 25%, and below 20% the emergency department backs up most days.',
+    metric: {
+      name: 'Patients discharged before noon',
+      unit: '%',
+      values: [34, 33, 31, 30, 28, 27, 25],
+      projected: [23, 21],
+      target: 35,
+      limit: 20,
+      limitSide: 'lower',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Discharges before noon are on course to fall below 20%',
+      suggestion: 'Suggested task: find what holds discharges until the afternoon',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees discharges sliding later each week and suggests a task before the emergency department feels it every day.',
+        where: ['AI Agents inbox', 'KPI Scorecards', 'Action Tracker'],
+        detail:
+          'Scorecards by ward show which wards discharge latest, so the team knows where to start.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Root Cause Analysis shows most patients are medically ready by mid-morning but wait for medicines to take home and for transport.',
+        where: ['Root Cause Analysis', 'Ask Sigma', 'Simulations'],
+        detail:
+          'Simulations show how many more beds would be free by 2pm if take-home medicines were ready the night before.',
+      },
+      {
+        title: 'Fix it fast',
+        text: 'A Kaizen event adds a 9am board round on every ward, orders take-home medicines the day before, and books transport earlier.',
+        where: ['Kaizen', 'Action Tracker', 'SOP Builder'],
+        detail:
+          'The board round is written up as a standard procedure so it happens the same way at weekends.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'Control charts track discharges before noon for each ward, and the Follow-through agent checks the changes worked.',
+        where: ['Control charts', 'AI Agents inbox', 'Dashboard'],
+        detail:
+          'Bed managers see the morning discharge count on the dashboard and in the daily digest email.',
+      },
+    ],
+  },
+  {
+    id: 'medication-errors',
+    category: 'healthcare',
+    industry: 'Medication safety',
+    icon: 'ri-medicine-bottle-line',
+    photoAlt: 'A nurse preparing medicines on a tray in a hospital room',
+    title: 'Medication errors on the wards are rising',
+    summary: 'Reported errors per 1,000 doses climb; clustering shows most happen during interrupted drug rounds.',
+    problem:
+      'A hospital keeps medication errors near 1 per 1,000 doses given, with a limit of 3. Over two months the reported rate has doubled to 2.0, mostly wrong times and missed doses.',
+    metric: {
+      name: 'Medication errors per 1,000 doses',
+      unit: '',
+      values: [1.1, 1.2, 1.1, 1.4, 1.6, 1.8, 2.0],
+      projected: [2.3, 2.6],
+      target: 1,
+      limit: 3,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Medication errors are on course to reach 3 per 1,000 doses',
+      suggestion: 'Suggested task: look at errors by ward, time and type',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees a sustained rise rather than one bad week, and suggests a review before any patient is harmed.',
+        where: ['AI Agents inbox', 'Metrics', 'Action Tracker'],
+        detail:
+          'Errors are reported one at a time, so a steady rise is easy to miss without someone watching the rate.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Clustering groups the error reports and shows most happen during the 8am and 10pm drug rounds, when nurses are interrupted. Root Cause Analysis confirms it.',
+        where: ['Clustering', 'Root Cause Analysis', 'Ask Sigma'],
+        detail:
+          'Ask Sigma answers questions like “Which wards reported the most missed doses last month?” straight from the data.',
+      },
+      {
+        title: 'Fix it as a project',
+        text: 'A DMAIC project brings in “do not disturb” tabards for nurses on drug rounds and a second check for high-risk medicines.',
+        where: ['DMAIC Projects', 'Action Tracker', 'SOP Builder'],
+        detail:
+          'The Project co-pilot agent notices when a phase is done or stuck, and the new drug round is written up as a standard procedure.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'The Sustain agent watches the error rate for six months, and the Audit Log records every approval for the medicines safety committee.',
+        where: ['AI Agents inbox', 'Control charts', 'Audit Log'],
+        detail:
+          'If the rate slips back by a tested amount, the agent proposes reopening the project.',
+      },
+    ],
+  },
+  {
+    id: 'clinic-no-shows',
+    category: 'healthcare',
+    industry: 'Outpatient clinics',
+    icon: 'ri-calendar-close-line',
+    photoAlt: 'A doctor talking with a mother and child in a clinic room',
+    title: 'More patients miss their clinic appointments',
+    summary: 'Missed appointments climb toward the limit; a model flags who is likely to miss, and staff call them first.',
+    problem:
+      'A hospital’s outpatient clinics expect about 8% of patients to miss their appointment, with a limit of 14%. The rate has risen to 11.8%, wasting clinic time while waiting lists grow.',
+    metric: {
+      name: 'Outpatient appointments missed',
+      unit: '%',
+      values: [8.2, 8.5, 8.9, 9.6, 10.4, 11.1, 11.8],
+      projected: [12.6, 13.5],
+      target: 8,
+      limit: 14,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Missed appointments are on course to pass 14%',
+      suggestion: 'Suggested task: find which appointments are most often missed',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees the rate rising week after week and suggests a task before clinics lose more time.',
+        where: ['AI Agents inbox', 'KPI Scorecards'],
+        detail:
+          'Scorecards by clinic and by day of week show where most appointments are missed.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Root Cause Analysis shows most missed appointments were booked more than six weeks ahead, and many letters went to old addresses.',
+        where: ['Root Cause Analysis', 'Classification Models', 'Data Quality'],
+        detail:
+          'A classification model trained on past appointments flags those most likely to be missed. Data Quality checks catch out-of-date contact details.',
+      },
+      {
+        title: 'Fix it fast',
+        text: 'A Kaizen event has clinic staff phone the patients flagged as likely to miss, three days ahead, and offer the slot to someone else if they can’t come.',
+        where: ['Kaizen', 'Automation Rules', 'Action Tracker'],
+        detail:
+          'An automation rule creates the daily call list as a task, so nobody has to build it by hand.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'Forecasts show the expected rate for each clinic, and control charts flag any clinic that drifts back up.',
+        where: ['Advanced Forecasting', 'Control charts', 'Dashboard'],
+        detail:
+          'Clinic managers get the figures in the weekly digest email.',
+      },
+    ],
+  },
+  {
+    id: 'claim-denials',
+    category: 'healthcare',
+    industry: 'Revenue cycle',
+    icon: 'ri-file-warning-line',
+    photoAlt: 'A stethoscope resting on a calculator',
+    title: 'More insurance claims are denied the first time',
+    summary: 'First-pass denials climb toward the limit; Data Quality checks catch missing details before claims go out.',
+    problem:
+      'A hospital group aims to have fewer than 5% of insurance claims denied when first submitted, with a limit of 10%. The denial rate has risen to 8.9%, and each denied claim has to be fixed and sent again.',
+    metric: {
+      name: 'Claims denied on first submission',
+      unit: '%',
+      values: [6.1, 6.4, 6.3, 7.0, 7.6, 8.3, 8.9],
+      projected: [9.6, 10.4],
+      target: 5,
+      limit: 10,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Claim denials are on course to pass 10%',
+      suggestion: 'Suggested task: group denials by reason and payer',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent spots the steady rise and suggests a task before cash flow is hit.',
+        where: ['AI Agents inbox', 'KPI Scorecards', 'Action Tracker'],
+        detail:
+          'Scorecards by payer and by service line show the rise is concentrated in two insurers.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Clustering groups denial reasons and shows most are for missing prior authorisation and wrong patient details. Root Cause Analysis traces both to registration.',
+        where: ['Clustering', 'Root Cause Analysis', 'Ask Sigma'],
+        detail:
+          'Ask Sigma answers questions like “Which payer denied the most claims for missing authorisation last month?”',
+      },
+      {
+        title: 'Fix it',
+        text: 'Data Quality checks now flag claims with missing details before they are sent, and an automation rule creates a task for each one.',
+        where: ['Data Quality', 'Automation Rules', 'SOP Builder'],
+        detail:
+          'The registration checklist is updated in the SOP Builder so front-desk staff capture the right details first time.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'Control charts track denials by payer, and the Follow-through agent checks the new checks brought the rate down.',
+        where: ['Control charts', 'AI Agents inbox', 'Dashboard'],
+        detail:
+          'The finance team sees denials and days in accounts receivable on the same dashboard.',
+      },
+    ],
+  },
+  {
+    id: 'radiology-turnaround',
+    category: 'healthcare',
+    industry: 'Radiology',
+    icon: 'ri-scan-2-line',
+    photoAlt: 'A radiographer positioning a patient in a CT scanner',
+    title: 'Scan reports take longer to come back',
+    summary: 'Hours from scan to report climb toward the limit; forecasting shows the evening backlog and a new rota clears it.',
+    problem:
+      'A radiology department aims to report inpatient scans within 6 hours, with a limit of 12. The average has risen to 8.8 hours, and doctors wait for results before they can treat or discharge.',
+    metric: {
+      name: 'Hours from scan to report',
+      unit: ' h',
+      values: [5.8, 6.0, 6.3, 6.9, 7.4, 8.1, 8.8],
+      projected: [9.6, 10.5],
+      target: 6,
+      limit: 12,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Report turnaround is on course to reach 12 hours',
+      suggestion: 'Suggested task: find when and where scans wait for a report',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees turnaround rising steadily and suggests a task before delays hold up treatment and discharges.',
+        where: ['AI Agents inbox', 'Metrics'],
+        detail:
+          'Scan and report times arrive from the radiology system through a data connection every hour.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Anomaly Detection shows scans done after 5pm wait longest. Advanced Forecasting shows evening scan numbers growing faster than reporting time.',
+        where: ['Anomaly Detection', 'Advanced Forecasting', 'Data Integration'],
+        detail:
+          'Forecasts come with confidence bands, so the team can see how sure the projection is before changing the rota.',
+      },
+      {
+        title: 'Fix it',
+        text: 'The department adds an evening reporting session and sorts the worklist so urgent inpatient scans are read first.',
+        where: ['What-If Analysis', 'Action Tracker', 'SOP Builder'],
+        detail:
+          'What-If Analysis compares an evening session against more weekend cover before the rota changes.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'Control charts watch turnaround by scan type, and the Data steward agent warns if the radiology feed stops.',
+        where: ['Control charts', 'AI Agents inbox', 'Dashboard'],
+        detail:
+          'Ward doctors and bed managers see current turnaround on the dashboard.',
+      },
+    ],
+  },
+  {
     id: 'downtime',
     category: 'manufacturing',
     industry: 'Maintenance',
