@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import AskSigmaModal from '../../../components/feature/AskSigmaModal';
 import BookDemoModal from './BookDemoModal';
+import { SCENARIOS } from '../../use-cases/scenarios';
 
 interface DropdownItem {
   title: string;
@@ -109,49 +110,18 @@ export default function Navigation() {
     }
   };
 
+  // Every example scenario, each opening its own page.
   const useCasesItems: DropdownSection = {
-    items: [
-      {
-        title: 'Manufacturing',
-        description: 'Reduce defects, improve yield, stabilize cycle time',
-        icon: 'ri-settings-3-line',
-        link: '/use-cases?industry=manufacturing'
-      },
-      {
-        title: 'Healthcare',
-        description: 'Readmissions, ED waits, infections and lab results',
-        icon: 'ri-heart-pulse-line',
-        link: '/use-cases?industry=healthcare'
-      },
-      {
-        title: 'Supply Chain & Logistics',
-        description: 'Speed fulfillment and reduce bottlenecks',
-        icon: 'ri-truck-line',
-        link: '/use-cases?industry=supply-chain'
-      },
-      {
-        title: 'Retail & E-Commerce',
-        description: 'Improve demand forecasting and returns reduction',
-        icon: 'ri-shopping-cart-line',
-        link: '/use-cases/store-layout'
-      },
-      {
-        title: 'Finance & Banking',
-        description: 'Reduce operational risk & SLA breaches',
-        icon: 'ri-bank-line',
-        link: '/use-cases/loan-processing'
-      },
-      {
-        title: 'SaaS & IT',
-        description: 'Improve uptime, deployment stability & customer experience',
-        icon: 'ri-cloud-line',
-        link: '/use-cases/release-errors'
-      }
-    ],
+    items: SCENARIOS.map((s) => ({
+      title: s.title,
+      description: s.industry,
+      icon: s.icon,
+      link: `/use-cases/${s.id}`,
+    })),
     cta: {
-      text: 'Talk to an Expert',
-      link: '/#contact'
-    }
+      text: `See all ${SCENARIOS.length} use cases`,
+      link: '/use-cases',
+    },
   };
 
   const resourcesItems: DropdownSection = {

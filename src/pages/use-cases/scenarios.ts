@@ -35,6 +35,8 @@ export interface Scenario {
   category: CategoryId;
   industry: string;
   icon: string;
+  /** Describes the scenario's photo (public/use-cases/<id>-1200.webp). */
+  photoAlt: string;
   title: string;
   /** One line shown before the scenario is opened. */
   summary: string;
@@ -63,6 +65,7 @@ export const SCENARIOS: Scenario[] = [
     category: 'healthcare',
     industry: 'Hospital quality',
     icon: 'ri-heart-pulse-line',
+    photoAlt: 'A doctor talking with a patient sitting up in a hospital bed',
     title: 'Heart-failure readmissions are creeping up',
     summary: '30-day readmissions drift toward the penalty limit, and the app flags it weeks before the breach.',
     problem:
@@ -118,6 +121,7 @@ export const SCENARIOS: Scenario[] = [
     category: 'healthcare',
     industry: 'Emergency department',
     icon: 'ri-first-aid-kit-line',
+    photoAlt: 'A patient resting in a hospital bed beside a monitor',
     title: 'Waits climb every evening',
     summary: 'Evening waits creep toward 45 minutes; a quick Kaizen fixes triage staffing at shift change.',
     problem:
@@ -173,6 +177,7 @@ export const SCENARIOS: Scenario[] = [
     category: 'manufacturing',
     industry: 'Manufacturing quality',
     icon: 'ri-settings-5-line',
+    photoAlt: 'Engineers working on a busy production line',
     title: 'A packaging line suddenly makes more defects',
     summary: "A sudden jump inside the limit is caught by control-chart rules and traced to a new supplier's film.",
     problem:
@@ -227,6 +232,7 @@ export const SCENARIOS: Scenario[] = [
     category: 'supply-chain',
     industry: 'Supply chain',
     icon: 'ri-truck-line',
+    photoAlt: 'A white lorry driving along a road through green fields',
     title: 'On-time deliveries slip, and a data feed goes quiet',
     summary: "Delivery performance slides while one supplier's feed stops updating, so the numbers can't be trusted.",
     problem:
@@ -282,6 +288,7 @@ export const SCENARIOS: Scenario[] = [
     category: 'healthcare',
     industry: 'Infection prevention',
     icon: 'ri-shield-cross-line',
+    photoAlt: 'A clinician in scrubs checking a monitor',
     title: 'Central-line infections rise in the ICU',
     summary: 'A run of high weeks is spotted as a sustained shift, traced to night-shift line care, and fixed with a standard bundle.',
     problem:
@@ -336,6 +343,7 @@ export const SCENARIOS: Scenario[] = [
     category: 'healthcare',
     industry: 'Laboratory',
     icon: 'ri-test-tube-line',
+    photoAlt: 'Rows of blood sample tubes with colourful caps',
     title: 'Critical lab results wait too long to be seen',
     summary: 'Unacknowledged critical results are escalated after 30 minutes, and the cause turns out to be a shared inbox at handover.',
     problem:
@@ -391,6 +399,7 @@ export const SCENARIOS: Scenario[] = [
     category: 'manufacturing',
     industry: 'Maintenance',
     icon: 'ri-tools-line',
+    photoAlt: 'Workers in hard hats repairing large machinery',
     title: 'Unplanned downtime keeps creeping up',
     summary: 'Stoppages trend toward the weekly limit; driver analysis points to one machine and a new maintenance plan brings them down.',
     problem:
@@ -446,6 +455,7 @@ export const SCENARIOS: Scenario[] = [
     category: 'supply-chain',
     industry: 'Inventory',
     icon: 'ri-archive-stack-line',
+    photoAlt: 'Long aisles of tall shelves in a warehouse',
     title: 'Fast-moving items keep running out',
     summary: 'Order fill rate slides as demand outgrows reorder points; forecasts and what-if analysis set new stock levels.',
     problem:
@@ -501,6 +511,7 @@ export const SCENARIOS: Scenario[] = [
     category: 'financial',
     industry: 'Lending operations',
     icon: 'ri-bank-line',
+    photoAlt: 'A woman reviewing paperwork at a bright office table',
     title: 'Loan applications take longer, and rework creeps in',
     summary: 'Processing time drifts toward the service limit; incomplete applications bouncing back turn out to be the cause.',
     problem:
@@ -556,6 +567,7 @@ export const SCENARIOS: Scenario[] = [
     category: 'retail',
     industry: 'Retail stores',
     icon: 'ri-store-2-line',
+    photoAlt: 'A family shopping together in a grocery store',
     title: 'Sales conversion drops after a store layout change',
     summary: 'An A/B comparison of changed and unchanged stores proves the new layout is to blame before it rolls out everywhere.',
     problem:
@@ -611,6 +623,7 @@ export const SCENARIOS: Scenario[] = [
     category: 'technology',
     industry: 'Software and IT',
     icon: 'ri-server-line',
+    photoAlt: 'A software team working together around a computer screen',
     title: 'Error rate jumps after a release',
     summary: 'An hourly control-chart check catches the spike within the hour, and the team traces it to one endpoint in the new release.',
     problem:
@@ -665,6 +678,7 @@ export const SCENARIOS: Scenario[] = [
     category: 'service',
     industry: 'Contact centre',
     icon: 'ri-customer-service-2-line',
+    photoAlt: 'A smiling contact-centre agent wearing a headset',
     title: 'More callers hang up before they reach someone',
     summary: 'Abandoned calls rise toward the limit; simulations test a new rota before anyone changes shifts.',
     problem:

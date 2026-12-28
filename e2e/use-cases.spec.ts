@@ -1,17 +1,25 @@
 import { expect, test } from '@playwright/test';
 import { FakeSupabase } from './fakeSupabase';
 
-test('the use cases list is grouped by industry and each scenario opens its own page @phone', async ({ page }) => {
+test('the use cases page has featured stories, search, filters and pages of picture cards @phone', async ({ page }) => {
   const fake = new FakeSupabase();
   await fake.install(page);
   await page.goto('/use-cases');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('first warning');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('solved step by step');
 
-  const cards = page.locator('#scenarios a[href^="/use-cases/"]');
-  await expect(cards).toHaveCount(12);
-  for (const group of ['Healthcare', 'Manufacturing', 'Supply chain', 'Financial services', 'Retail', 'Technology', 'Customer service']) {
-    await expect(page.getByRole('heading', { level: 3, name: new RegExp(`^${group} ·`) })).toBeVisible();
-  }
+  // Featured stories, each with a photo and a link to the scenario.
+  const featured = page.locator('#featured article');
+  await expect(featured).toHaveCount(3);
+  await expect(featured.first().locator('img')).toHaveAttribute('src', /\/use-cases\/readmissions-1200\.webp$/);
+
+  // Browse: nine picture cards to a page, with a count like the reference layout.
+  const browse = page.locator('#browse');
+  const cards = browse.locator('ul a[href^="/use-cases/"]');
+  await expect(cards).toHaveCount(9);
+  await expect(browse.getByText('Displaying 1–9 (12)')).toBeVisible();
+  await browse.getByRole('button', { name: 'Page 2' }).click();
+  await expect(cards).toHaveCount(3);
+  await expect(browse.getByText('Displaying 10–12 (12)')).toBeVisible();
 
   // The filter narrows the list and is kept in the address.
   const filters = page.getByRole('group', { name: 'Filter by industry' });
@@ -19,10 +27,29 @@ test('the use cases list is grouped by industry and each scenario opens its own 
   await expect(cards).toHaveCount(4);
   await expect(page).toHaveURL(/\?industry=healthcare$/);
   await filters.getByRole('button', { name: /^All industries/ }).click();
-  await expect(cards).toHaveCount(12);
+
+  // Search finds scenarios by what they are about.
+  const search = page.getByRole('searchbox', { name: 'Search use cases' });
+  await search.fill('deliveries');
+  await expect(cards).toHaveCount(1);
+  await search.fill('zzz nothing');
+  await expect(browse.getByText(/Nothing matches/)).toBeVisible();
+  await browse.getByRole('button', { name: 'Clear search and filters' }).click();
+  await expect(cards).toHaveCount(9);
+
+  // Every scenario's photos are served (cards further down load lazily, so
+  // ask for the files directly).
+  const ids = await page.locator('#browse ul a[href^="/use-cases/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!.split('/').pop()!));
+  for (const id of ids) {
+    for (const w of [640, 1200]) {
+      const res = await page.request.get(`/use-cases/${id}-${w}.webp`);
+      expect(res.status(), `${id}-${w}`).toBe(200);
+      expect(res.headers()['content-type']).toContain('image/webp');
+    }
+  }
 
   // A card opens the scenario on a new page.
-  await page.getByRole('link', { name: /Critical lab results wait too long to be seen/ }).click();
+  await cards.filter({ hasText: 'Critical lab results wait too long to be seen' }).click();
   await expect(page).toHaveURL(/\/use-cases\/lab-results$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Critical lab results wait too long to be seen' })).toBeVisible();
   await expect(page.locator('main ol > li').filter({ has: page.getByRole('heading', { level: 3 }) })).toHaveCount(4);
@@ -56,4 +83,16 @@ test('old links to sections of the page forward to the scenario pages', async ({
   // An unknown scenario goes back to the list.
   await page.goto('/use-cases/not-a-scenario');
   await expect(page).toHaveURL(/\/use-cases$/);
+});
+
+test('the Use Cases menu lists every scenario and opens its page', async ({ page }) => {
+  const fake = new FakeSupabase();
+  await fake.install(page);
+  await page.goto('/');
+  await page.getByText('Use Cases', { exact: true }).first().hover();
+  const links = page.locator('nav a[href^="/use-cases/"]');
+  await expect(links).toHaveCount(12);
+  await links.filter({ hasText: 'More callers hang up before they reach someone' }).click();
+  await expect(page).toHaveURL(/\/use-cases\/customer-service$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'More callers hang up before they reach someone' })).toBeVisible();
 });

@@ -5,7 +5,7 @@ import Footer from '../home/components/Footer';
 import BookDemoModal from '../home/components/BookDemoModal';
 import SEOHead from '../../components/common/SEOHead';
 import { CATEGORIES, SCENARIOS } from './scenarios';
-import { ProblemPanel, SITE_URL, ScenarioCard, StepList, TryItBand, scenarioPath } from './parts';
+import { CATEGORY_TONE, ProblemPanel, SITE_URL, ScenarioCard, ScenarioPhoto, StepList, TryItBand, scenarioPath } from './parts';
 
 /** One example scenario on its own page: /use-cases/:scenarioId */
 export default function ScenarioPage() {
@@ -61,34 +61,41 @@ export default function ScenarioPage() {
 
       <main>
         {/* Opening */}
-        <section className="relative isolate overflow-hidden bg-ink-950 pt-32 pb-14 sm:pt-40 sm:pb-16">
+        <section className="relative isolate overflow-hidden bg-gradient-to-br from-cyan-800 via-cyan-600 to-teal-400 pt-28 pb-14 sm:pt-32 sm:pb-16">
           <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-            <div className="absolute -top-40 left-1/2 h-[480px] w-[860px] -translate-x-1/2 rounded-full bg-teal-500/20 blur-[130px] animate-aurora" />
-            <div className="absolute inset-0 bg-grid-dark mask-fade-b opacity-60" />
+            <div className="absolute -right-32 top-10 h-[420px] w-[420px] rounded-full bg-sky-300/30 blur-3xl" />
+            <div className="absolute -left-24 bottom-0 h-[360px] w-[360px] rounded-full bg-white/10 blur-3xl" />
           </div>
           <div className="pm-container">
             <nav aria-label="Breadcrumb">
-              <ol className="flex flex-wrap items-center gap-1.5 text-[13px] text-white/55">
-                <li><Link to="/use-cases" className="hover:text-white">Use cases</Link></li>
+              <ol className="flex flex-wrap items-center gap-1.5 text-[13px] text-white/75">
+                <li><Link to="/use-cases" className="hover:text-white hover:underline">Use cases</Link></li>
                 <li aria-hidden="true"><i className="ri-arrow-right-s-line" /></li>
-                <li><Link to={`/use-cases?industry=${category.id}`} className="hover:text-white">{category.label}</Link></li>
+                <li><Link to={`/use-cases?industry=${category.id}`} className="hover:text-white hover:underline">{category.label}</Link></li>
               </ol>
             </nav>
-            <div className="mt-8 flex items-center gap-3">
-              <span className="grid h-11 w-11 place-items-center rounded-xl bg-white/10 text-teal-300">
-                <i aria-hidden="true" className={`${scenario.icon} text-xl`} />
-              </span>
-              <span className="text-[14px] font-semibold text-teal-300">{scenario.industry}</span>
+            <div className="mt-8 grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,540px)]">
+              <div>
+                <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12.5px] font-semibold ${CATEGORY_TONE[scenario.category]}`}>
+                  <i aria-hidden="true" className={scenario.icon} />
+                  {scenario.industry}
+                </span>
+                <h1 className="mt-5 text-4xl font-semibold leading-[1.06] tracking-[-0.03em] text-white text-balance sm:text-5xl">
+                  {scenario.title}
+                </h1>
+                <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/85">{scenario.summary}</p>
+              </div>
+              <div className="overflow-hidden rounded-2xl shadow-2xl ring-4 ring-white/20">
+                <div className="aspect-[16/10]">
+                  <ScenarioPhoto scenario={scenario} sizes="(min-width: 1024px) 540px, 100vw" eager />
+                </div>
+              </div>
             </div>
-            <h1 className="mt-5 max-w-3xl text-4xl font-semibold leading-[1.06] tracking-[-0.03em] text-white text-balance sm:text-5xl lg:text-6xl">
-              {scenario.title}
-            </h1>
-            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-white/65">{scenario.summary}</p>
           </div>
         </section>
 
         {/* The scenario */}
-        <section className="pm-section bg-slate-50">
+        <section className="pm-section bg-[#FAF9F7]">
           <div className="pm-container grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
             <div className="lg:sticky lg:top-28 lg:self-start">
               <ProblemPanel scenario={scenario} />

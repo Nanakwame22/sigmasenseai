@@ -101,22 +101,69 @@ export function StepList({ scenario }: { scenario: Scenario }) {
   );
 }
 
-/** A card that links to a scenario's own page. */
+/** A scenario's photo, stored in public/use-cases at two widths. */
+export function ScenarioPhoto({
+  scenario,
+  sizes,
+  className = '',
+  eager = false,
+}: {
+  scenario: Scenario;
+  sizes: string;
+  className?: string;
+  eager?: boolean;
+}) {
+  const base = `/use-cases/${scenario.id}`;
+  return (
+    <img
+      src={`${base}-1200.webp`}
+      srcSet={`${base}-640.webp 640w, ${base}-1200.webp 1200w`}
+      sizes={sizes}
+      alt={scenario.photoAlt}
+      width={1200}
+      height={750}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
+      className={`h-full w-full object-cover ${className}`}
+    />
+  );
+}
+
+/** Light accent colours per industry, for the tag on each card. */
+export const CATEGORY_TONE: Record<string, string> = {
+  healthcare: 'bg-rose-50 text-rose-700',
+  manufacturing: 'bg-amber-50 text-amber-800',
+  'supply-chain': 'bg-sky-50 text-sky-700',
+  financial: 'bg-emerald-50 text-emerald-700',
+  retail: 'bg-indigo-50 text-indigo-700',
+  technology: 'bg-cyan-50 text-cyan-800',
+  service: 'bg-orange-50 text-orange-700',
+};
+
+/** A picture card that links to a scenario's own page. */
 export function ScenarioCard({ scenario }: { scenario: Scenario }) {
   return (
     <Link
       to={scenarioPath(scenario.id)}
-      className="group flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-6 transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_20px_50px_-24px_rgba(11,31,41,0.35)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600 motion-reduce:hover:translate-y-0"
+      className="group flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 transition hover:-translate-y-1 hover:shadow-[0_24px_50px_-24px_rgba(11,31,41,0.4)] hover:ring-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600 motion-reduce:hover:translate-y-0"
     >
-      <span className="grid h-11 w-11 place-items-center rounded-xl bg-cyan-50 text-cyan-700 transition group-hover:bg-slate-900 group-hover:text-white">
-        <i aria-hidden="true" className={`${scenario.icon} text-xl`} />
+      <span className="relative block aspect-[16/10] overflow-hidden bg-slate-100">
+        <ScenarioPhoto scenario={scenario} sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw" className="transition-transform duration-500 group-hover:scale-[1.04] motion-reduce:group-hover:scale-100" />
+        <span className={`absolute left-3 top-3 rounded-md px-2 py-1 text-[11.5px] font-semibold shadow-sm ring-1 ring-black/5 ${CATEGORY_TONE[scenario.category] ?? 'bg-white text-slate-800'}`}>
+          {scenario.industry}
+        </span>
       </span>
-      <span className="mt-5 text-[13px] font-semibold text-cyan-700">{scenario.industry}</span>
-      <span className="mt-1 text-lg font-semibold leading-snug text-slate-900">{scenario.title}</span>
-      <span className="mt-2 text-[14.5px] leading-relaxed text-slate-600">{scenario.summary}</span>
-      <span className="mt-auto inline-flex items-center gap-1 pt-5 text-sm font-semibold text-slate-900">
-        Read the scenario
-        <i aria-hidden="true" className="ri-arrow-right-line transition-transform group-hover:translate-x-0.5" />
+      <span className="flex flex-1 flex-col p-5">
+        <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-slate-500">
+          <i aria-hidden="true" className={`${scenario.icon} text-sm text-slate-400`} />
+          {scenario.metric.name}
+        </span>
+        <span className="mt-2 text-[17px] font-semibold leading-snug text-slate-900 group-hover:text-cyan-800">{scenario.title}</span>
+        <span className="mt-2 text-[14px] leading-relaxed text-slate-600">{scenario.summary}</span>
+        <span className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-semibold text-cyan-700">
+          Read the scenario
+          <i aria-hidden="true" className="ri-arrow-right-line transition-transform group-hover:translate-x-0.5" />
+        </span>
       </span>
     </Link>
   );
@@ -126,20 +173,21 @@ export function ScenarioCard({ scenario }: { scenario: Scenario }) {
 export function TryItBand({ onBookDemo }: { onBookDemo: () => void }) {
   return (
     <section className="bg-white px-4 pb-16 sm:px-6 lg:pb-24">
-      <div className="relative isolate mx-auto max-w-[1240px] overflow-hidden rounded-[32px] bg-ink-950 px-6 py-16 text-center sm:px-12 lg:py-20">
+      <div className="relative isolate mx-auto max-w-[1240px] overflow-hidden rounded-[32px] bg-gradient-to-br from-cyan-800 via-cyan-700 to-teal-600 px-6 py-16 text-center sm:px-12 lg:py-20">
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-          <div className="absolute -top-32 left-1/2 h-[420px] w-[760px] -translate-x-1/2 rounded-full bg-teal-500/20 blur-[130px]" />
+          <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-white/15 blur-3xl" />
+          <div className="absolute -bottom-28 -left-20 h-80 w-80 rounded-full bg-amber-300/25 blur-3xl" />
         </div>
         <h2 className="mx-auto max-w-2xl text-3xl font-semibold leading-[1.1] tracking-[-0.02em] text-white text-balance sm:text-5xl">
           Try it on your own numbers.
         </h2>
-        <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-white/60">
+        <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-white/85">
           Upload a spreadsheet or connect a system, and see the same steps on your own data.
         </p>
         <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
           <Link
             to="/auth/signup"
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-8 py-4 text-[15px] font-semibold text-ink-950 transition hover:bg-slate-100"
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-8 py-4 text-[15px] font-semibold text-cyan-900 shadow-lg transition hover:bg-cyan-50"
           >
             Start free trial
             <i aria-hidden="true" className="ri-arrow-right-line" />
@@ -147,13 +195,13 @@ export function TryItBand({ onBookDemo }: { onBookDemo: () => void }) {
           <button
             type="button"
             onClick={onBookDemo}
-            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-8 py-4 text-[15px] font-semibold text-white transition hover:bg-white/[0.08]"
+            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full border border-white/40 bg-white/10 px-8 py-4 text-[15px] font-semibold text-white transition hover:bg-white/20"
           >
-            <i aria-hidden="true" className="ri-calendar-event-line text-teal-300" />
+            <i aria-hidden="true" className="ri-calendar-event-line" />
             Book a demo
           </button>
         </div>
-        <p className="mt-6 text-[13px] text-white/40">14-day free trial · No credit card · Cancel anytime</p>
+        <p className="mt-6 text-[13px] text-white/75">14-day free trial · No credit card · Cancel anytime</p>
       </div>
     </section>
   );
