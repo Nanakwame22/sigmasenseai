@@ -46,5 +46,6 @@ use, no attribution required. Cropped to 16:10 and saved as WebP at 1200 and
 | damaged-shipments | photo-1532635026-d12867005472 |
 | cold-chain | photo-1758445515456-d2c834db05fc |
 | order-to-ship | photo-1793934914832-2aed73d01bf6 |
+| staff-utilisation | photo-1749065312519-1902cb8431ae |
 
 To view one: https://images.unsplash.com/<photo id>

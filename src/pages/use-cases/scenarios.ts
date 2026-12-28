@@ -854,6 +854,62 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    id: 'staff-utilisation',
+    category: 'healthcare',
+    industry: 'Nursing workforce',
+    icon: 'ri-nurse-line',
+    photoAlt: 'A nurse in navy scrubs leaning over a patient in a hospital bed',
+    title: 'Nurses are stretched past safe working levels',
+    summary: 'Nurse utilisation climbs toward the safe limit; matching the rota to patient need brings it back without more agency spending.',
+    problem:
+      'A hospital plans its wards so nurses spend about 85% of their rostered hours on direct patient care, with a safe limit of 95%. Utilisation has risen to 93%, so nurses miss breaks, handovers get rushed and agency spending keeps climbing.',
+    metric: {
+      name: 'Nurse utilisation',
+      unit: '%',
+      values: [85.5, 86.4, 87.8, 89.1, 90.6, 91.8, 93.0],
+      projected: [94.2, 95.4],
+      target: 85,
+      limit: 95,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Nurse utilisation is on course to pass 95%',
+      suggestion: 'Suggested task: compare nursing hours with patient need by ward and shift',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees utilisation rising every week and suggests a task before wards pass the safe limit.',
+        where: ['AI Agents inbox', 'Metrics'],
+        detail:
+          'Rostered hours come from the rota system and patient dependency scores from the ward system, joined each shift through a data connection.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Clustering groups wards by how their workload moves through the week. Three medical wards run above 97% on weekday mornings, while two surgical wards sit near 75% after elective lists were cut.',
+        where: ['Clustering', 'Anomaly Detection', 'Data Integration'],
+        detail:
+          'Benchmarking compares each ward with similar wards, so the team sees where hours are short and where they are spare.',
+      },
+      {
+        title: 'Fix it',
+        text: 'The hospital moves hours from the quieter surgical wards to a shared float pool, sets each ward’s rota from forecast patient need, and books bank staff before agency.',
+        where: ['Advanced Forecasting', 'What-If Analysis', 'Action Tracker'],
+        detail:
+          'What-If Analysis compares a float pool against adding posts, so the change is costed before the rota is rewritten.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'Control charts watch utilisation for each ward and shift, and Alerts tell the staffing office when a ward is forecast to pass 95% in the next two days.',
+        where: ['Control charts', 'Alerts', 'Dashboard'],
+        detail:
+          'Ward managers and the staffing office see the same live view, so cover is moved before a shift starts, not during it.',
+      },
+    ],
+  },
+  {
     id: 'downtime',
     category: 'manufacturing',
     industry: 'Maintenance',

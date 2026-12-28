@@ -1185,6 +1185,35 @@ export const DETAILS: Record<string, ScenarioDetail> = {
       wins: ['Dispatch under the 12-hour promise', 'Ready for peak season', 'Fewer calls about late orders'],
     },
   },
+  'staff-utilisation': {
+    context:
+      'The hospital has 24 adult wards and about 1,100 registered nurses. Each shift, the staffing office balances rostered hours against how much care patients need.',
+    whyMissed:
+      'Across the hospital, utilisation looks only a little high, because quieter wards balance out busy ones. The strain sits on a few wards at particular times, and it shows up as missed breaks and agency bookings rather than in one report.',
+    affects: ['Ward nurses', 'Patients', 'Ward managers', 'The staffing office', 'Finance'],
+    impact: [
+      { icon: 'ri-time-line', value: '1 in 3', label: 'shifts on busy wards with a missed break' },
+      { icon: 'ri-user-unfollow-line', value: '+4 pts', label: 'rise in nurse turnover over the year' },
+      { icon: 'ri-money-dollar-circle-line', value: '$62K', label: 'a week spent on agency nurses' },
+    ],
+    causes: [
+      { name: 'Rotas set by habit, not by patient need', share: 41 },
+      { name: 'Spare hours stuck on quieter wards', share: 27 },
+      { name: 'Gaps filled late, so agency is booked', share: 19 },
+      { name: 'Other', share: 13 },
+    ],
+    actions: [
+      { task: 'Set each ward’s rota from forecast patient need', owner: 'Deputy chief nurse', week: 'Week 2' },
+      { task: 'Create a float pool from quieter surgical wards', owner: 'Head of nursing, surgery', week: 'Week 3' },
+      { task: 'Book bank staff 48 hours ahead, before agency', owner: 'Staffing office manager', week: 'Week 1' },
+      { task: 'Hold a daily 9am staffing huddle with ward managers', owner: 'Matron', week: 'Week 2' },
+    ],
+    result: {
+      value: 86.5,
+      weeks: 10,
+      wins: ['Utilisation back near the 85% plan', 'Agency spending down by about half', 'Fewer missed breaks on the busiest wards'],
+    },
+  },
 };
 
 /**
