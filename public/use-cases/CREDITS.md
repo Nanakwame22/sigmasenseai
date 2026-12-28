@@ -34,5 +34,11 @@ use, no attribution required. Cropped to 16:10 and saved as WebP at 1200 and
 | clinic-no-shows | photo-1758691462126-2ee47c8bf9e7 |
 | claim-denials | photo-1708449903767-c4e97772c26e |
 | radiology-turnaround | photo-1758206523830-a5b8afb372a6 |
+| equipment-effectiveness | photo-1716191299980-a6e8827ba10b |
+| changeover-time | photo-1675109786596-0c20239ad292 |
+| supplier-quality | photo-1758873263563-5ba4aa330799 |
+| energy-per-unit | photo-1474674556023-efef886fa147 |
+| workplace-injuries | photo-1622612063021-116cc3407145 |
+| fill-weight | photo-1645026362029-fa8a3a9dba21 |
 
 To view one: https://images.unsplash.com/<photo id>

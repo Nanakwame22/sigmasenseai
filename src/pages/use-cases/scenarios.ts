@@ -966,6 +966,342 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    id: 'equipment-effectiveness',
+    category: 'manufacturing',
+    industry: 'Automated assembly',
+    icon: 'ri-robot-2-line',
+    photoAlt: 'A blue robot arm working on an automated assembly line',
+    title: 'The assembly line is producing less than it should',
+    summary: 'Equipment effectiveness slides toward the limit; a loss breakdown shows short stops, not breakdowns, are the cause.',
+    problem:
+      'An assembly plant aims for 80% overall equipment effectiveness (OEE) on its robot cell, and treats under 65% as a problem. Over two months OEE has slipped from 78% to 69%, with no single big breakdown to blame.',
+    metric: {
+      name: 'Overall equipment effectiveness',
+      unit: '%',
+      values: [78, 77, 76, 74, 73, 71, 69],
+      projected: [67, 65],
+      target: 80,
+      limit: 65,
+      limitSide: 'lower',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'OEE is on course to fall below 65%',
+      suggestion: 'Suggested task: break down where the cell is losing time',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees OEE falling steadily and suggests a task before the cell falls behind its production plan.',
+        where: ['AI Agents inbox', 'KPI Scorecards', 'Action Tracker'],
+        detail:
+          'Scorecards split OEE into availability, speed and quality, so the team can see which part is falling.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Anomaly Detection and Root Cause Analysis show most lost time comes from hundreds of short stops when parts jam in the feeder, not from long breakdowns.',
+        where: ['Anomaly Detection', 'Root Cause Analysis', 'Data Integration'],
+        detail:
+          'Machine data arrives from the line through a data connection, so short stops that operators never log are still counted.',
+      },
+      {
+        title: 'Fix it as a project',
+        text: 'A DMAIC project redesigns the feeder guide, adds a sensor to clear jams automatically and sets a cleaning routine.',
+        where: ['DMAIC Projects', 'Action Tracker', 'SOP Builder'],
+        detail:
+          'The Project co-pilot agent notices when a phase is done or stuck, and the Follow-through agent checks each change moved OEE.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'The Sustain agent watches OEE for six months, and control charts track short stops per shift.',
+        where: ['AI Agents inbox', 'Control charts', 'Dashboard'],
+        detail:
+          'Shift leaders see OEE for their shift on the dashboard at handover.',
+      },
+    ],
+  },
+  {
+    id: 'changeover-time',
+    category: 'manufacturing',
+    industry: 'Plastic moulding',
+    icon: 'ri-swap-box-line',
+    photoAlt: 'A technician working at a plastic moulding machine',
+    title: 'Changeovers between products take longer',
+    summary: 'Mould changes creep toward 70 minutes; a quick-changeover Kaizen moves most of the work outside downtime.',
+    problem:
+      'A moulding plant aims to change a machine from one product to the next in 40 minutes, with a limit of 70. As the product range has grown, the average changeover has crept up to 60 minutes.',
+    metric: {
+      name: 'Average changeover time',
+      unit: ' min',
+      values: [42, 44, 47, 49, 53, 56, 60],
+      projected: [64, 68],
+      target: 40,
+      limit: 70,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Changeover time is on course to reach 70 minutes',
+      suggestion: 'Suggested task: film a changeover and find the waiting time',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees changeovers getting longer week after week and suggests a task before planners start cutting product runs.',
+        where: ['AI Agents inbox', 'Metrics'],
+        detail:
+          'Longer changeovers push planners to run bigger batches, which fills the warehouse with stock nobody ordered yet.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Root Cause Analysis shows most of the time is spent looking for tools and heating the new mould after the machine has stopped.',
+        where: ['Root Cause Analysis', 'Hypothesis Testing', 'Ask Sigma'],
+        detail:
+          'A hypothesis test shows changeovers on machines with a tool trolley are faster, so the difference is real.',
+      },
+      {
+        title: 'Fix it fast',
+        text: 'A Kaizen event preheats the next mould while the machine is still running, adds a tool trolley to every machine and standardises the clamps.',
+        where: ['Kaizen', 'Action Tracker', 'SOP Builder'],
+        detail:
+          'The new changeover steps are written up with photos in the SOP Builder, so every shift does it the same way.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'Control charts track changeover time per machine, and the Follow-through agent checks the gain held on every machine.',
+        where: ['Control charts', 'AI Agents inbox', 'Dashboard'],
+        detail:
+          'Planners see the shorter changeovers and can schedule smaller, more frequent runs.',
+      },
+    ],
+  },
+  {
+    id: 'supplier-quality',
+    category: 'manufacturing',
+    industry: 'Automotive parts',
+    icon: 'ri-ruler-2-line',
+    photoAlt: 'Hands measuring a part with a digital caliper',
+    title: 'More bought-in parts fail inspection',
+    summary: 'Incoming rejects climb toward the limit; scorecards pin it on one supplier and one dimension.',
+    problem:
+      'A parts maker expects no more than 0.5% of bought-in parts to fail incoming inspection, with a limit of 2%. The reject rate has risen to 1.5%, and bad parts are slowing assembly.',
+    metric: {
+      name: 'Bought-in parts rejected at inspection',
+      unit: '%',
+      values: [0.6, 0.7, 0.6, 0.9, 1.1, 1.3, 1.5],
+      projected: [1.7, 2.0],
+      target: 0.5,
+      limit: 2,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Incoming rejects are on course to reach 2%',
+      suggestion: 'Suggested task: compare reject rates by supplier and part',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees rejects climbing and suggests comparing suppliers before bad parts reach the line.',
+        where: ['AI Agents inbox', 'KPI Scorecards'],
+        detail:
+          'Scorecards by supplier and part number show where the rise comes from.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Scorecards show one supplier accounts for most rejects, nearly all for a single hole diameter. A hypothesis test confirms their parts differ from other suppliers’.',
+        where: ['KPI Scorecards', 'Hypothesis Testing', 'Root Cause Analysis'],
+        detail:
+          'Root Cause Analysis with the supplier traces it to a worn drilling tool at their plant.',
+      },
+      {
+        title: 'Fix it',
+        text: 'The supplier replaces the tool and adds a check, and the plant tightens inspection on that part until the rate recovers.',
+        where: ['Action Tracker', 'Automation Rules', 'Data Integration'],
+        detail:
+          'An automation rule creates a task whenever any supplier’s reject rate passes 1%, so the next problem is caught sooner.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'Control charts track rejects per supplier, and the Follow-through agent checks the supplier’s fix held.',
+        where: ['Control charts', 'AI Agents inbox', 'Dashboard'],
+        detail:
+          'Supplier scorecards are shared at quarterly reviews, using the same data.',
+      },
+    ],
+  },
+  {
+    id: 'energy-per-unit',
+    category: 'manufacturing',
+    industry: 'Steel production',
+    icon: 'ri-fire-line',
+    photoAlt: 'A crane lifting a glowing ladle of molten metal in a steel mill',
+    title: 'Each tonne of steel takes more energy',
+    summary: 'Energy per tonne creeps toward the limit; clustering finds the batches that waste heat, and a schedule change fixes it.',
+    problem:
+      'A steel mill aims to use 400 kWh of electricity per tonne, with a limit of 470 set by its energy contract and carbon targets. Usage has crept up to 450 kWh per tonne.',
+    metric: {
+      name: 'Electricity per tonne',
+      unit: ' kWh/t',
+      values: [410, 412, 418, 425, 433, 441, 450],
+      projected: [458, 466],
+      target: 400,
+      limit: 470,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Energy per tonne is on course to pass 470 kWh',
+      suggestion: 'Suggested task: find which batches use the most energy',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees energy per tonne rising steadily and suggests a task before the plant breaks its energy contract.',
+        where: ['AI Agents inbox', 'ETL Pipelines'],
+        detail:
+          'Meter readings and batch records arrive every hour through an ETL pipeline.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Clustering groups batches by energy use and shows the worst ones waited longest between melting and casting, losing heat that had to be put back.',
+        where: ['Clustering', 'Root Cause Analysis', 'What-If Analysis'],
+        detail:
+          'What-If Analysis estimates how much energy shorter waits would save before the schedule changes.',
+      },
+      {
+        title: 'Fix it',
+        text: 'Planners change the schedule so the caster is ready when each melt finishes, and the furnace lid is kept closed while waiting.',
+        where: ['Action Tracker', 'SOP Builder'],
+        detail:
+          'The Follow-through agent checks energy per tonne came down once the new schedule was in place.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'Control charts track energy per tonne, and forecasts show the year’s total against the contract.',
+        where: ['Control charts', 'Advanced Forecasting', 'Dashboard'],
+        detail:
+          'The energy manager sees the forecast for the contract year on the dashboard.',
+      },
+    ],
+  },
+  {
+    id: 'workplace-injuries',
+    category: 'manufacturing',
+    industry: 'Plant safety',
+    icon: 'ri-shield-user-line',
+    photoAlt: 'Factory workers in hard hats and high-visibility vests',
+    title: 'Minor injuries on the shop floor are rising',
+    summary: 'The injury rate climbs toward the limit; grouping incident reports points to one task, and a new tool removes the risk.',
+    problem:
+      'A plant aims for fewer than 1.5 recordable injuries per 200,000 hours worked, with a limit of 4. The rate has doubled to 3.1, mostly cuts and strains.',
+    metric: {
+      name: 'Recordable injuries per 200,000 hours',
+      unit: '',
+      values: [1.8, 1.9, 2.1, 2.3, 2.6, 2.8, 3.1],
+      projected: [3.4, 3.7],
+      target: 1.5,
+      limit: 4,
+      limitSide: 'upper',
+      period: 'Monthly by week',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'The injury rate is on course to reach 4',
+      suggestion: 'Suggested task: group recent incidents by task and area',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees a sustained rise and suggests a review before someone is seriously hurt.',
+        where: ['AI Agents inbox', 'Metrics', 'Action Tracker'],
+        detail:
+          'Near misses are tracked too, because they often rise before injuries do.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Clustering groups incident reports and shows most injuries happen when operators clear jams by hand on two packing machines.',
+        where: ['Clustering', 'Root Cause Analysis', 'Ask Sigma'],
+        detail:
+          'Ask Sigma answers questions like “How many hand injuries were there on the packing lines this quarter?”',
+      },
+      {
+        title: 'Fix it fast',
+        text: 'A Kaizen event adds a jam-clearing tool and a guard interlock to both machines, and retrains operators.',
+        where: ['Kaizen', 'Action Tracker', 'SOP Builder'],
+        detail:
+          'The safe jam-clearing method is written up as a standard procedure and added to induction training.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'The Sustain agent watches the injury rate for six months, and the Audit Log records every change for the safety committee.',
+        where: ['AI Agents inbox', 'Control charts', 'Audit Log'],
+        detail:
+          'If the rate slips back by a tested amount, the agent proposes looking at it again.',
+      },
+    ],
+  },
+  {
+    id: 'fill-weight',
+    category: 'manufacturing',
+    industry: 'Bakery production',
+    icon: 'ri-scales-3-line',
+    photoAlt: 'Trays of freshly baked pastries on a production line',
+    title: 'Packs are giving away more product than declared',
+    summary: 'Overfill creeps up as operators play safe; a control chart on the filler lets them aim closer to the target.',
+    problem:
+      'A bakery aims to put no more than 1% extra product in each pack above the declared weight, with a limit of 3%. Giveaway has crept up to 2.4%, a cost on every pack sold.',
+    metric: {
+      name: 'Product given away above declared weight',
+      unit: '%',
+      values: [1.2, 1.3, 1.4, 1.6, 1.9, 2.1, 2.4],
+      projected: [2.7, 3.0],
+      target: 1,
+      limit: 3,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Giveaway is on course to reach 3%',
+      suggestion: 'Suggested task: check how the depositor is being set',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees giveaway rising week after week and suggests checking the depositor settings.',
+        where: ['AI Agents inbox', 'Metrics'],
+        detail:
+          'Checkweigher readings arrive from the line automatically, so every pack is counted, not just samples.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Root Cause Analysis shows operators have been turning the depositor up after underweight rejects, then not turning it back down.',
+        where: ['Root Cause Analysis', 'Hypothesis Testing', 'Data Integration'],
+        detail:
+          'A hypothesis test confirms the spread of weights hasn’t changed, only the average, so the machine itself is fine.',
+      },
+      {
+        title: 'Fix it',
+        text: 'Operators get a live control chart of pack weights at the line, with a rule for when to adjust and when to leave it alone.',
+        where: ['Control charts', 'Automation Rules', 'SOP Builder'],
+        detail:
+          'An automation rule sends an alert when the average weight drifts more than 1.5% above the target.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'The Follow-through agent checks giveaway came down, and the Sustain agent watches it for six months.',
+        where: ['AI Agents inbox', 'Control charts', 'Dashboard'],
+        detail:
+          'The site manager sees giveaway in money terms on the dashboard each week.',
+      },
+    ],
+  },
+  {
     id: 'inventory',
     category: 'supply-chain',
     industry: 'Inventory',

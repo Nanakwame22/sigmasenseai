@@ -222,7 +222,7 @@ export default function Navigation() {
 
     return (
       <div 
-        className={`absolute top-full left-1/2 -translate-x-1/2 mt-2 ${menu === 'usecases' ? 'w-[900px]' : 'w-[720px]'} bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden transition-all duration-300 ${
+        className={`${menu === 'usecases' ? 'fixed top-[62px] w-[min(960px,calc(100vw-32px))]' : 'absolute top-full mt-2 w-[720px]'} left-1/2 -translate-x-1/2 bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden transition-all duration-300 ${
           activeDropdown === menu 
             ? 'opacity-100 translate-y-0 pointer-events-auto' 
             : 'opacity-0 -translate-y-2 pointer-events-none'
@@ -238,7 +238,7 @@ export default function Navigation() {
                 const group = SCENARIOS.filter((sc) => sc.category === c.id);
                 if (group.length === 0) return null;
                 return (
-                  <div key={c.id} className="mb-5 break-inside-avoid">
+                  <div key={c.id} className="mb-4 break-inside-avoid">
                     <a
                       href={`/use-cases?industry=${c.id}`}
                       className="flex items-center gap-2 text-[12.5px] font-semibold text-gray-500 hover:text-teal-700"
@@ -253,7 +253,7 @@ export default function Navigation() {
                         <li key={sc.id}>
                           <a
                             href={`/use-cases/${sc.id}`}
-                            className="block rounded-md px-2 py-1.5 text-[13.5px] leading-snug text-gray-800 transition-colors hover:bg-teal-50 hover:text-teal-800"
+                            className="block rounded-md px-2 py-1 text-[13px] leading-snug text-gray-800 transition-colors hover:bg-teal-50 hover:text-teal-800"
                           >
                             {sc.title}
                           </a>

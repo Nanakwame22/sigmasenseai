@@ -181,6 +181,42 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://www.sigmasenseai.com/use-cases/equipment-effectiveness</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://www.sigmasenseai.com/use-cases/changeover-time</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://www.sigmasenseai.com/use-cases/supplier-quality</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://www.sigmasenseai.com/use-cases/energy-per-unit</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://www.sigmasenseai.com/use-cases/workplace-injuries</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://www.sigmasenseai.com/use-cases/fill-weight</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://www.sigmasenseai.com/case-studies</loc>
     <lastmod>2026-12-21</lastmod>
     <changefreq>monthly</changefreq>

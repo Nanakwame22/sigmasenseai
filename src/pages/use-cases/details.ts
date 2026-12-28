@@ -837,6 +837,180 @@ export const DETAILS: Record<string, ScenarioDetail> = {
       wins: ['Turnaround back under the 6-hour target', 'Evening scans reported the same night', 'Rota change compared with What-If first'],
     },
   },
+  'equipment-effectiveness': {
+    context:
+      'The robot cell assembles about 2,400 units a shift on two shifts. It is the plant’s bottleneck, so every minute it loses is output the whole plant loses.',
+    whyMissed:
+      'Maintenance logs only record stops over five minutes. The cell is losing time in hundreds of 30-second stops that nobody writes down.',
+    affects: ['Line operators', 'Maintenance team', 'Production planners', 'Customers waiting on orders'],
+    impact: [
+      { icon: 'ri-time-line', value: '7 h', label: 'of output lost a week compared with target' },
+      { icon: 'ri-money-dollar-circle-line', value: '$38K', label: 'a week in lost output and overtime' },
+      { icon: 'ri-truck-line', value: '4', label: 'customer shipments late last month' },
+    ],
+    causes: [
+      { name: 'Short stops when parts jam in the feeder', share: 46 },
+      { name: 'Running below rated speed', share: 23 },
+      { name: 'Slow restarts after breaks', share: 17 },
+      { name: 'Other', share: 14 },
+    ],
+    actions: [
+      { task: 'Redesign the feeder guide to stop parts jamming', owner: 'Process engineer', week: 'Week 3' },
+      { task: 'Add a sensor that clears jams automatically', owner: 'Controls engineer', week: 'Week 4' },
+      { task: 'Clean the feeder at the start of each shift', owner: 'Cell operators', week: 'Week 2' },
+      { task: 'Write the cleaning routine up as a standard procedure', owner: 'Production manager', week: 'Week 2' },
+    ],
+    result: {
+      value: 81,
+      weeks: 9,
+      wins: ['OEE back above the 80% target', 'Short stops cut by more than half', 'Hidden losses now counted automatically'],
+    },
+  },
+  'changeover-time': {
+    context:
+      'The plant has 14 moulding machines and makes about 300 different products. Each machine changes product two or three times a day.',
+    whyMissed:
+      'Each changeover is only a little longer than it used to be, and the time is booked as planned downtime. Nobody compares it with the 40-minute standard any more.',
+    affects: ['Setters and operators', 'Production planners', 'Warehouse', 'Customers wanting small orders'],
+    impact: [
+      { icon: 'ri-time-line', value: '14 h', label: 'a week of extra machine downtime' },
+      { icon: 'ri-archive-stack-line', value: '+18%', label: 'more stock held because of bigger batches' },
+      { icon: 'ri-money-dollar-circle-line', value: '$26K', label: 'a month in lost capacity' },
+    ],
+    causes: [
+      { name: 'Heating the new mould after the machine stops', share: 41 },
+      { name: 'Looking for tools and clamps', share: 28 },
+      { name: 'Trial shots to get the settings right', share: 19 },
+      { name: 'Other', share: 12 },
+    ],
+    actions: [
+      { task: 'Preheat the next mould while the machine is running', owner: 'Setter team lead', week: 'Week 1' },
+      { task: 'Put a tool trolley at every machine', owner: 'Maintenance', week: 'Week 1' },
+      { task: 'Standardise clamps across all moulds', owner: 'Tooling engineer', week: 'Week 3' },
+      { task: 'Record settings for each mould so trial shots are fewer', owner: 'Process technician', week: 'Week 2' },
+    ],
+    result: {
+      value: 34,
+      weeks: 5,
+      wins: ['Changeovers faster than the 40-minute target', 'Smaller batches and less stock', 'Same steps on every shift'],
+    },
+  },
+  'supplier-quality': {
+    context:
+      'The plant buys about 900,000 parts a month from 60 suppliers. Bad parts found at inspection are returned; ones that slip through stop the assembly line.',
+    whyMissed:
+      'Rejects are logged at goods-in and returned the same day. Each return is routine, so nobody sees one supplier’s rate climbing.',
+    affects: ['Goods-in inspectors', 'Assembly line', 'Supplier quality engineers', 'Purchasing'],
+    impact: [
+      { icon: 'ri-delete-bin-line', value: '13,500', label: 'parts rejected a month' },
+      { icon: 'ri-time-line', value: '3 h', label: 'of line stoppage last month from bad parts' },
+      { icon: 'ri-file-warning-line', value: '1', label: 'customer complaint traced to a bought-in part' },
+    ],
+    causes: [
+      { name: 'One supplier: hole diameter out of tolerance', share: 58 },
+      { name: 'Damage in transport', share: 18 },
+      { name: 'Wrong part revision delivered', share: 13 },
+      { name: 'Other', share: 11 },
+    ],
+    actions: [
+      { task: 'Supplier replaces the worn drilling tool', owner: 'Supplier quality engineer', week: 'Week 1' },
+      { task: 'Supplier adds a hole check before shipping', owner: 'Supplier quality engineer', week: 'Week 2' },
+      { task: 'Check every delivery of that part until it recovers', owner: 'Goods-in inspector', week: 'Week 1' },
+      { task: 'Automation rule: task when a supplier passes 1% rejects', owner: 'Quality manager', week: 'Week 2' },
+    ],
+    result: {
+      value: 0.5,
+      weeks: 6,
+      wins: ['Rejects back to the 0.5% target', 'No more line stops from bought-in parts', 'Next supplier problem flagged at 1%'],
+    },
+  },
+  'energy-per-unit': {
+    context:
+      'The mill produces about 18,000 tonnes of steel a week in an electric arc furnace. Electricity is its biggest cost after scrap metal.',
+    whyMissed:
+      'Energy is reported as a monthly bill, weeks after it is used. Each month looked a little higher, which was put down to prices and the weather.',
+    affects: ['Furnace and caster crews', 'Production planners', 'Energy manager', 'Finance and sustainability teams'],
+    impact: [
+      { icon: 'ri-flashlight-line', value: '900 MWh', label: 'extra electricity a week' },
+      { icon: 'ri-money-dollar-circle-line', value: '$95K', label: 'a week in extra energy cost' },
+      { icon: 'ri-leaf-line', value: '+360 t', label: 'more CO₂ a week' },
+    ],
+    causes: [
+      { name: 'Long waits between melting and casting', share: 48 },
+      { name: 'Furnace lid left open while waiting', share: 21 },
+      { name: 'Wetter scrap needing more energy', share: 18 },
+      { name: 'Other', share: 13 },
+    ],
+    actions: [
+      { task: 'Schedule casting so the caster is ready when each melt finishes', owner: 'Production planner', week: 'Week 2' },
+      { task: 'Keep the furnace lid closed during waits', owner: 'Furnace shift leaders', week: 'Week 1' },
+      { task: 'Store scrap under cover in wet weather', owner: 'Yard manager', week: 'Week 4' },
+      { task: 'Write the waiting rules up as a standard procedure', owner: 'Operations manager', week: 'Week 2' },
+    ],
+    result: {
+      value: 398,
+      weeks: 8,
+      wins: ['Energy per tonne at the 400 kWh target', 'Well inside the energy contract', 'Lower carbon per tonne'],
+    },
+  },
+  'workplace-injuries': {
+    context:
+      'The plant has about 650 people across three shifts. Most injuries are minor, but each one is a warning that a serious one could follow.',
+    whyMissed:
+      'Each incident is investigated on its own, and each investigation blames the individual. The common thread, the same task on the same machines, never comes up.',
+    affects: ['Operators', 'Shift supervisors', 'Health and safety team', 'Plant manager'],
+    impact: [
+      { icon: 'ri-first-aid-kit-line', value: '10', label: 'recordable injuries a month at the current rate' },
+      { icon: 'ri-calendar-close-line', value: '45', label: 'working days lost last quarter' },
+      { icon: 'ri-government-line', value: 'Audit', label: 'by the safety regulator due this year' },
+    ],
+    causes: [
+      { name: 'Clearing jams by hand on two packing machines', share: 44 },
+      { name: 'Lifting heavy cartons', share: 24 },
+      { name: 'Slips near the wash-down area', share: 17 },
+      { name: 'Other', share: 15 },
+    ],
+    actions: [
+      { task: 'Add a jam-clearing tool and guard interlock to both machines', owner: 'Maintenance engineer', week: 'Week 2' },
+      { task: 'Retrain operators on the safe method', owner: 'Shift supervisors', week: 'Week 2' },
+      { task: 'Install a lift assist for heavy cartons', owner: 'Engineering manager', week: 'Week 5' },
+      { task: 'Add the safe method to induction training', owner: 'Health and safety lead', week: 'Week 3' },
+    ],
+    result: {
+      value: 1.4,
+      weeks: 12,
+      wins: ['Injury rate below the 1.5 target', 'No hand injuries on the packing lines since', 'Every change recorded for the regulator'],
+    },
+  },
+  'fill-weight': {
+    context:
+      'The bakery packs about 1.2 million packs of pastries a week. By law no pack can be underweight, so operators tend to set the depositor high to be safe.',
+    whyMissed:
+      'The checkweigher only rejects underweight packs. Overweight packs pass without comment, so the extra product given away never shows up as a problem.',
+    affects: ['Line operators', 'Production manager', 'Finance', 'Trading standards compliance'],
+    impact: [
+      { icon: 'ri-money-dollar-circle-line', value: '$22K', label: 'a week in product given away' },
+      { icon: 'ri-scales-3-line', value: '2.4%', label: 'extra weight in every pack' },
+      { icon: 'ri-delete-bin-line', value: '9 t', label: 'of product given away a month' },
+    ],
+    causes: [
+      { name: 'Depositor turned up after rejects and not turned back', share: 52 },
+      { name: 'No guidance on when to adjust', share: 23 },
+      { name: 'Dough density changes between batches', share: 14 },
+      { name: 'Other', share: 11 },
+    ],
+    actions: [
+      { task: 'Show a live control chart of pack weights at the line', owner: 'Process engineer', week: 'Week 1' },
+      { task: 'Agree a rule for when to adjust the depositor', owner: 'Production manager', week: 'Week 1' },
+      { task: 'Automation rule: alert when weights drift 1.5% high', owner: 'Quality lead', week: 'Week 2' },
+      { task: 'Write the adjustment rule up as a standard procedure', owner: 'Shift leaders', week: 'Week 2' },
+    ],
+    result: {
+      value: 0.9,
+      weeks: 4,
+      wins: ['Giveaway under the 1% target', 'No increase in underweight packs', 'Operators adjust only when the chart says so'],
+    },
+  },
 };
 
 /**
