@@ -77,7 +77,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Hospital quality',
     icon: 'ri-heart-pulse-line',
     photoAlt: 'A doctor talking with a patient sitting up in a hospital bed',
-    title: 'Heart-failure readmissions are creeping up',
+    title: 'Readmissions creeping up',
     summary: '30-day readmissions drift toward the penalty limit, and the app flags it weeks before the breach.',
     problem:
       "A hospital's 30-day heart-failure readmission rate usually sits near 18%. The target is 15%, and above 20% the hospital is penalised. Over five weeks it has drifted up to 19.4%. That is still under the limit, so no alert has fired.",
@@ -133,7 +133,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Emergency department',
     icon: 'ri-first-aid-kit-line',
     photoAlt: 'A patient resting in a hospital bed beside a monitor',
-    title: 'Waits climb every evening',
+    title: 'Long evening waits',
     summary: 'Evening waits creep toward 45 minutes; a quick Kaizen fixes triage staffing at shift change.',
     problem:
       'An emergency department aims to see patients within 30 minutes of arrival. Waiting time has started running long most evenings, and on busy nights it nears the 45-minute limit, when more people leave without being seen.',
@@ -189,7 +189,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Manufacturing quality',
     icon: 'ri-settings-5-line',
     photoAlt: 'Engineers working on a busy production line',
-    title: 'A packaging line suddenly makes more defects',
+    title: 'Packaging defects spike',
     summary: "A sudden jump inside the limit is caught by control-chart rules and traced to a new supplier's film.",
     problem:
       'A packaging line usually runs at about 1.2% defective units, with an upper limit of 2.5%. One morning the rate jumps to 2.1%. It is still inside the limit, so a simple threshold would stay quiet, but it is unusual for this line.',
@@ -244,7 +244,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Supply chain',
     icon: 'ri-truck-line',
     photoAlt: 'A white lorry driving along a road through green fields',
-    title: 'On-time deliveries slip, and a data feed goes quiet',
+    title: 'Late deliveries rising',
     summary: "Delivery performance slides while one supplier's feed stops updating, so the numbers can't be trusted.",
     problem:
       'A distributor tracks on-time delivery across its suppliers, aiming for 95% with a lower limit of 90%. The overall figure is drifting down, and one supplier’s data feed stopped updating last week.',
@@ -300,7 +300,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Infection prevention',
     icon: 'ri-shield-cross-line',
     photoAlt: 'A clinician in scrubs checking a monitor',
-    title: 'Central-line infections rise in the ICU',
+    title: 'ICU infections rising',
     summary: 'A run of high weeks is spotted as a sustained shift, traced to night-shift line care, and fixed with a standard bundle.',
     problem:
       'An intensive care unit tracks bloodstream infections from central lines per 1,000 line days. It normally sits near 0.9, with a target of 0.8 and a limit of 2.0. For the last three weeks it has been well above its usual level, though still under the limit.',
@@ -355,7 +355,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Laboratory',
     icon: 'ri-test-tube-line',
     photoAlt: 'Rows of blood sample tubes with colourful caps',
-    title: 'Critical lab results wait too long to be seen',
+    title: 'Slow critical lab results',
     summary: 'Unacknowledged critical results are escalated after 30 minutes, and the cause turns out to be a shared inbox at handover.',
     problem:
       'A hospital aims to have 98% of critical lab results acknowledged by a clinician within 30 minutes, and treats anything under 95% as unsafe. The share has been slipping for a week.',
@@ -411,7 +411,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Operating theatres',
     icon: 'ri-surgical-mask-line',
     photoAlt: 'Four surgeons in blue scrubs operating under bright theatre lights',
-    title: 'First operations of the day keep starting late',
+    title: 'Late first operations',
     summary: 'On-time first starts slip below the limit; a fishbone session and a new checklist get theatres back on schedule.',
     problem:
       'A hospital aims to start 85% of first operations of the day on time, and treats anything under 70% as a problem. Over six weeks the rate has slipped from 82% to 72%, and late starts push every later case back.',
@@ -467,7 +467,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Nursing quality',
     icon: 'ri-wheelchair-line',
     photoAlt: 'A nurse in green scrubs smiling with an elderly patient',
-    title: 'Patient falls on the wards are rising',
+    title: 'More patient falls',
     summary: 'Falls per 1,000 patient days climb toward the limit; the team finds the riskiest hours and changes rounding.',
     problem:
       'A hospital keeps inpatient falls near 2.5 per 1,000 patient days, with a limit of 4. Over two months the rate has crept up to 3.4, mostly among older patients at night.',
@@ -523,7 +523,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Acute care',
     icon: 'ri-syringe-line',
     photoAlt: 'A patient’s hand with an IV line taped in place',
-    title: 'Sepsis patients wait longer for antibiotics',
+    title: 'Slow sepsis antibiotics',
     summary: 'Fewer sepsis patients get antibiotics within the hour; the team finds where minutes are lost and fixes the handoff.',
     problem:
       'A hospital aims to give 90% of patients with suspected sepsis their first antibiotics within one hour, and treats anything under 75% as unsafe. Over two months the rate has slipped from 88% to 79%.',
@@ -579,7 +579,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Patient flow',
     icon: 'ri-hotel-bed-line',
     photoAlt: 'A patient sitting in a wheelchair in a hospital corridor',
-    title: 'Fewer patients go home before noon',
+    title: 'Late discharges',
     summary: 'Late discharges leave the emergency department waiting for beds; a daily board round brings discharges forward.',
     problem:
       'A hospital aims to send 35% of patients home before noon, so beds are free for the afternoon rush. The share has fallen from 34% to 25%, and below 20% the emergency department backs up most days.',
@@ -635,7 +635,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Medication safety',
     icon: 'ri-medicine-bottle-line',
     photoAlt: 'A nurse preparing medicines on a tray in a hospital room',
-    title: 'Medication errors on the wards are rising',
+    title: 'More medication errors',
     summary: 'Reported errors per 1,000 doses climb; clustering shows most happen during interrupted drug rounds.',
     problem:
       'A hospital keeps medication errors near 1 per 1,000 doses given, with a limit of 3. Over two months the reported rate has doubled to 2.0, mostly wrong times and missed doses.',
@@ -691,7 +691,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Outpatient clinics',
     icon: 'ri-calendar-close-line',
     photoAlt: 'A doctor talking with a mother and child in a clinic room',
-    title: 'More patients miss their clinic appointments',
+    title: 'Missed clinic appointments',
     summary: 'Missed appointments climb toward the limit; a model flags who is likely to miss, and staff call them first.',
     problem:
       'A hospital’s outpatient clinics expect about 8% of patients to miss their appointment, with a limit of 14%. The rate has risen to 11.8%, wasting clinic time while waiting lists grow.',
@@ -747,7 +747,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Revenue cycle',
     icon: 'ri-file-warning-line',
     photoAlt: 'A stethoscope resting on a calculator',
-    title: 'More insurance claims are denied the first time',
+    title: 'Denied insurance claims',
     summary: 'First-pass denials climb toward the limit; Data Quality checks catch missing details before claims go out.',
     problem:
       'A hospital group aims to have fewer than 5% of insurance claims denied when first submitted, with a limit of 10%. The denial rate has risen to 8.9%, and each denied claim has to be fixed and sent again.',
@@ -803,7 +803,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Radiology',
     icon: 'ri-scan-2-line',
     photoAlt: 'A radiographer positioning a patient in a CT scanner',
-    title: 'Scan reports take longer to come back',
+    title: 'Slow scan reports',
     summary: 'Hours from scan to report climb toward the limit; forecasting shows the evening backlog and a new rota clears it.',
     problem:
       'A radiology department aims to report inpatient scans within 6 hours, with a limit of 12. The average has risen to 8.8 hours, and doctors wait for results before they can treat or discharge.',
@@ -859,7 +859,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Nursing workforce',
     icon: 'ri-nurse-line',
     photoAlt: 'A nurse in navy scrubs leaning over a patient in a hospital bed',
-    title: 'Nurses are stretched past safe working levels',
+    title: 'Overstretched nurses',
     summary: 'Nurse utilisation climbs toward the safe limit; matching the rota to patient need brings it back without more agency spending.',
     problem:
       'A hospital plans its wards so nurses spend about 85% of their rostered hours on direct patient care, with a safe limit of 95%. Utilisation has risen to 93%, so nurses miss breaks, handovers get rushed and agency spending keeps climbing.',
@@ -915,7 +915,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Maintenance',
     icon: 'ri-tools-line',
     photoAlt: 'Workers in hard hats repairing large machinery',
-    title: 'Unplanned downtime keeps creeping up',
+    title: 'Rising unplanned downtime',
     summary: 'Stoppages trend toward the weekly limit; driver analysis points to one machine and a new maintenance plan brings them down.',
     problem:
       'A bottling plant allows 4 hours of unplanned downtime a week, with a limit of 8. Over six weeks it has risen from about 4 to 6.4 hours.',
@@ -971,7 +971,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Metal fabrication',
     icon: 'ri-hammer-line',
     photoAlt: 'A welder in a mask working on metal in a factory',
-    title: 'Fewer welds pass inspection the first time',
+    title: 'Welds failing inspection',
     summary: 'First-pass yield drops on the night shift; a hypothesis test proves it and a short Kaizen fixes the cause.',
     problem:
       'A fabrication plant expects 96% of welded frames to pass inspection first time, with a lower limit of 92%. Yield has slid to 93.5%, and every rework costs labour and delays orders.',
@@ -1027,7 +1027,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Automated assembly',
     icon: 'ri-robot-2-line',
     photoAlt: 'A blue robot arm working on an automated assembly line',
-    title: 'The assembly line is producing less than it should',
+    title: 'Line output falling',
     summary: 'Equipment effectiveness slides toward the limit; a loss breakdown shows short stops, not breakdowns, are the cause.',
     problem:
       'An assembly plant aims for 80% overall equipment effectiveness (OEE) on its robot cell, and treats under 65% as a problem. Over two months OEE has slipped from 78% to 69%, with no single big breakdown to blame.',
@@ -1083,7 +1083,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Plastic moulding',
     icon: 'ri-swap-box-line',
     photoAlt: 'A technician working at a plastic moulding machine',
-    title: 'Changeovers between products take longer',
+    title: 'Slower changeovers',
     summary: 'Mould changes creep toward 70 minutes; a quick-changeover Kaizen moves most of the work outside downtime.',
     problem:
       'A moulding plant aims to change a machine from one product to the next in 40 minutes, with a limit of 70. As the product range has grown, the average changeover has crept up to 60 minutes.',
@@ -1139,7 +1139,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Automotive parts',
     icon: 'ri-ruler-2-line',
     photoAlt: 'Hands measuring a part with a digital caliper',
-    title: 'More bought-in parts fail inspection',
+    title: 'Supplier parts failing',
     summary: 'Incoming rejects climb toward the limit; scorecards pin it on one supplier and one dimension.',
     problem:
       'A parts maker expects no more than 0.5% of bought-in parts to fail incoming inspection, with a limit of 2%. The reject rate has risen to 1.5%, and bad parts are slowing assembly.',
@@ -1195,7 +1195,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Steel production',
     icon: 'ri-fire-line',
     photoAlt: 'A crane lifting a glowing ladle of molten metal in a steel mill',
-    title: 'Each tonne of steel takes more energy',
+    title: 'Rising energy per tonne',
     summary: 'Energy per tonne creeps toward the limit; clustering finds the batches that waste heat, and a schedule change fixes it.',
     problem:
       'A steel mill aims to use 400 kWh of electricity per tonne, with a limit of 470 set by its energy contract and carbon targets. Usage has crept up to 450 kWh per tonne.',
@@ -1251,7 +1251,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Plant safety',
     icon: 'ri-shield-user-line',
     photoAlt: 'Factory workers in hard hats and high-visibility vests',
-    title: 'Minor injuries on the shop floor are rising',
+    title: 'More shop-floor injuries',
     summary: 'The injury rate climbs toward the limit; grouping incident reports points to one task, and a new tool removes the risk.',
     problem:
       'A plant aims for fewer than 1.5 recordable injuries per 200,000 hours worked, with a limit of 4. The rate has doubled to 3.1, mostly cuts and strains.',
@@ -1307,7 +1307,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Bakery production',
     icon: 'ri-scales-3-line',
     photoAlt: 'Trays of freshly baked pastries on a production line',
-    title: 'Packs are giving away more product than declared',
+    title: 'Overfilled packs',
     summary: 'Overfill creeps up as operators play safe; a control chart on the filler lets them aim closer to the target.',
     problem:
       'A bakery aims to put no more than 1% extra product in each pack above the declared weight, with a limit of 3%. Giveaway has crept up to 2.4%, a cost on every pack sold.',
@@ -1363,7 +1363,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Inventory',
     icon: 'ri-archive-stack-line',
     photoAlt: 'Long aisles of tall shelves in a warehouse',
-    title: 'Fast-moving items keep running out',
+    title: 'Fast sellers running out',
     summary: 'Order fill rate slides as demand outgrows reorder points; forecasts and what-if analysis set new stock levels.',
     problem:
       'A wholesaler aims to fill 98% of order lines from stock, with a lower limit of 95%. Fill rate has dropped for five weeks running as fast-moving items run out.',
@@ -1419,7 +1419,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Warehousing',
     icon: 'ri-archive-stack-line',
     photoAlt: 'A warehouse worker taking an item from a shelf of blue bins',
-    title: 'Picking mistakes are climbing in the warehouse',
+    title: 'More picking mistakes',
     summary: 'Wrong-item picks rise toward the limit; clustering shows which shelves cause them and a re-slot fixes it.',
     problem:
       'A warehouse aims for fewer than 2 wrong picks per 1,000 order lines, with a limit of 5. Since a range of new products arrived, the rate has climbed to 4.1 and customer complaints are rising.',
@@ -1475,7 +1475,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Road freight',
     icon: 'ri-road-map-line',
     photoAlt: 'A white lorry driving along a country road between green fields',
-    title: 'Freight costs are eating into margins',
+    title: 'Rising freight costs',
     summary: 'Freight as a share of sales climbs toward the limit; half-empty trucks turn out to be the cause, and better load planning fixes it.',
     problem:
       'A wholesaler aims to keep road freight under 4% of sales, with a limit of 6%. Over the last quarter it has risen to 5.5%, even though fuel prices have stayed flat.',
@@ -1531,7 +1531,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Distribution centre',
     icon: 'ri-inbox-archive-line',
     photoAlt: 'A row of loading dock doors at a distribution centre',
-    title: 'Incoming goods take too long to reach the shelves',
+    title: 'Slow goods receiving',
     summary: 'Dock-to-stock time climbs toward 12 hours; the team finds receiving bunches up in the afternoon and books arrivals evenly.',
     problem:
       'A distribution centre aims to put received goods away within 6 hours of arrival, with a limit of 12. The average has climbed to 10.2 hours, so stock sits on the dock while orders for it go unfilled.',
@@ -1587,7 +1587,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Demand planning',
     icon: 'ri-line-chart-line',
     photoAlt: 'A planner working on figures beside a laptop',
-    title: 'Demand forecasts are missing by more each month',
+    title: 'Forecasts missing more',
     summary: 'Forecast error climbs toward 30%; promotions not in the forecast are the cause, and planners add them in.',
     problem:
       'A consumer goods company aims to keep forecast error under 18%, with a limit of 30%. Error has risen to 27%, leaving too much of some products and too little of others.',
@@ -1643,7 +1643,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Freight handling',
     icon: 'ri-box-3-line',
     photoAlt: 'A forklift loading pallets into the back of a trailer',
-    title: 'More shipments arrive damaged',
+    title: 'More damaged shipments',
     summary: 'Damage claims climb toward the limit; clustering points to one loading method, and better pallet wrapping fixes it.',
     problem:
       'A manufacturer expects fewer than 0.8% of its shipments to arrive damaged, with a limit of 2%. Since it moved to a new third-party warehouse, the rate has doubled to 1.7%.',
@@ -1699,7 +1699,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Chilled distribution',
     icon: 'ri-temp-cold-line',
     photoAlt: 'Chilled drinks on shelves inside a refrigerator',
-    title: 'Chilled loads are getting too warm in transit',
+    title: 'Chilled loads warming',
     summary: 'Temperature breaches on chilled loads rise toward the limit; the cause is doors left open at busy stores, not the trucks.',
     problem:
       'A chilled food and drinks distributor aims for fewer than 1.5% of loads to go above the safe temperature, with a limit of 5%. Breaches have risen to 3.5%, and warm loads have to be thrown away.',
@@ -1755,7 +1755,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'E-commerce fulfilment',
     icon: 'ri-timer-flash-line',
     photoAlt: 'Conveyor belts and crates in an automated fulfilment centre',
-    title: 'Online orders take longer to leave the warehouse',
+    title: 'Slow order dispatch',
     summary: 'Order-to-dispatch time creeps toward 30 hours; a bottleneck at packing is found and a second packing line clears it.',
     problem:
       'A fulfilment centre promises to dispatch online orders within 12 hours, with a limit of 30. As volumes have grown, the average has crept up to 24 hours and next-day promises are being missed.',
@@ -1811,7 +1811,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Lending operations',
     icon: 'ri-bank-line',
     photoAlt: 'A woman reviewing paperwork at a bright office table',
-    title: 'Loan applications take longer, and rework creeps in',
+    title: 'Slow loan approvals',
     summary: 'Processing time drifts toward the service limit; incomplete applications bouncing back turn out to be the cause.',
     problem:
       'A lender promises a decision within 3 working days and treats 5 as a breach of its service level. Average processing time has crept up to 4.2 days.',
@@ -1867,7 +1867,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Finance operations',
     icon: 'ri-file-list-3-line',
     photoAlt: 'A person checking printed invoices with a calculator and laptop',
-    title: 'Supplier invoices take too long to pay',
+    title: 'Late supplier payments',
     summary: 'Days to pay creep toward the limit and late fees start; automation rules route stuck invoices before they age.',
     problem:
       'A finance team aims to pay supplier invoices within 20 days, with a limit of 30, after which late fees apply. Over two months the average has grown to 26 days.',
@@ -1923,7 +1923,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Retail stores',
     icon: 'ri-store-2-line',
     photoAlt: 'A family shopping together in a grocery store',
-    title: 'Sales conversion drops after a store layout change',
+    title: 'Store layout hurts sales',
     summary: 'An A/B comparison of changed and unchanged stores proves the new layout is to blame before it rolls out everywhere.',
     problem:
       'A retailer moved to a new store layout in half of its stores. Since then, the share of visitors who buy has fallen from about 3.4% toward the 2.8% lower limit.',
@@ -1979,7 +1979,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Online retail',
     icon: 'ri-arrow-go-back-line',
     photoAlt: 'A woman checking a parcel with her phone beside a laptop and boxes',
-    title: 'More online orders are coming back',
+    title: 'More online returns',
     summary: 'Returns climb toward the limit; grouping the reasons points to one size chart, and a test proves the fix.',
     problem:
       'An online clothing shop expects about 18% of orders to be returned, with a limit of 25%. Over the season the rate has risen to 22.5%, and each return costs postage and handling.',
@@ -2035,7 +2035,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Software and IT',
     icon: 'ri-server-line',
     photoAlt: 'A software team working together around a computer screen',
-    title: 'Error rate jumps after a release',
+    title: 'Errors after a release',
     summary: 'An hourly control-chart check catches the spike within the hour, and the team traces it to one endpoint in the new release.',
     problem:
       'A software company keeps its API error rate near 0.5%, with a limit of 2%. An hour after a release, errors jump to 1.4%. That is under the limit, but far outside the normal range.',
@@ -2090,7 +2090,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'E-commerce platform',
     icon: 'ri-speed-up-line',
     photoAlt: 'A laptop showing code on a bright desk',
-    title: 'The checkout page is getting slower',
+    title: 'Slow checkout page',
     summary: 'Page load time creeps up week by week; forecasting shows when it will cross the limit and the team fixes it first.',
     problem:
       'An online shop keeps checkout loading in about 1.8 seconds, with a limit of 3 seconds, after which more shoppers give up. Each release has added a little, and it now takes 2.6 seconds.',
@@ -2146,7 +2146,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Contact centre',
     icon: 'ri-customer-service-2-line',
     photoAlt: 'A smiling contact-centre agent wearing a headset',
-    title: 'More callers hang up before they reach someone',
+    title: 'Callers hanging up',
     summary: 'Abandoned calls rise toward the limit; simulations test a new rota before anyone changes shifts.',
     problem:
       'A contact centre aims to keep abandoned calls under 5%, with a limit of 8%. Over the last week the rate has risen to 6.8% and is still climbing.',
@@ -2202,7 +2202,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Field service',
     icon: 'ri-tools-line',
     photoAlt: 'A technician in a hard hat repairing equipment on a wall',
-    title: 'Technicians need second visits more often',
+    title: 'Repeat repair visits',
     summary: 'First-time fix rate slips below target; the cause turns out to be missing parts, and a new van stock list fixes it.',
     problem:
       'A home services company aims to fix 85% of jobs on the first visit, with a lower limit of 75%. The rate has fallen to 78%, and each second visit costs a technician’s time and annoys the customer.',
@@ -2258,7 +2258,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Local government',
     icon: 'ri-government-line',
     photoAlt: 'An architect checking building plans at a desk',
-    title: 'Building permits take longer to approve',
+    title: 'Slow building permits',
     summary: 'Approval times creep toward the legal deadline; the council finds the hold-up and clears the backlog.',
     problem:
       'A city council aims to decide building permits within 30 days, and must decide within 45. Since a busy spring, the average has grown to 39 days and complaints are rising.',
@@ -2314,7 +2314,7 @@ export const SCENARIOS: Scenario[] = [
     industry: 'Electricity network',
     icon: 'ri-flashlight-line',
     photoAlt: 'Two line workers repairing a power pole from bucket trucks',
-    title: 'Power takes longer to restore after outages',
+    title: 'Slow power restoration',
     summary: 'Restoration times creep up toward the regulator’s limit; crews are repositioned using a simulation first.',
     problem:
       'An electricity network aims to restore power within 90 minutes on average, and the regulator’s limit is 120. Over the autumn the average has risen to 108 minutes.',

@@ -32,7 +32,7 @@ test('the use cases page has featured stories, search, filters and pages of pict
   await expect(page).toHaveURL(/\?industry=healthcare$/);
   await filters.getByRole('button', { name: /^Public sector/ }).click();
   await expect(cards).toHaveCount(1);
-  await expect(cards.first()).toContainText('Building permits take longer to approve');
+  await expect(cards.first()).toContainText('Slow building permits');
   await filters.getByRole('button', { name: /^All industries/ }).click();
 
   // Search finds scenarios by what they are about.
@@ -56,9 +56,9 @@ test('the use cases page has featured stories, search, filters and pages of pict
   }
 
   // A card opens the scenario on a new page.
-  await cards.filter({ hasText: 'Critical lab results wait too long to be seen' }).click();
+  await cards.filter({ hasText: 'Slow critical lab results' }).click();
   await expect(page).toHaveURL(/\/use-cases\/lab-results$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Critical lab results wait too long to be seen' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Slow critical lab results' })).toBeVisible();
   // The business problem: key numbers, why it was missed, what it costs.
   await expect(page.locator('#problem-title')).toBeVisible();
   await expect(page.locator('dl[aria-label^="Key numbers"] dt')).toHaveCount(4);
@@ -77,7 +77,7 @@ test('the use cases page has featured stories, search, filters and pages of pict
   // Next goes to the following scenario; the breadcrumb leads back to the list.
   await page.getByRole('navigation', { name: 'More scenarios' }).getByRole('link', { name: /Next/ }).click();
   await expect(page).toHaveURL(/\/use-cases\/surgery-starts$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'First operations of the day keep starting late' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Late first operations' })).toBeVisible();
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Healthcare' }).click();
   await expect(page).toHaveURL(/\/use-cases\?industry=healthcare$/);
   await expect(cards).toHaveCount(9);
@@ -88,7 +88,7 @@ test('scenario pages offer a demo and a trial', async ({ page }) => {
   const fake = new FakeSupabase();
   await fake.install(page);
   await page.goto('/use-cases/readmissions');
-  await expect(page.getByRole('heading', { level: 1, name: 'Heart-failure readmissions are creeping up' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Readmissions creeping up' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Start free trial' }).last()).toHaveAttribute('href', '/auth/signup');
   await page.getByRole('button', { name: 'Book a demo' }).first().click();
   await expect(page.getByRole('dialog', { name: 'Book a Demo' })).toBeVisible();
@@ -115,7 +115,7 @@ test('the Use Cases menu lists every scenario and opens its page', async ({ page
   await expect(links).toHaveCount(41);
   // Grouped under industry headings that open the filtered list.
   await expect(page.locator('nav a[href="/use-cases?industry=energy"]').first()).toContainText('Energy and utilities');
-  await links.filter({ hasText: 'More callers hang up before they reach someone' }).click();
+  await links.filter({ hasText: 'Callers hanging up' }).click();
   await expect(page).toHaveURL(/\/use-cases\/customer-service$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'More callers hang up before they reach someone' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Callers hanging up' })).toBeVisible();
 });
