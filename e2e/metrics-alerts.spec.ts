@@ -44,7 +44,7 @@ test('an alert raised for a metric can be resolved with a note @phone', async ({
   await fake.install(page, { signedIn: true });
   await page.goto('/dashboard/alerts');
 
-  await expect(page.getByRole('heading', { name: 'Alerts', exact: true })).toBeVisible();
+  await expect(page.locator('#workspace-main').getByRole('heading', { name: 'Alerts', exact: true })).toBeVisible();
   await expect(page.getByText('ED door-to-doctor time is above target')).toBeVisible();
 
   await page.getByRole('button', { name: 'Resolve' }).first().click();

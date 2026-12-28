@@ -40,5 +40,11 @@ use, no attribution required. Cropped to 16:10 and saved as WebP at 1200 and
 | energy-per-unit | photo-1474674556023-efef886fa147 |
 | workplace-injuries | photo-1622612063021-116cc3407145 |
 | fill-weight | photo-1645026362029-fa8a3a9dba21 |
+| freight-cost | photo-1761133381018-aed5063d22fe |
+| dock-to-stock | photo-1780367261654-45395777b560 |
+| forecast-accuracy | photo-1454165804606-c3d57bc86b40 |
+| damaged-shipments | photo-1532635026-d12867005472 |
+| cold-chain | photo-1758445515456-d2c834db05fc |
+| order-to-ship | photo-1793934914832-2aed73d01bf6 |
 
 To view one: https://images.unsplash.com/<photo id>

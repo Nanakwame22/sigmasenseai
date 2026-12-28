@@ -1414,6 +1414,342 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    id: 'freight-cost',
+    category: 'supply-chain',
+    industry: 'Road freight',
+    icon: 'ri-road-map-line',
+    photoAlt: 'A white lorry driving along a country road between green fields',
+    title: 'Freight costs are eating into margins',
+    summary: 'Freight as a share of sales climbs toward the limit; half-empty trucks turn out to be the cause, and better load planning fixes it.',
+    problem:
+      'A wholesaler aims to keep road freight under 4% of sales, with a limit of 6%. Over the last quarter it has risen to 5.5%, even though fuel prices have stayed flat.',
+    metric: {
+      name: 'Freight cost as a share of sales',
+      unit: '%',
+      values: [4.1, 4.2, 4.4, 4.6, 4.9, 5.2, 5.5],
+      projected: [5.8, 6.1],
+      target: 4,
+      limit: 6,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Freight cost is on course to pass 6% of sales',
+      suggestion: 'Suggested task: find what is driving freight cost up',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees freight cost rising steadily against sales and suggests a task before the quarter closes.',
+        where: ['AI Agents inbox', 'KPI Scorecards'],
+        detail:
+          'Scorecards by route and by customer show which loads cost the most for what they carry.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Root Cause Analysis shows trucks leaving half full because orders are released in small batches through the day, so more trips are needed for the same volume.',
+        where: ['Root Cause Analysis', 'Clustering', 'Ask Sigma'],
+        detail:
+          'Clustering groups trips by how full they were, and shows most half-empty trips leave before 11am.',
+      },
+      {
+        title: 'Fix it',
+        text: 'The team releases orders in two waves a day, combines small orders on the same route, and agrees order cut-off times with customers.',
+        where: ['What-If Analysis', 'Action Tracker', 'SOP Builder'],
+        detail:
+          'What-If Analysis estimates the saving from two waves against three before the warehouse changes its routine.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'Control charts track freight cost and how full each truck is, and the Follow-through agent checks the new waves worked.',
+        where: ['Control charts', 'AI Agents inbox', 'Dashboard'],
+        detail:
+          'The transport manager sees truck fill and cost per pallet on the dashboard each morning.',
+      },
+    ],
+  },
+  {
+    id: 'dock-to-stock',
+    category: 'supply-chain',
+    industry: 'Distribution centre',
+    icon: 'ri-inbox-archive-line',
+    photoAlt: 'A row of loading dock doors at a distribution centre',
+    title: 'Incoming goods take too long to reach the shelves',
+    summary: 'Dock-to-stock time climbs toward 12 hours; the team finds receiving bunches up in the afternoon and books arrivals evenly.',
+    problem:
+      'A distribution centre aims to put received goods away within 6 hours of arrival, with a limit of 12. The average has climbed to 10.2 hours, so stock sits on the dock while orders for it go unfilled.',
+    metric: {
+      name: 'Hours from arrival to put-away',
+      unit: ' h',
+      values: [6.0, 6.2, 6.8, 7.5, 8.4, 9.3, 10.2],
+      projected: [11.2, 12.3],
+      target: 6,
+      limit: 12,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Dock-to-stock time is on course to pass 12 hours',
+      suggestion: 'Suggested task: find when and where incoming goods wait',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees put-away times rising week after week and suggests a task before shelves run empty.',
+        where: ['AI Agents inbox', 'Metrics', 'Action Tracker'],
+        detail:
+          'Arrival and put-away scans come from the warehouse system through an ETL pipeline every hour.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Anomaly Detection shows most trucks now arrive between 1 and 5pm. Root Cause Analysis finds suppliers moved to afternoon slots when booking became free-for-all.',
+        where: ['Anomaly Detection', 'Root Cause Analysis', 'ETL Pipelines'],
+        detail:
+          'Simulations show how many receiving staff the afternoon peak would need, compared with spreading arrivals out.',
+      },
+      {
+        title: 'Fix it fast',
+        text: 'A Kaizen event brings back booked arrival slots across the whole day and moves two receivers to the afternoon shift.',
+        where: ['Kaizen', 'Simulations', 'SOP Builder'],
+        detail:
+          'The booking rules are written up as a standard procedure and shared with suppliers.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'Control charts track dock-to-stock time by shift, and the Data steward agent warns if scan data stops arriving.',
+        where: ['Control charts', 'AI Agents inbox', 'Dashboard'],
+        detail:
+          'The site manager sees goods waiting on the dock on the dashboard in real time.',
+      },
+    ],
+  },
+  {
+    id: 'forecast-accuracy',
+    category: 'supply-chain',
+    industry: 'Demand planning',
+    icon: 'ri-line-chart-line',
+    photoAlt: 'A planner working on figures beside a laptop',
+    title: 'Demand forecasts are missing by more each month',
+    summary: 'Forecast error climbs toward 30%; promotions not in the forecast are the cause, and planners add them in.',
+    problem:
+      'A consumer goods company aims to keep forecast error under 18%, with a limit of 30%. Error has risen to 27%, leaving too much of some products and too little of others.',
+    metric: {
+      name: 'Forecast error (MAPE)',
+      unit: '%',
+      values: [18, 19, 19, 21, 23, 25, 27],
+      projected: [29, 31],
+      target: 18,
+      limit: 30,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Forecast error is on course to pass 30%',
+      suggestion: 'Suggested task: find which products the forecast misses most',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees forecast error growing month on month and suggests a review before the next planning cycle.',
+        where: ['AI Agents inbox', 'KPI Scorecards'],
+        detail:
+          'Scorecards by product family and by customer show where the misses are largest.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Root Cause Analysis shows most of the error comes from products on promotion. Promotions agreed with retailers never reach the planning team.',
+        where: ['Root Cause Analysis', 'Advanced Forecasting', 'Hypothesis Testing'],
+        detail:
+          'A hypothesis test confirms forecast error is much higher in promotion weeks than in normal weeks.',
+      },
+      {
+        title: 'Fix it as a project',
+        text: 'A DMAIC project feeds the promotions calendar into the forecast, adds a monthly meeting between sales and planning, and retrains the forecast with promotion weeks marked.',
+        where: ['DMAIC Projects', 'Advanced Forecasting', 'Data Integration'],
+        detail:
+          'Advanced Forecasting shows confidence bands, so planners know how much safety stock to hold for each product.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'The Sustain agent watches forecast error for six months, and control charts flag any product family that drifts.',
+        where: ['AI Agents inbox', 'Control charts', 'Dashboard'],
+        detail:
+          'Sales and planning look at the same forecast accuracy figures at their monthly meeting.',
+      },
+    ],
+  },
+  {
+    id: 'damaged-shipments',
+    category: 'supply-chain',
+    industry: 'Freight handling',
+    icon: 'ri-box-3-line',
+    photoAlt: 'A forklift loading pallets into the back of a trailer',
+    title: 'More shipments arrive damaged',
+    summary: 'Damage claims climb toward the limit; clustering points to one loading method, and better pallet wrapping fixes it.',
+    problem:
+      'A manufacturer expects fewer than 0.8% of its shipments to arrive damaged, with a limit of 2%. Since it moved to a new third-party warehouse, the rate has doubled to 1.7%.',
+    metric: {
+      name: 'Shipments arriving damaged',
+      unit: '%',
+      values: [0.8, 0.9, 0.9, 1.1, 1.3, 1.5, 1.7],
+      projected: [1.9, 2.2],
+      target: 0.8,
+      limit: 2,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Damaged shipments are on course to pass 2%',
+      suggestion: 'Suggested task: group damage claims by product, route and loader',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees damage claims climbing and suggests a task before customers start rejecting loads.',
+        where: ['AI Agents inbox', 'Metrics'],
+        detail:
+          'Damage claims arrive from the customer service system, so they are counted as soon as they are logged.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Clustering groups the claims and shows most are crushed cartons on mixed pallets. Root Cause Analysis traces it to lighter stretch wrap used at the new warehouse.',
+        where: ['Clustering', 'Root Cause Analysis', 'Hypothesis Testing'],
+        detail:
+          'A hypothesis test confirms pallets wrapped with the lighter film are damaged more often.',
+      },
+      {
+        title: 'Fix it',
+        text: 'The warehouse switches back to the heavier wrap, adds corner boards to mixed pallets and puts heavy cartons at the bottom.',
+        where: ['Action Tracker', 'SOP Builder'],
+        detail:
+          'The pallet-building rules are written up with photos and shared with the warehouse team.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'Control charts track damage by warehouse and carrier, and the Follow-through agent checks the changes worked.',
+        where: ['Control charts', 'AI Agents inbox', 'Dashboard'],
+        detail:
+          'The logistics manager reviews damage with the warehouse using the same figures each month.',
+      },
+    ],
+  },
+  {
+    id: 'cold-chain',
+    category: 'supply-chain',
+    industry: 'Chilled distribution',
+    icon: 'ri-temp-cold-line',
+    photoAlt: 'Chilled drinks on shelves inside a refrigerator',
+    title: 'Chilled loads are getting too warm in transit',
+    summary: 'Temperature breaches on chilled loads rise toward the limit; the cause is doors left open at busy stores, not the trucks.',
+    problem:
+      'A chilled food and drinks distributor aims for fewer than 1.5% of loads to go above the safe temperature, with a limit of 5%. Breaches have risen to 3.5%, and warm loads have to be thrown away.',
+    metric: {
+      name: 'Chilled loads with a temperature breach',
+      unit: '%',
+      values: [1.5, 1.6, 1.8, 2.2, 2.6, 3.1, 3.5],
+      projected: [4.0, 4.6],
+      target: 1.5,
+      limit: 5,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Temperature breaches are on course to pass 5%',
+      suggestion: 'Suggested task: find when and where loads warm up',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees breaches rising steadily and suggests a task before a food safety incident.',
+        where: ['AI Agents inbox', 'API & Webhooks'],
+        detail:
+          'Temperature loggers in each trailer send readings through the API every few minutes.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Anomaly Detection shows loads warm up during multi-drop routes in summer. Root Cause Analysis finds trailer doors left open while drivers wait to unload at busy stores.',
+        where: ['Anomaly Detection', 'Root Cause Analysis', 'Ask Sigma'],
+        detail:
+          'Ask Sigma answers questions like “Which routes had the most breaches last month?” straight from the data.',
+      },
+      {
+        title: 'Fix it fast',
+        text: 'A Kaizen event fits strip curtains to trailers, books unloading slots at the busiest stores, and loads the warmest-risk products last.',
+        where: ['Kaizen', 'Action Tracker', 'SOP Builder'],
+        detail:
+          'The unloading routine is written up as a standard procedure for every driver.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'An automation rule alerts the transport desk when any trailer warms up, and control charts track breaches by route.',
+        where: ['Automation Rules', 'Control charts', 'Audit Log'],
+        detail:
+          'The Audit Log keeps a record of every alert and action for food safety audits.',
+      },
+    ],
+  },
+  {
+    id: 'order-to-ship',
+    category: 'supply-chain',
+    industry: 'E-commerce fulfilment',
+    icon: 'ri-timer-flash-line',
+    photoAlt: 'Conveyor belts and crates in an automated fulfilment centre',
+    title: 'Online orders take longer to leave the warehouse',
+    summary: 'Order-to-dispatch time creeps toward 30 hours; a bottleneck at packing is found and a second packing line clears it.',
+    problem:
+      'A fulfilment centre promises to dispatch online orders within 12 hours, with a limit of 30. As volumes have grown, the average has crept up to 24 hours and next-day promises are being missed.',
+    metric: {
+      name: 'Hours from order to dispatch',
+      unit: ' h',
+      values: [14, 15, 16, 18, 20, 22, 24],
+      projected: [26, 29],
+      target: 12,
+      limit: 30,
+      limitSide: 'upper',
+      period: 'Weekly',
+    },
+    notice: {
+      agent: 'Early Warning',
+      title: 'Order-to-dispatch time is on course to pass 30 hours',
+      suggestion: 'Suggested task: find where orders wait inside the warehouse',
+    },
+    steps: [
+      {
+        title: 'SigmaSense notices first',
+        text: 'The Early Warning agent sees dispatch times growing week after week and suggests a task before peak season.',
+        where: ['AI Agents inbox', 'KPI Scorecards'],
+        detail:
+          'Scorecards split the time into picking, packing and waiting for collection.',
+      },
+      {
+        title: 'Find the cause',
+        text: 'Root Cause Analysis shows picking keeps up but orders queue at packing, which has one line for every order size.',
+        where: ['Root Cause Analysis', 'Simulations', 'Advanced Forecasting'],
+        detail:
+          'Advanced Forecasting shows order volumes for peak season, and Simulations test a second packing line against more packers on the existing one.',
+      },
+      {
+        title: 'Fix it as a project',
+        text: 'A DMAIC project adds a second packing line for single-item orders and moves the courier collection to later in the evening.',
+        where: ['DMAIC Projects', 'Action Tracker', 'SOP Builder'],
+        detail:
+          'The Project co-pilot agent notices when a phase is done or stuck, and the new packing routine is written up as a standard procedure.',
+      },
+      {
+        title: 'Make it stick',
+        text: 'The Sustain agent watches dispatch time through peak season, and control charts flag any day that runs long.',
+        where: ['AI Agents inbox', 'Control charts', 'Dashboard'],
+        detail:
+          'The operations manager sees orders waiting at each stage on the dashboard.',
+      },
+    ],
+  },
+  {
     id: 'loan-processing',
     category: 'financial',
     industry: 'Lending operations',

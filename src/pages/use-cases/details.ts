@@ -1011,6 +1011,180 @@ export const DETAILS: Record<string, ScenarioDetail> = {
       wins: ['Giveaway under the 1% target', 'No increase in underweight packs', 'Operators adjust only when the chart says so'],
     },
   },
+  'freight-cost': {
+    context:
+      'The wholesaler sends about 260 truckloads a week to 1,400 shops and restaurants. Freight is its second-biggest cost after the goods themselves.',
+    whyMissed:
+      'Freight is checked against the transport budget, which grew with sales. As a share of sales it was rising, but the budget view hid it.',
+    affects: ['Transport planners', 'Warehouse team', 'Customers with order cut-offs', 'Finance'],
+    impact: [
+      { icon: 'ri-money-dollar-circle-line', value: '$54K', label: 'a week in extra freight cost' },
+      { icon: 'ri-truck-line', value: '58%', label: 'average truck fill, down from 74%' },
+      { icon: 'ri-leaf-line', value: '+40', label: 'extra truck trips a week' },
+    ],
+    causes: [
+      { name: 'Orders released in small batches through the day', share: 44 },
+      { name: 'Small orders not combined on the same route', share: 26 },
+      { name: 'Late orders sent as special runs', share: 18 },
+      { name: 'Other', share: 12 },
+    ],
+    actions: [
+      { task: 'Release orders in two waves a day', owner: 'Warehouse manager', week: 'Week 2' },
+      { task: 'Combine small orders on the same route', owner: 'Transport planner', week: 'Week 2' },
+      { task: 'Agree order cut-off times with customers', owner: 'Sales operations', week: 'Week 4' },
+      { task: 'Write the wave plan up as a standard procedure', owner: 'Logistics lead', week: 'Week 3' },
+    ],
+    result: {
+      value: 3.9,
+      weeks: 8,
+      wins: ['Freight back under 4% of sales', 'Trucks leaving fuller', 'Fewer trips for the same volume'],
+    },
+  },
+  'dock-to-stock': {
+    context:
+      'The distribution centre receives about 120 truckloads a day from 300 suppliers. Until goods are put away, the system can’t use them to fill orders.',
+    whyMissed:
+      'Receiving staff hit their daily targets, so the team looked busy and productive. The problem was when trucks arrived, not how fast people worked.',
+    affects: ['Receiving team', 'Customers waiting for stock', 'Suppliers', 'Inventory planners'],
+    impact: [
+      { icon: 'ri-inbox-archive-line', value: '1,900', label: 'pallets waiting on the dock each afternoon' },
+      { icon: 'ri-shopping-cart-line', value: '2.3%', label: 'of orders short while stock sits on the dock' },
+      { icon: 'ri-time-line', value: '+4 h', label: 'longer for goods to be available to sell' },
+    ],
+    causes: [
+      { name: 'Most trucks arriving between 1 and 5pm', share: 49 },
+      { name: 'Too few receivers on the afternoon shift', share: 22 },
+      { name: 'Missing paperwork holding pallets', share: 17 },
+      { name: 'Other', share: 12 },
+    ],
+    actions: [
+      { task: 'Bring back booked arrival slots across the day', owner: 'Inbound manager', week: 'Week 1' },
+      { task: 'Move two receivers to the afternoon shift', owner: 'Shift manager', week: 'Week 1' },
+      { task: 'Ask suppliers to send paperwork before arrival', owner: 'Supplier manager', week: 'Week 3' },
+      { task: 'Share the booking rules with suppliers', owner: 'Inbound coordinator', week: 'Week 2' },
+    ],
+    result: {
+      value: 5.6,
+      weeks: 5,
+      wins: ['Dock-to-stock under the 6-hour target', 'Afternoon backlog gone', 'Stock available to sell the same day'],
+    },
+  },
+  'forecast-accuracy': {
+    context:
+      'The company sells about 2,000 products through supermarkets. Its factories plan production four weeks ahead from the forecast.',
+    whyMissed:
+      'Forecast error is reported as one company-wide figure every quarter. Good forecasts for everyday products hid big misses on promoted ones.',
+    affects: ['Demand planners', 'Factories', 'Sales teams', 'Retail customers'],
+    impact: [
+      { icon: 'ri-archive-stack-line', value: '$2.4M', label: 'in surplus stock of over-forecast products' },
+      { icon: 'ri-shopping-cart-line', value: '3.8%', label: 'of retailer orders short on promoted products' },
+      { icon: 'ri-delete-bin-line', value: '$180K', label: 'a quarter in short-dated stock written off' },
+    ],
+    causes: [
+      { name: 'Promotions missing from the forecast', share: 47 },
+      { name: 'New products forecast from guesses', share: 21 },
+      { name: 'Old sales history from discontinued customers', share: 18 },
+      { name: 'Other', share: 14 },
+    ],
+    actions: [
+      { task: 'Feed the promotions calendar into the forecast', owner: 'Planning manager', week: 'Week 3' },
+      { task: 'Hold a monthly sales and planning meeting', owner: 'Supply chain director', week: 'Week 2' },
+      { task: 'Retrain the forecast with promotion weeks marked', owner: 'Demand analyst', week: 'Week 5' },
+      { task: 'Clean out history from lost customers', owner: 'Data team', week: 'Week 4' },
+    ],
+    result: {
+      value: 17,
+      weeks: 12,
+      wins: ['Forecast error under the 18% target', 'Promotions planned with the factories', 'Less surplus stock and fewer shortages'],
+    },
+  },
+  'damaged-shipments': {
+    context:
+      'The manufacturer ships about 5,500 pallets a week through a third-party warehouse to retailers across the country.',
+    whyMissed:
+      'Damage claims go to customer service, who issue credits. The warehouse contract tracks only on-time dispatch, so nobody was looking at damage.',
+    affects: ['Retail customers', 'Customer service team', 'Warehouse partner', 'Finance'],
+    impact: [
+      { icon: 'ri-box-3-line', value: '95', label: 'damaged shipments a week' },
+      { icon: 'ri-money-dollar-circle-line', value: '$31K', label: 'a week in credits and replacement stock' },
+      { icon: 'ri-emotion-unhappy-line', value: '2', label: 'retailers threatening to charge for refused loads' },
+    ],
+    causes: [
+      { name: 'Lighter stretch wrap at the new warehouse', share: 45 },
+      { name: 'Heavy cartons stacked on light ones', share: 25 },
+      { name: 'Forklift damage during loading', share: 18 },
+      { name: 'Other', share: 12 },
+    ],
+    actions: [
+      { task: 'Switch back to the heavier stretch wrap', owner: 'Warehouse operations lead', week: 'Week 1' },
+      { task: 'Add corner boards to mixed pallets', owner: 'Warehouse supervisor', week: 'Week 1' },
+      { task: 'Write pallet-building rules with photos', owner: 'Logistics manager', week: 'Week 2' },
+      { task: 'Add damage rate to the warehouse contract review', owner: 'Procurement', week: 'Week 4' },
+    ],
+    result: {
+      value: 0.7,
+      weeks: 6,
+      wins: ['Damage below the 0.8% target', 'Credits to retailers down by more than half', 'Damage now part of the warehouse review'],
+    },
+  },
+  'cold-chain': {
+    context:
+      'The distributor runs 85 chilled trailers making about 1,600 drops a day to shops and cafés. Products that warm up must be thrown away.',
+    whyMissed:
+      'Temperature logs are downloaded only when a customer complains. Most short breaches were never looked at, so the rise went unnoticed.',
+    affects: ['Drivers', 'Stores receiving chilled goods', 'Food safety team', 'Customers buying the products'],
+    impact: [
+      { icon: 'ri-temp-hot-line', value: '56', label: 'loads a day above the safe temperature' },
+      { icon: 'ri-delete-bin-line', value: '$19K', label: 'a week in stock thrown away' },
+      { icon: 'ri-shield-cross-line', value: 'Risk', label: 'of a food safety incident and recall' },
+    ],
+    causes: [
+      { name: 'Doors left open while waiting to unload', share: 46 },
+      { name: 'Trailers loaded before they were cold', share: 23 },
+      { name: 'Long multi-drop routes in summer', share: 18 },
+      { name: 'Other', share: 13 },
+    ],
+    actions: [
+      { task: 'Fit strip curtains to every trailer', owner: 'Fleet manager', week: 'Week 2' },
+      { task: 'Book unloading slots at the 20 busiest stores', owner: 'Customer operations', week: 'Week 3' },
+      { task: 'Pre-cool trailers before loading', owner: 'Night shift lead', week: 'Week 1' },
+      { task: 'Automation rule: alert when any trailer warms up', owner: 'Transport desk lead', week: 'Week 2' },
+    ],
+    result: {
+      value: 1.3,
+      weeks: 7,
+      wins: ['Breaches under the 1.5% target', 'Much less stock thrown away', 'Every breach recorded for food safety audits'],
+    },
+  },
+  'order-to-ship': {
+    context:
+      'The fulfilment centre ships about 30,000 online orders a day for several brands. Orders that miss the evening courier wait until the next day.',
+    whyMissed:
+      'Picking rates are measured closely and look good. Packing is measured only as a total for the day, so the queue building up there went unnoticed.',
+    affects: ['Online shoppers', 'Packing team', 'Brands using the service', 'Customer service'],
+    impact: [
+      { icon: 'ri-timer-flash-line', value: '1 in 4', label: 'orders miss the next-day promise' },
+      { icon: 'ri-customer-service-2-line', value: '+60%', label: '“where is my order” calls' },
+      { icon: 'ri-money-dollar-circle-line', value: '$27K', label: 'a week in refunds of delivery fees' },
+    ],
+    causes: [
+      { name: 'One packing line for all order sizes', share: 47 },
+      { name: 'Courier collection too early in the evening', share: 23 },
+      { name: 'Packing materials running out', share: 17 },
+      { name: 'Other', share: 13 },
+    ],
+    actions: [
+      { task: 'Add a second packing line for single-item orders', owner: 'Operations manager', week: 'Week 4' },
+      { task: 'Move the courier collection to later in the evening', owner: 'Transport coordinator', week: 'Week 2' },
+      { task: 'Top up packing materials every two hours', owner: 'Shift leaders', week: 'Week 1' },
+      { task: 'Write the new packing routine up as a procedure', owner: 'Continuous improvement lead', week: 'Week 4' },
+    ],
+    result: {
+      value: 11,
+      weeks: 9,
+      wins: ['Dispatch under the 12-hour promise', 'Ready for peak season', 'Fewer calls about late orders'],
+    },
+  },
 };
 
 /**

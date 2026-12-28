@@ -222,7 +222,7 @@ export default function Navigation() {
 
     return (
       <div 
-        className={`${menu === 'usecases' ? 'fixed top-[62px] w-[min(960px,calc(100vw-32px))]' : 'absolute top-full mt-2 w-[720px]'} left-1/2 -translate-x-1/2 bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden transition-all duration-300 ${
+        className={`${menu === 'usecases' ? 'fixed top-[62px] w-[min(1180px,calc(100vw-32px))]' : 'absolute top-full mt-2 w-[720px]'} left-1/2 -translate-x-1/2 bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden transition-all duration-300 ${
           activeDropdown === menu 
             ? 'opacity-100 translate-y-0 pointer-events-auto' 
             : 'opacity-0 -translate-y-2 pointer-events-none'
@@ -232,8 +232,10 @@ export default function Navigation() {
       >
         <div className="p-6">
           {menu === 'usecases' ? (
-            // Many scenarios: a compact list grouped by industry.
-            <div className="columns-3 gap-8">
+            // Many scenarios: a compact list grouped by industry. On short
+            // screens the list scrolls inside the menu.
+            <div className="max-h-[calc(100vh-205px)] overflow-y-auto overscroll-contain pr-1">
+            <div className="columns-3 gap-8 xl:columns-4">
               {CATEGORIES.map((c) => {
                 const group = SCENARIOS.filter((sc) => sc.category === c.id);
                 if (group.length === 0) return null;
@@ -263,6 +265,7 @@ export default function Navigation() {
                   </div>
                 );
               })}
+            </div>
             </div>
           ) : (
           <div className="grid grid-cols-2 gap-3">
