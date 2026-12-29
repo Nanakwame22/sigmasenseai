@@ -28,7 +28,7 @@ export function coverage(total: number, status: Record<string, Freshness> | unde
     else if (currentReading(latest.get(id), status[id]) !== null) current++;
     else unknown++;
   }
-  const counts = [`${current} on schedule`, `${overdue} overdue`, `${total - ids.size} awaiting readings`];
+  const counts = [`${current} within update window`, `${overdue} overdue`, `${total - ids.size} awaiting readings`];
   if (unknown) counts.push(`${unknown} unverified`);
   return counts.join(' · ');
 }

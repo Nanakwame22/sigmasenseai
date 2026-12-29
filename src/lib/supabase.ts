@@ -11,7 +11,8 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
-    detectSessionInUrl: true,
+    // The reset route explicitly exchanges the one-time code and checks its intent.
+    detectSessionInUrl: window.location.pathname !== '/auth/reset-password',
     flowType: 'pkce',
     storage: window.localStorage,
     storageKey: 'sigmasense-auth',

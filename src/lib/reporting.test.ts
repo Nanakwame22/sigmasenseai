@@ -12,7 +12,7 @@ const status = { last_at: last.timestamp, is_stale: false };
 const stale = { ...status, is_stale: true };
 
 test('configured definitions are separate from overdue and reporting series', () => {
-  expect(coverage(22, { a: status, b: status, c: stale }, new Map([['a', last], ['b', last]]))).toBe('2 on schedule · 1 overdue · 19 awaiting readings');
+  expect(coverage(22, { a: status, b: status, c: stale }, new Map([['a', last], ['b', last]]))).toBe('2 within update window · 1 overdue · 19 awaiting readings');
   expect(coverage(22, undefined, new Map())).toBe('Coverage unavailable');
   expect(coverage(1, {}, new Map([['a', last]]))).toContain('1 unverified');
   expect(coverage(1, {}, new Map())).toContain('1 awaiting readings');

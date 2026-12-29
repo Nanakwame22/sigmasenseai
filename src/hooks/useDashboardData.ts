@@ -152,17 +152,24 @@ export function useDashboardData() {
     try {
       // --- Counts ---
       const [
+        { data: metricsWithData, error: definitionsError, count: metricsCount },
+        { data: recentAlertsData, error: recentError, count: alertsCount },
         freshnessResult,
-        { count: metricsCount, error: metricError },
-        { count: alertsCount, error: alertError },
         { count: actionsCount },
         { count: anomaliesCount },
         { count: pendingRecsCount },
         { count: forecastsCount },
       ] = await Promise.all([
+        // Embedded ordering and limits apply independently to each metric.
+        supabase.from('metrics')
+          .select('id,name,unit,target_value,category,metric_data(id,value,timestamp,source)', { count: 'exact' })
+          .eq('organization_id', organizationId)
+          .order('timestamp', { referencedTable: 'metric_data', ascending: false })
+          .limit(180, { referencedTable: 'metric_data' }),
+        supabase.from('alerts').select('id,title,severity,status,created_at', { count: 'exact' })
+          .eq('organization_id', organizationId).not('status', 'in', '(resolved,dismissed)')
+          .order('created_at', { ascending: false }).limit(5),
         supabase.rpc('ss_data_freshness', { p_org: organizationId }),
-        supabase.from('metrics').select('*', { count: 'exact', head: true }).eq('organization_id', organizationId),
-        supabase.from('alerts').select('*', { count: 'exact', head: true }).eq('organization_id', organizationId).not('status', 'in', '(resolved,dismissed)'),
         supabase.from('action_items').select('*', { count: 'exact', head: true }).eq('organization_id', organizationId).eq('status', 'completed'),
         supabase.from('anomalies').select('*', { count: 'exact', head: true }).eq('organization_id', organizationId).eq('status', 'active'),
         supabase.from('recommendations').select('*', { count: 'exact', head: true }).eq('organization_id', organizationId).eq('status', 'pending'),
@@ -170,16 +177,9 @@ export function useDashboardData() {
       ]);
 
       const freshness = freshnessResult.error ? null : freshnessResult.data as DataFreshness | null;
-      if (metricError || alertError || metricsCount == null || alertsCount == null) {
-        throw metricError || alertError || new Error('Metric or alert count unavailable');
+      if (definitionsError || recentError || metricsCount == null || alertsCount == null) {
+        throw definitionsError || recentError || new Error('Metric or alert count unavailable');
       }
-
-      // --- Avg metric value ---
-      const { data: metricsWithData, error: definitionsError } = await supabase
-        .from('metrics')
-        .select('id, name, unit, target_value, current_value, category')
-        .eq('organization_id', organizationId);
-      if (definitionsError) throw definitionsError;
       const oracleConnection = readSmartConnectionResult();
       const hasPersistedOracleMetrics = (metricsWithData || []).some((metric: any) =>
         ORACLE_PLATFORM_METRIC_NAMES.includes(metric.name)
@@ -204,28 +204,12 @@ export function useDashboardData() {
         });
         const metricPointsById = new Map<string, Array<{ id: string; value: number; timestamp: string; source?: string }>>();
 
-        await Promise.all(
-          prioritizedMetrics.map(async (metric: any) => {
-            const { data: metricRows, error: readingsError } = await supabase
-              .from('metric_data')
-              .select('id, metric_id, value, timestamp, source')
-              .eq('metric_id', metric.id)
-              .order('timestamp', { ascending: false })
-              .limit(180);
-
-            if (readingsError) throw readingsError;
-            metricPointsById.set(
-              metric.id,
-              (metricRows || []).filter(row => validReading(row)).map((row: any) => ({
-                id: row.id,
-                value: Number(row.value),
-                timestamp: row.timestamp,
-                source: row.source || undefined,
-              }))
-            );
-          })
-        );
-
+        for (const metric of prioritizedMetrics) {
+          const rows = (metric.metric_data ?? []).filter(row => validReading(row)).map(row => ({
+            id: row.id, value: Number(row.value), timestamp: row.timestamp, source: row.source ?? undefined,
+          }));
+          metricPointsById.set(metric.id, rows);
+        }
         for (const [metricId, rows] of metricPointsById) {
           if (rows.length) latest.set(metricId, rows[0]);
         }
@@ -415,16 +399,6 @@ export function useDashboardData() {
 
       }
 
-      // --- Recent alerts ---
-      const { data: recentAlertsData, error: recentError } = await supabase
-        .from('alerts')
-        .select('id, title, severity, status, created_at')
-        .eq('organization_id', organizationId)
-        .not('status', 'in', '(resolved,dismissed)')
-        .order('created_at', { ascending: false })
-        .limit(5);
-
-      if (recentError) throw recentError;
       if (request.current !== id) return;
       setFreshness(freshness);
       setStats({
@@ -489,18 +463,17 @@ export function useDashboardData() {
   }, [organizationId]);
 
   useEffect(() => {
-    const refreshOracleSignals = () => {
-      fetchDashboardData();
+    // Ignore unrelated local storage writes. Refresh after a short focus gap.
+    const onFocus = () => {
+      if (Date.now() - lastUpdated.getTime() >= 15000) fetchDashboardData();
     };
 
-    window.addEventListener('focus', refreshOracleSignals);
-    window.addEventListener('storage', refreshOracleSignals);
+    window.addEventListener('focus', onFocus);
 
     return () => {
-      window.removeEventListener('focus', refreshOracleSignals);
-      window.removeEventListener('storage', refreshOracleSignals);
+      window.removeEventListener('focus', onFocus);
     };
-  }, [organizationId]);
+  }, [organizationId, lastUpdated]);
 
   return {
     stats,

@@ -64,7 +64,7 @@ export default function ImportReadingsModal({
   const [order, setOrder] = useState<'mdy' | 'dmy' | undefined>(undefined);
   const [preview, setPreview] = useState<Summary | null>(null);
   const [result, setResult] = useState<Summary | null>(null);
-  const [busy, setBusy] = useState<'preview' | 'import' | null>(null);
+  const [busy, setBusy] = useState<'reading' | 'preview' | 'import' | null>(null);
   const [error, setError] = useState('');
 
   const parsed: ParsedReadings | { error: string } | null = useMemo(() => (text ? parseReadings(text, order) : null), [text, order]);
@@ -86,15 +86,19 @@ export default function ImportReadingsModal({
         p_source: `csv-import:${fileName}`.slice(0, 120),
         p_dry_run: dryRun,
       });
-      if (rpcError) {
+      if (rpcError || !data || !Array.isArray(data.metrics)) {
+        if (!dryRun && parts.length) onImported(mergeSummaries(parts));
         setError(
-          rpcError.code === '42501'
+          !dryRun && parts.length
+            ? 'Import stopped after saving ' + mergeSummaries(parts).readings_added + ' readings. Preview again to check the remaining rows.'
+            : rpcError?.code === '42501'
             ? 'Your role cannot add readings to this workspace. Ask an admin or process owner.'
-            : /read.?only|subscription/i.test(rpcError.message)
+            : /read.?only|subscription/i.test(rpcError?.message ?? '')
               ? 'This workspace is read-only until its subscription is active.'
-              : `Import stopped: ${rpcError.message}`,
+              : `Import stopped: ${rpcError?.message ?? 'Invalid server response'}`,
         );
-        return parts.length ? mergeSummaries(parts) : null;
+        setPreview(null);
+        return null;
       }
       parts.push(data as Summary);
     }
@@ -107,30 +111,38 @@ export default function ImportReadingsModal({
     setPreview(null);
     setResult(null);
     setOrder(undefined);
+    setText('');
     setFileName(file.name);
+    if (fileRef.current) fileRef.current.value = '';
     if (file.size > 15 * 1024 * 1024) {
       setError('That file is over 15 MB. Split it into smaller files.');
       return;
     }
-    setText(await file.text());
+    setBusy('reading');
+    try {
+      const contents = await file.text();
+      if (!contents.trim()) setError('This CSV is empty.');
+      setText(contents);
+    } catch {
+      setError('Could not read this file. Select a locally available CSV.');
+    } finally { setBusy(null); }
   };
 
-  const doPreview = async () => {
-    setBusy('preview');
+  const submit = async (dryRun: boolean) => {
+    if (busy || !ok || ok.dateOrderAssumed || (!dryRun && !preview)) return;
+    setBusy(dryRun ? 'preview' : 'import');
     setError('');
-    setPreview(await run(true));
-    setBusy(null);
-  };
-
-  const doImport = async () => {
-    setBusy('import');
-    setError('');
-    const summary = await run(false);
-    setBusy(null);
-    if (summary) {
-      setResult(summary);
-      onImported(summary);
-    }
+    try {
+      const summary = await run(dryRun);
+      if (dryRun) setPreview(summary);
+      else if (summary) {
+        setResult(summary);
+        onImported(summary);
+      }
+    } catch {
+      setPreview(null);
+      setError(dryRun ? 'Preview failed. Try again.' : 'Import interrupted. Preview again to check which readings were saved.');
+    } finally { setBusy(null); }
   };
 
   const downloadTemplate = () => {
@@ -152,7 +164,7 @@ export default function ImportReadingsModal({
             <h2 id="import-readings-title" className="text-lg font-bold text-gray-900">Import readings</h2>
             <p className="text-sm text-gray-500">Add dated values to your metrics from a CSV file.</p>
           </div>
-          <button onClick={onClose} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100">
+          <button disabled={!!busy} onClick={onClose} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100">
             <i className="ri-close-line text-xl"></i>
           </button>
         </div>
@@ -178,7 +190,7 @@ export default function ImportReadingsModal({
               <div>
                 <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => choose(e.target.files?.[0])} />
                 <button
-                  onClick={() => fileRef.current?.click()}
+                  disabled={!!busy} onClick={() => fileRef.current?.click()}
                   className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-300 px-4 py-6 text-sm font-medium text-gray-700 hover:border-teal-400 hover:bg-teal-50/40"
                 >
                   <i className="ri-upload-2-line text-lg"></i>
@@ -198,12 +210,12 @@ export default function ImportReadingsModal({
               </p>
               {ok.dateOrder !== 'iso' && (
                 <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
-                  <span>{ok.dateOrderAssumed ? 'Dates could be read either way.' : 'Date order detected.'} Reading them as</span>
+                  <span>{ok.dateOrderAssumed ? 'Choose the date order to enable preview.' : 'Date order selected.'} Format</span>
                   {(['mdy', 'dmy'] as const).map((o) => (
                     <button
-                      key={o}
+                      key={o} disabled={!!busy}
                       onClick={() => { setOrder(o); setPreview(null); }}
-                      className={`rounded-full px-3 py-1 text-xs font-semibold ${ok.dateOrder === o ? 'bg-amber-600 text-white' : 'bg-white text-amber-800 ring-1 ring-amber-300'}`}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold ${!ok.dateOrderAssumed && ok.dateOrder === o ? 'bg-amber-600 text-white' : 'bg-white text-amber-800 ring-1 ring-amber-300'}`}
                     >
                       {o === 'mdy' ? 'month/day' : 'day/month'}
                     </button>
@@ -263,21 +275,21 @@ export default function ImportReadingsModal({
 
         <div className="flex items-center justify-end gap-3 border-t border-gray-200 px-6 py-4">
           {result ? (
-            <button onClick={onClose} className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">Done</button>
+            <button disabled={!!busy} onClick={onClose} className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">Done</button>
           ) : (
             <>
-              <button onClick={onClose} className="rounded-lg px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100">Cancel</button>
+              <button disabled={!!busy} onClick={onClose} className="rounded-lg px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100">Cancel</button>
               {!preview ? (
                 <button
-                  onClick={doPreview}
-                  disabled={!ok || ok.rows.length === 0 || busy !== null}
+                  onClick={() => submit(true)}
+                  disabled={!ok || ok.dateOrderAssumed || ok.rows.length === 0 || busy !== null}
                   className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
                 >
                   {busy === 'preview' ? 'Checking…' : 'Preview'}
                 </button>
               ) : (
                 <button
-                  onClick={doImport}
+                  onClick={() => submit(false)}
                   disabled={busy !== null || preview.readings_added === 0}
                   className="rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
                 >
