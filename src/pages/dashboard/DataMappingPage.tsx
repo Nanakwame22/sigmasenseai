@@ -314,7 +314,7 @@ export default function DataMappingPage() {
           });
         }
 
-        const response = await fetch(config.base_url, {
+        const response = await fetch(source.connection_config.base_url, {
           method: config.http_method || 'GET',
           headers,
         });

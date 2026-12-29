@@ -249,6 +249,7 @@ const ActionCenterSection: React.FC = () => {
             id: `action-${item.id}`,
             sourceId: item.id,
             sourceType: 'action_item',
+            kind: 'tracked_work',
             title: item.title,
             workType: 'Task',
             status: item.status === 'completed' ? 'Completed' :
@@ -316,6 +317,7 @@ const ActionCenterSection: React.FC = () => {
             id: `dmaic-${project.id}`,
             sourceId: project.id,
             sourceType: 'dmaic_project',
+            kind: 'tracked_work',
             title: project.title,
             workType: 'DMAIC',
             status: project.status === 'completed' ? 'Completed' :
@@ -372,6 +374,7 @@ const ActionCenterSection: React.FC = () => {
             id: `kaizen-${item.id}`,
             sourceId: item.id,
             sourceType: 'kaizen_item',
+            kind: 'tracked_work',
             title: item.title,
             workType: 'Kaizen',
             status: item.status === 'completed' ? 'Completed' :
@@ -422,7 +425,7 @@ const ActionCenterSection: React.FC = () => {
           id: u.user_id,
           name: u.full_name || u.email || 'Unknown',
           role: u.role || 'Team Member',
-          avatar: u.full_name?.split(' ').map(n => n[0]).join('').toUpperCase() || 'U',
+          avatar: u.full_name?.split(' ').map((n: string) => n[0]).join('').toUpperCase() || 'U',
           activeActions: 0
         }));
         

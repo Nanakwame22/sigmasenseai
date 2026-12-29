@@ -168,6 +168,8 @@ export default function AdvancedForecastingPage() {
     isOpen: boolean;
     title: string;
     message: string;
+    confirmText?: string;
+    confirmVariant?: 'danger' | 'primary' | 'warning';
     onConfirm: () => void;
   }>({
     isOpen: false,

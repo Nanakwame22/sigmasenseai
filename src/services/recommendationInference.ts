@@ -770,7 +770,7 @@ function attachRecommendationGovernance(
   recommendation: RecommendationRecordLike,
   pattern: RecommendationPattern
 ): RecommendationRecordLike {
-  const generatedFrom = Array.from(new Set(recommendation.source_data?.generated_from || getPatternGeneratedFrom(pattern)));
+  const generatedFrom: string[] = Array.from(new Set<string>(recommendation.source_data?.generated_from || getPatternGeneratedFrom(pattern)));
   const evidenceStrength = normalizePatternNumber(recommendation.source_data?.evidence_strength || getPatternEvidenceStrength(pattern));
   const actionCoverage = recommendation.recommended_actions?.length
     ? Math.min(20, recommendation.recommended_actions.length * 4)

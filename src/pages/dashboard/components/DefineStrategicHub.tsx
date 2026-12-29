@@ -639,7 +639,7 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
             current_value: current,
             target_value: target,
             unit: k.unit,
-            type: 'kpi',
+            type: 'kpi' as const,
             category: k.category,
             variance: variance,
             status: status,
@@ -660,7 +660,7 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
             current_value: current,
             target_value: target,
             unit: m.unit,
-            type: 'metric',
+            type: 'metric' as const,
             category: m.category,
             variance: variance,
             status: status,
@@ -3532,7 +3532,7 @@ export const DefineStrategicHub: React.FC<DefineStrategicHubProps> = ({
                             <div className="flex items-center justify-between">
                               <div className="text-xs text-gray-600">Variance</div>
                               <div className={`text-sm font-bold ${varianceColor}`}>
-                                {kpi.variance > 0 ? '+' : ''}{kpi.variance?.toFixed(1) || 0}%
+                                {(kpi.variance ?? 0) > 0 ? '+' : ''}{kpi.variance?.toFixed(1) || 0}%
                               </div>
                             </div>
                           </div>

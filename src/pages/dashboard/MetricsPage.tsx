@@ -518,6 +518,9 @@ export default function MetricsPage() {
   const handleImportFromDataSource = async (sourceId: string) => {
     try {
       setImporting(true);
+      if (!organizationId) {
+        throw new Error('No organization selected');
+      }
       
       const { data: sourceData, error: sourceError } = await supabase
         .from('data_sources')
@@ -533,7 +536,7 @@ export default function MetricsPage() {
         throw new Error('No valid data found in data source');
       }
 
-      const rawData = sourceData.file_data;
+      const rawData: Record<string, unknown>[] = sourceData.file_data;
       
       if (rawData.length === 0) {
         throw new Error('Data source is empty');

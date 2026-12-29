@@ -160,7 +160,7 @@ export default function OverviewSection() {
       else if (highCount >= 3) riskLevel = 'high';
       else if (highCount > 0 || alertCount >= 5) riskLevel = 'medium';
 
-      const { data: allRecs } = await supabase
+      const { count: allRecs } = await supabase
         .from('recommendations')
         .select('id', { count: 'exact', head: true })
         .eq('organization_id', orgId);

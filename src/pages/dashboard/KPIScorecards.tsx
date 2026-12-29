@@ -78,7 +78,7 @@ export default function KPIScorecards() {
     name: '',
     description: '',
     target_kpi_id: '',
-    status: 'active' as const,
+    status: 'active' as Scorecard['status'],
   });
 
   const [metricFormData, setMetricFormData] = useState({

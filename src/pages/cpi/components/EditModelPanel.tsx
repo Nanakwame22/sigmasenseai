@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, KeyboardEvent } from 'react';
+import { useState, useCallback, useRef, type KeyboardEvent } from 'react';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 

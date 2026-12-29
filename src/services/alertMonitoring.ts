@@ -7,6 +7,7 @@ export interface Alert {
   metric_id?: string;
   title: string;
   description: string;
+  message?: string;
   severity: 'critical' | 'high' | 'medium' | 'low';
   alert_type: 'critical' | 'warning' | 'info';
   predicted_date?: string;

@@ -5819,7 +5819,7 @@ Total Items: ${Object.values(sipocDiagram).reduce((sum, arr) => sum + arr.length
                             <span className={`px-3 py-1 rounded-full text-xs font-medium ${
                               value === 'Satisfied' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
                             }`}>
-                              {value}
+                              {String(value)}
                             </span>
                           </div>
                         ))}

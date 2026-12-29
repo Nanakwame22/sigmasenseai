@@ -40,7 +40,7 @@ export default function KPIManagerPage() {
     target_value: 0,
     unit: '',
     frequency: 'monthly',
-    status: 'active' as const,
+    status: 'active' as KPI['status'],
   });
 
   const categories = ['Financial', 'Operational', 'Customer', 'Quality', 'Safety', 'Efficiency', 'Growth', 'Other'];

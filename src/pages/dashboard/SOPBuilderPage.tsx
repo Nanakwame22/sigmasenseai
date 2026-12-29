@@ -46,7 +46,7 @@ export default function SOPBuilderPage() {
     description: '',
     category: '',
     version: '1.0',
-    status: 'draft' as const
+    status: 'draft' as SOPDocument['status']
   });
 
   const [sectionForm, setSectionForm] = useState({

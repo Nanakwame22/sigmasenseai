@@ -99,7 +99,7 @@ export default function HypothesisTestingPage() {
   const [formData, setFormData] = useState({
     name: '',
     description: '',
-    test_type: 't_test' as const,
+    test_type: 't_test' as HypothesisTest['test_type'],
     null_hypothesis: '',
     alternative_hypothesis: '',
     significance_level: 0.05,
@@ -778,7 +778,7 @@ export default function HypothesisTestingPage() {
                     <label className="block text-sm font-medium text-gray-700 mb-1">Test Type *</label>
                     <select
                       value={formData.test_type}
-                      onChange={(e) => setFormData({ ...formData, test_type: e.target.value as any })}
+                      onChange={(e) => setFormData({ ...formData, test_type: e.target.value as HypothesisTest['test_type'] })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
                     >
                       <option value="t_test">Two-Sample T-Test</option>

@@ -404,7 +404,7 @@ export const ImproveIntelligenceHub: React.FC<{ projectId?: string; onSave?: () 
       const additionalActionSolutions = actionItems
         .filter((item) => !derivedSolutions.some((solution) => solution.linkedActionId === item.id))
         .slice(0, 3)
-        .map((item) => ({
+        .map((item): Solution => ({
           id: item.id,
           title: item.title,
           description: item.description || 'Improvement action created from live execution tracking.',

@@ -358,7 +358,7 @@ export default function SimulationsPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-96">
-        <LoadingSpinner size="lg" />
+        <LoadingSpinner />
       </div>
     );
   }

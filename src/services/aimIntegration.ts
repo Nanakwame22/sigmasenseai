@@ -69,7 +69,7 @@ const detectAnomalies = async (
   organizationId: string,
   metrics: Record<string, KPIMetric>
 ) => {
-  const anomalies = [];
+  const anomalies: Record<string, unknown>[] = [];
 
   for (const [metricId, metric] of Object.entries(metrics)) {
     if (metric.values.length < 10) continue;

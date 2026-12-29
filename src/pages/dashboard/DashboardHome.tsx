@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion, type Variants } from 'framer-motion';
 import { useDashboardData } from '../../hooks/useDashboardData';
 import MetricTrendChart from './components/MetricTrendChart';
 import KPIHealthGrid from './components/KPIHealthGrid';
@@ -7,12 +7,12 @@ import GettingStartedChecklist from './components/GettingStartedChecklist';
 import DataFreshnessNotice from './components/DataFreshnessNotice';
 import { useDataFreshness, shortDate, timeAgo } from '../../hooks/useDataFreshness';
 
-const cardVariants = {
+const cardVariants: Variants = {
   hidden: { opacity: 0, y: 18 },
   show: (i: number) => ({
     opacity: 1,
     y: 0,
-    transition: { duration: 0.38, delay: i * 0.07, ease: [0.22, 1, 0.36, 1] },
+    transition: { duration: 0.38, delay: i * 0.07, ease: [0.22, 1, 0.36, 1] as const },
   }),
 };
 

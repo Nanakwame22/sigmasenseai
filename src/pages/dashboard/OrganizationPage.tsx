@@ -23,6 +23,7 @@ interface Organization {
   id: string;
   name: string;
   industry: string;
+  size?: string;
   website?: string;
   description?: string;
   address?: string;
@@ -528,7 +529,7 @@ const OrganizationPage: React.FC = () => {
                 cx="50%"
                 cy="50%"
                 labelLine={false}
-                label={({ name, value }) => value > 0 ? name : ''}
+                label={({ name, value }: { name?: string; value?: number | string }) => (Number(value ?? 0) > 0 ? (name ?? '') : '')}
                 outerRadius={80}
                 fill="#8884d8"
                 dataKey="value"

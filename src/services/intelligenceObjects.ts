@@ -50,7 +50,7 @@ export interface CanonicalTrackedWorkItem {
   title: string;
   workType: 'Task' | 'DMAIC' | 'Kaizen';
   status: 'Not Started' | 'In Progress' | 'Completed' | 'On Hold';
-  priority: 'High' | 'Medium' | 'Low';
+  priority: 'Critical' | 'High' | 'Medium' | 'Low';
   owner?: string;
   linkedRecommendationId?: string | null;
   outcomeState: 'Captured' | 'Awaiting Verification' | 'Monitoring' | 'At Risk' | 'Baseline Ready';

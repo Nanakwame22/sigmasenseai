@@ -37,7 +37,7 @@ export default function KnowledgeLibraryPage() {
     content: '',
     category: '',
     tags: '',
-    status: 'published' as const
+    status: 'published' as KnowledgeArticle['status']
   });
 
   useEffect(() => {

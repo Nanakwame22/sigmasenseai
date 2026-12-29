@@ -1633,7 +1633,7 @@ export default function RootCausePage() {
               </div>
 
               {/* Team & Tags */}
-              {(analysis.tags?.length > 0 || analysis.team_members?.length > 0) && (
+              {((analysis.tags?.length ?? 0) > 0 || (analysis.team_members?.length ?? 0) > 0) && (
                 <div className="flex flex-wrap gap-2 mb-4">
                   {analysis.tags?.map((tag, idx) => (
                     <span key={idx} className="px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-600">
@@ -2348,13 +2348,13 @@ export default function RootCausePage() {
                 )}
 
                 {/* Team & Tags */}
-                {(selectedAnalysis.tags?.length > 0 || selectedAnalysis.team_members?.length > 0) && (
+                {((selectedAnalysis.tags?.length ?? 0) > 0 || (selectedAnalysis.team_members?.length ?? 0) > 0) && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {selectedAnalysis.tags?.length > 0 && (
+                    {(selectedAnalysis.tags?.length ?? 0) > 0 && (
                       <div>
                         <h3 className="text-lg font-semibold text-gray-900 mb-3">Tags</h3>
                         <div className="flex flex-wrap gap-2">
-                          {selectedAnalysis.tags.map((tag, idx) => (
+                          {selectedAnalysis.tags?.map((tag, idx) => (
                             <span key={idx} className="px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-600">
                               {tag}
                             </span>
@@ -2362,11 +2362,11 @@ export default function RootCausePage() {
                         </div>
                       </div>
                     )}
-                    {selectedAnalysis.team_members?.length > 0 && (
+                    {(selectedAnalysis.team_members?.length ?? 0) > 0 && (
                       <div>
                         <h3 className="text-lg font-semibold text-gray-900 mb-3">Team Members</h3>
                         <div className="space-y-2">
-                          {selectedAnalysis.team_members.map((member, idx) => (
+                          {selectedAnalysis.team_members?.map((member, idx) => (
                             <div key={idx} className="flex items-center gap-3 p-3 bg-purple-50 rounded-lg">
                               <div className="w-8 h-8 rounded-full bg-purple-200 flex items-center justify-center">
                                 <i className="ri-user-line text-purple-600"></i>
@@ -2592,7 +2592,7 @@ export default function RootCausePage() {
                                 <i className="ri-calendar-line text-gray-400"></i>
                                 <span>{action.due_date || 'No due date'}</span>
                               </div>
-                              {action.estimated_hours > 0 && (
+                              {(action.estimated_hours ?? 0) > 0 && (
                                 <div className="flex items-center gap-2">
                                   <i className="ri-time-line text-gray-400"></i>
                                   <span>{action.estimated_hours}h estimated</span>

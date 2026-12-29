@@ -47,12 +47,12 @@ export const summarizeAIMTrackedWorkRecords = (params: {
 };
 
 export const summarizeAIMTrackedWorkItems = (
-  actions: Array<{ status: TrackedWorkStatus; impactValue: number }>
+  actions: Array<{ status: TrackedWorkStatus; impactValue?: number }>
 ) => ({
   total: actions.length,
   inProgress: actions.filter((action) => action.status === 'In Progress').length,
   completed: actions.filter((action) => action.status === 'Completed').length,
   notStarted: actions.filter((action) => action.status === 'Not Started').length,
   onHold: actions.filter((action) => action.status === 'On Hold').length,
-  totalImpact: actions.reduce((sum, action) => sum + action.impactValue, 0),
+  totalImpact: actions.reduce((sum, action) => sum + (action.impactValue ?? 0), 0),
 });
