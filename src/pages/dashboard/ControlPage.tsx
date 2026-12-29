@@ -95,7 +95,7 @@ function WorkspaceControl({ organizationId }: { organizationId: string }) {
             <dl className="grid gap-4 sm:grid-cols-3">
               <div><dt>Last recorded value</dt><dd className="text-xl font-semibold">{latest ? formatMetricValue(latest.value, unit) : '—'}</dd>
                 {latest && <time dateTime={latest.timestamp}>{timeAgo(latest.timestamp)}</time>}</div>
-              <div><dt>Target</dt><dd className="text-xl font-semibold">{selectedMetric.target_value ? formatMetricValue(selectedMetric.target_value, unit) : '—'}</dd>{report.comparison}</div>
+              <div><dt>Target</dt><dd className="text-xl font-semibold">{selectedMetric.target_value ? formatMetricValue(selectedMetric.target_value, unit) : '—'}</dd>{report.comparison && <p>{report.comparison}</p>}</div>
               <div><dt>Readings in this window</dt><dd className="text-xl font-semibold">{seriesPoints.length}</dd>Up to 100 most recent records</div>
             </dl>
             {report.reason ? <p className="rounded-xl bg-amber-50 text-amber-900 p-4" role="status">{report.reason}</p>

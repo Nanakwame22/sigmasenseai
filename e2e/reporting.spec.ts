@@ -24,3 +24,25 @@ test('no alerts and no readings do not imply normal operation', async ({ page })
   await expect(page.getByText(/1 awaiting readings/)).toBeVisible();
   await expect(page.getByText(/all systems normal|^1 active$|^live$/i)).toHaveCount(0);
 });
+
+test('switching to an overdue metric clears the previous target verdict', async ({ page }) => {
+  const metrics = [emptyMetric, { ...emptyMetric, id: 'qa-wait', name: 'Wait time', unit: 'min' }];
+  const metric_data = metrics.flatMap(metric => Array.from({ length: 20 }, (_, i) => ({
+    organization_id: ORG_ID, metric_id: metric.id, value: 70 + i % 4,
+    timestamp: new Date(Date.UTC(2025, 0, 20 - i)).toISOString(),
+  })));
+  const last_at = metric_data[0].timestamp;
+  const fake = new FakeSupabase({
+    tables: { metrics, metric_data },
+    rpc: { ss_data_freshness: { metrics: {
+      'qa-satisfaction': { last_at, is_stale: false },
+      'qa-wait': { last_at, is_stale: true },
+    } } },
+  });
+  await fake.install(page, { signedIn: true });
+  await page.goto('/dashboard/control');
+  await expect(page.getByText('Outside target', { exact: true })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Metric', exact: true }).selectOption('qa-wait');
+  await expect(page.getByText(/Readings are overdue/)).toBeVisible();
+  await expect(page.getByText(/Outside target|Meeting target|Statistical Process Control Lab/)).toHaveCount(0);
+});
