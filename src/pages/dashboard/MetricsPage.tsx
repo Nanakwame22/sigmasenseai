@@ -174,6 +174,8 @@ const sortMetricsForDisplay = (items: Metric[]) =>
 export default function MetricsPage() {
   const { user, organizationId } = useAuth();
   const location = useLocation();
+  const [loadFailed, setLoadFailed] = useState(false);
+  const requestId = React.useRef(0);
   const [metrics, setMetrics] = useState<Metric[]>([]);
   const [dataSources, setDataSources] = useState<DataSource[]>([]);
   const [loading, setLoading] = useState(true);
@@ -243,6 +245,7 @@ export default function MetricsPage() {
       fetchMetrics();
       fetchDataSources();
     }
+    return () => { requestId.current++; };
   }, [organizationId]);
 
   const renderMetricCard = (metric: Metric) => {
@@ -453,56 +456,34 @@ export default function MetricsPage() {
   const fetchMetrics = async () => {
     if (!organizationId) return;
 
+    const request = ++requestId.current;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
     try {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('metrics')
-        .select(`
-          *,
-          data_sources (
-            name,
-            type
-          )
-        `)
+      setLoadFailed(false);
+      // Count the complete series independently of the 30-point sparkline.
+      const { data, error } = await supabase.from('metrics')
+        .select('*,data_sources(name,type),history:metric_data(value,timestamp,source),totals:metric_data(count)')
         .eq('organization_id', organizationId)
-        .order('created_at', { ascending: false });
-
+        .order('created_at', { ascending: false })
+        .order('timestamp', { referencedTable: 'history', ascending: false })
+        .limit(30, { referencedTable: 'history' })
+        .abortSignal(controller.signal);
+      if (request !== requestId.current) return;
       if (error) throw error;
-
-      // Fetch data point counts and recent data for each metric
-      const metricsWithData = await Promise.all((data || []).map(async (metric) => {
-        // Get data point count
-        const { count, error: countError } = await supabase
-          .from('metric_data')
-          .select('*', { count: 'exact', head: true })
-          .eq('metric_id', metric.id);
-
-        // Latest 30 data points for the sparkline (newest first from the
-        // database, then put back in time order). Ordering ascending with a
-        // limit returned the OLDEST 30 points, so cards showed stale history.
-        const { data: latestData, error: historyError } = await supabase
-          .from('metric_data')
-          .select('value, timestamp, source')
-          .eq('metric_id', metric.id)
-          .order('timestamp', { ascending: false })
-          .limit(30);
-        if (countError || historyError) throw countError || historyError;
-        const recentData = (latestData || []).filter(row => validReading(row)).reverse();
-
-        return {
-          ...metric,
-          data_source_name: metric.data_sources?.name,
-          data_points_count: count || 0,
-          recent_data: recentData || []
-        };
-      }));
-
-      setMetrics(metricsWithData);
+      setMetrics((data || []).map(({ history, totals, ...metric }) => ({
+        ...metric,
+        data_source_name: metric.data_sources?.name,
+        data_points_count: totals?.[0]?.count ?? 0,
+        recent_data: (history ?? []).filter((row: {value: number; timestamp: string}) => validReading(row)).reverse(),
+      })));
       refreshFreshness();
-    } catch (error) {
-      console.error('Error fetching metrics:', error);
+    } catch {
+      if (request === requestId.current) setLoadFailed(true);
     } finally {
-      setLoading(false);
+      clearTimeout(timer);
+      if (request === requestId.current) setLoading(false);
     }
   };
 
@@ -1135,9 +1116,16 @@ export default function MetricsPage() {
     return 'text-red-600 bg-red-50';
   };
 
+  if (loadFailed && !loading) {
+    return <div className="p-6" role="alert">
+      <p>Metrics could not be loaded. Check your connection and try again.</p>
+      <button className="mt-3 text-teal-700 font-semibold" onClick={fetchMetrics}>Retry loading metrics</button>
+    </div>;
+  }
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
+      <div className="flex items-center justify-center gap-3 h-64" role="status">Loading metrics…
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600"></div>
       </div>
     );
@@ -1447,7 +1435,6 @@ export default function MetricsPage() {
             if (readingsImportedRef.current) {
               readingsImportedRef.current = false;
               fetchMetrics();
-              refreshFreshness();
             }
           }}
           onImported={() => { readingsImportedRef.current = true; }}
