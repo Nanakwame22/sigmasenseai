@@ -47,6 +47,7 @@ export function parseCsv(text: string): string[][] {
       row = [];
     } else cell += c;
   }
+  if (quoted) throw new Error('A quoted field is missing its closing quote.');
   row.push(cell);
   if (row.some((v) => v.trim() !== '')) rows.push(row);
   return rows.map((r) => r.map((v) => v.trim()));
@@ -58,9 +59,9 @@ const VALUE_HEADER = /^(value|reading|amount|result|actual)$/i;
 const UNIT_HEADER = /^(unit|units|uom)$/i;
 
 export function parseNumber(raw: string): number | null {
-  const s = raw.replace(/[$€£,%\s]/g, '');
-  if (s === '' || s === '-' || /^n\/?a$/i.test(s)) return null;
-  const n = Number(s.replace(/^\((.*)\)$/, '-$1'));
+  const s = raw.trim().replace(/^\((.*)\)$/, '-$1').replace(/^([+-]?)[$€£]\s*/, '$1').replace(/\s*%$/, '');
+  if (!/^[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(s)) return null;
+  const n = Number(s.replace(/,/g, ''));
   return Number.isFinite(n) ? n : null;
 }
 
@@ -89,13 +90,21 @@ export function parseDate(raw: string, order: 'iso' | 'mdy' | 'dmy'): Date | nul
     const month = order === 'dmy' ? Number(b) : Number(a);
     const day = order === 'dmy' ? Number(a) : Number(b);
     let hour = hh ? Number(hh) : 0;
+    if (ap && (hour < 1 || hour > 12)) return null;
+    if (hour > 23 || Number(mm) > 59 || Number(ss) > 59) return null;
     if (ap) hour = (hour % 12) + (ap.toLowerCase() === 'pm' ? 12 : 0);
     const d = new Date(year, month - 1, day, hour, mm ? Number(mm) : 0, ss ? Number(ss) : 0);
     return d.getMonth() === month - 1 && d.getDate() === day ? d : null;
   }
   // ISO date only: treat as local midnight, not UTC.
-  const isoDay = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (isoDay) return new Date(Number(isoDay[1]), Number(isoDay[2]) - 1, Number(isoDay[3]));
+  const isoDay = v.match(/^(\d{4})-(\d{2})-(\d{2})(?=$|[T ])/);
+  if (isoDay) {
+    const [, year, month, day] = isoDay.map(Number);
+    const date = new Date(year, month - 1, day);
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+    if (v.length === 10) return date;
+  }
+  if (/^\d+$/.test(v)) return null;
   // Anything else must at least contain a four-digit year ("Dec 1, 2026",
   // "2026-12-01T08:00Z"); a bare number is never a date.
   if (!/\b\d{4}\b/.test(v)) return null;
@@ -104,10 +113,16 @@ export function parseDate(raw: string, order: 'iso' | 'mdy' | 'dmy'): Date | nul
 }
 
 export function parseReadings(text: string, forceOrder?: 'mdy' | 'dmy'): ParsedReadings | { error: string } {
-  const table = parseCsv(text);
+  let table: string[][];
+  try { table = parseCsv(text); }
+  catch { return { error: 'Check for a missing closing quote in the CSV.' }; }
   if (table.length < 2) return { error: 'The file needs a header row and at least one row of readings.' };
   const headers = table[0];
   const body = table.slice(1);
+  if (headers.some(h => !h) || new Set(headers.map(h => h.toLowerCase())).size !== headers.length) {
+    return { error: 'Give every column a unique, non-empty heading.' };
+  }
+  if (body.some(row => row.length > headers.length)) return { error: 'A row has extra columns. Quote values containing commas.' };
 
   let dateIdx = headers.findIndex((h) => DATE_HEADER.test(h));
   if (dateIdx === -1) {
@@ -152,6 +167,17 @@ export function parseReadings(text: string, forceOrder?: 'mdy' | 'dmy'): ParsedR
   }
 
   const warnings: string[] = [];
+  // Deduplicate before chunking so previews and imports agree across batch boundaries.
+  const unique = new Map<string, ReadingRow>();
+  for (const row of rows) {
+    const key = JSON.stringify([row.metric.toLowerCase(), row.timestamp]);
+    const prior = unique.get(key);
+    if (prior && (prior.value !== row.value || prior.unit !== row.unit)) {
+      return { error: 'Conflicting readings for ' + row.metric + ' at ' + row.timestamp + '. Keep one value and unit per timestamp.' };
+    }
+    unique.set(key, row);
+  }
+  if (unique.size < rows.length) warnings.push('Repeated readings removed: ' + (rows.length - unique.size) + '.');
   if (badDates > 0) warnings.push(`${badDates} row${badDates === 1 ? '' : 's'} had a date that could not be read and ${badDates === 1 ? 'was' : 'were'} left out.`);
   if (skippedCells > 0) warnings.push(`${skippedCells} value${skippedCells === 1 ? ' was' : 's were'} not a number and left out.`);
   const future = rows.filter((x) => new Date(x.timestamp).getTime() > Date.now() + 3_600_000).length;
@@ -161,7 +187,7 @@ export function parseReadings(text: string, forceOrder?: 'mdy' | 'dmy'): ParsedR
     layout,
     dateColumn: headers[dateIdx],
     metricColumns: layout === 'wide' ? metricColumns.map((c) => c.h) : [...new Set(rows.map((x) => x.metric))],
-    rows,
+    rows: Array.from(unique.values()),
     dateOrder: order,
     dateOrderAssumed: detected.order !== 'iso' && detected.assumed && !forceOrder,
     skippedCells,

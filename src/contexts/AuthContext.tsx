@@ -126,7 +126,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       setUser(session?.user ?? null);
       if (session?.user) {
-        await loadUserOrganization(session.user);
+        if (orgLoadUserIdRef.current !== session.user.id) await loadUserOrganization(session.user);
       } else {
         setLoading(false);
       }
@@ -274,15 +274,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const loadUserOrganization = async (user: User) => {
     orgLoadUserIdRef.current = user.id;
     try {
-      await ensureUserProfile(user);
-
-      let first = await loadFirstMembership(user.id);
+      let [, first] = await Promise.all([ensureUserProfile(user), loadFirstMembership(user.id)]);
+      if (orgLoadUserIdRef.current !== user.id) return;
 
       if (!first && user.email) {
         await claimPendingInvitation(user);
         first = await loadFirstMembership(user.id);
       }
 
+      if (orgLoadUserIdRef.current !== user.id) return;
       if (first) {
         setActiveOrganization(user.id, first.organization.id);
         setOrganization(first.organization);
@@ -295,6 +295,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUserPermissions(null);
       }
     } catch (error: any) {
+      if (orgLoadUserIdRef.current !== user.id) return;
       const isNetworkError =
         error?.message?.includes('Failed to fetch') ||
         error?.message?.includes('NetworkError') ||
@@ -306,7 +307,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         console.error('Error loading organization:', error);
       }
     } finally {
-      setLoading(false);
+      if (orgLoadUserIdRef.current === user.id) setLoading(false);
     }
   };
 
@@ -380,7 +381,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const resetPassword = async (email: string) => {
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email);
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: new URL('/auth/reset-password', window.location.origin).href,
+      });
       if (error) throw error;
     } catch (error: any) {
       if (error.message?.includes('fetch')) {
@@ -397,6 +400,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const retryConnection = async () => {
+    orgLoadUserIdRef.current = null;
     setLoading(true);
     await initializeAuth();
   };

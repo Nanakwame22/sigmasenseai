@@ -52,7 +52,7 @@ export default function ForgotPasswordPage() {
 
                 <h2 className="text-3xl font-bold text-white mb-3">Reset Link Sent!</h2>
                 <p className="text-slate-300 mb-6 text-lg leading-relaxed">
-                  We've sent a password reset link to<br/>
+                  If you have an account, a reset link will be sent to<br/>
                   <span className="font-semibold text-emerald-300">{email}</span>
                 </p>
 
@@ -63,7 +63,7 @@ export default function ForgotPasswordPage() {
                   </div>
                   <ul className="text-sm text-slate-300 space-y-2 list-disc list-inside ml-4">
                     <li>Check your email inbox (and spam folder)</li>
-                    <li>Click the reset link within 24 hours</li>
+                    <li>Open the latest link in this same browser and profile</li>
                     <li>Create a new secure password</li>
                     <li>Sign in with your new password</li>
                   </ul>

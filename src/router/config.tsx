@@ -13,6 +13,7 @@ const TermsPage = lazy(() => import('../pages/legal/TermsPage'));
 const NotFound = lazy(() => import('../pages/NotFound'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
 const SignupPage = lazy(() => import('../pages/auth/SignupPage'));
+const ResetPasswordPage = lazy(() => import('../pages/auth/ResetPasswordPage'));
 const ForgotPasswordPage = lazy(() => import('../pages/auth/ForgotPasswordPage'));
 const OracleHealthCallbackPage = lazy(() => import('../pages/auth/OracleHealthCallbackPage'));
 const OnboardingPage = lazy(() => import('../pages/onboarding/OnboardingPage'));
@@ -96,6 +97,10 @@ const routes: RouteObject[] = [
   {
     path: '/auth/signup',
     element: <SignupPage />,
+  },
+  {
+    path: '/auth/reset-password',
+    element: <ResetPasswordPage />,
   },
   {
     path: '/auth/forgot-password',

@@ -1,3 +1,4 @@
+import { currentReading, validReading } from '../../lib/reporting';
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
@@ -91,18 +92,6 @@ const buildColumnMetricHistory = (
     }>;
 };
 
-const formatMetricFreshness = (timestamp?: string) => {
-  if (!timestamp) return 'No recent history';
-  const diffMs = Date.now() - new Date(timestamp).getTime();
-  if (!Number.isFinite(diffMs) || diffMs < 0) return 'Just updated';
-  const diffMins = Math.floor(diffMs / 60000);
-  if (diffMins < 1) return 'Just updated';
-  if (diffMins < 60) return `${diffMins}m ago`;
-  const diffHours = Math.floor(diffMins / 60);
-  if (diffHours < 24) return `${diffHours}h ago`;
-  return `${Math.floor(diffHours / 24)}d ago`;
-};
-
 const getMetricTrustTone = (count: number, hasSource: boolean) => {
   if (count >= 10 && hasSource) return 'bg-emerald-50 text-emerald-700 border-emerald-200';
   if (count >= 3) return 'bg-amber-50 text-amber-700 border-amber-200';
@@ -185,6 +174,8 @@ const sortMetricsForDisplay = (items: Metric[]) =>
 export default function MetricsPage() {
   const { user, organizationId } = useAuth();
   const location = useLocation();
+  const [loadFailed, setLoadFailed] = useState(false);
+  const requestId = React.useRef(0);
   const [metrics, setMetrics] = useState<Metric[]>([]);
   const [dataSources, setDataSources] = useState<DataSource[]>([]);
   const [loading, setLoading] = useState(true);
@@ -254,10 +245,12 @@ export default function MetricsPage() {
       fetchMetrics();
       fetchDataSources();
     }
+    return () => { requestId.current++; };
   }, [organizationId]);
 
   const renderMetricCard = (metric: Metric) => {
     const latestHistoryPoint = metric.recent_data?.[metric.recent_data.length - 1];
+    const verified = currentReading(latestHistoryPoint, freshness?.metrics?.[metric.id]);
     const hasSource = Boolean(metric.data_source_name);
     const trustTone = getMetricTrustTone(metric.data_points_count || 0, hasSource);
     const lineageLabel = hasSource
@@ -348,7 +341,7 @@ export default function MetricsPage() {
               </span>
             ) : (
               <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${trustTone}`}>
-                Freshness: {formatMetricFreshness(freshness?.metrics[metric.id]?.last_at ?? latestHistoryPoint?.timestamp)}
+                Freshness: {latestHistoryPoint ? timeAgo(latestHistoryPoint.timestamp) : 'No valid history'}
               </span>
             )}
             <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600" title={`${lineageLabel}. ${provenanceLabel}`}>
@@ -408,21 +401,21 @@ export default function MetricsPage() {
 
         <div className="space-y-3">
           <div className="flex justify-between items-center">
-            <span className="text-sm text-gray-600">Current</span>
+            <span className="text-sm text-gray-600">{latestHistoryPoint ? 'Last recorded' : 'Manual value'}</span>
             <span className="text-2xl font-bold text-gray-900">
-              {metric.current_value} {metric.unit}
+              {latestHistoryPoint?.value ?? metric.current_value ?? '—'} {metric.unit}
             </span>
           </div>
           <div className="flex justify-between items-center">
             <span className="text-sm text-gray-600">Target</span>
             <span className="text-lg font-semibold text-gray-700">
-              {metric.target_value} {metric.unit}
+              {metric.target_value ? `${metric.target_value} ${metric.unit}` : '—'}
             </span>
           </div>
           <div className="pt-3 border-t border-gray-100">
-            <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(metric.name, metric.current_value, metric.target_value)}`}>
+            <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium ${verified === null ? 'bg-slate-100 text-slate-700' : getStatusColor(metric.name, verified, metric.target_value)}`}>
               <i className="ri-pulse-line"></i>
-              {formatTargetAttainment(metric.name, metric.current_value, metric.target_value, metric.unit)}
+              {verified === null ? 'No verified current reading' : formatTargetAttainment(metric.name, verified, metric.target_value, metric.unit)}
             </div>
           </div>
 
@@ -463,55 +456,34 @@ export default function MetricsPage() {
   const fetchMetrics = async () => {
     if (!organizationId) return;
 
+    const request = ++requestId.current;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
     try {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('metrics')
-        .select(`
-          *,
-          data_sources (
-            name,
-            type
-          )
-        `)
+      setLoadFailed(false);
+      // Count the complete series independently of the 30-point sparkline.
+      const { data, error } = await supabase.from('metrics')
+        .select('*,data_sources(name,type),history:metric_data(value,timestamp,source),totals:metric_data(count)')
         .eq('organization_id', organizationId)
-        .order('created_at', { ascending: false });
-
+        .order('created_at', { ascending: false })
+        .order('timestamp', { referencedTable: 'history', ascending: false })
+        .limit(30, { referencedTable: 'history' })
+        .abortSignal(controller.signal);
+      if (request !== requestId.current) return;
       if (error) throw error;
-
-      // Fetch data point counts and recent data for each metric
-      const metricsWithData = await Promise.all((data || []).map(async (metric) => {
-        // Get data point count
-        const { count } = await supabase
-          .from('metric_data')
-          .select('*', { count: 'exact', head: true })
-          .eq('metric_id', metric.id);
-
-        // Latest 30 data points for the sparkline (newest first from the
-        // database, then put back in time order). Ordering ascending with a
-        // limit returned the OLDEST 30 points, so cards showed stale history.
-        const { data: latestData } = await supabase
-          .from('metric_data')
-          .select('value, timestamp, source')
-          .eq('metric_id', metric.id)
-          .order('timestamp', { ascending: false })
-          .limit(30);
-        const recentData = (latestData || []).slice().reverse();
-
-        return {
-          ...metric,
-          data_source_name: metric.data_sources?.name,
-          data_points_count: count || 0,
-          recent_data: recentData || []
-        };
-      }));
-
-      setMetrics(metricsWithData);
+      setMetrics((data || []).map(({ history, totals, ...metric }) => ({
+        ...metric,
+        data_source_name: metric.data_sources?.name,
+        data_points_count: totals?.[0]?.count ?? 0,
+        recent_data: (history ?? []).filter((row: {value: number; timestamp: string}) => validReading(row)).reverse(),
+      })));
       refreshFreshness();
-    } catch (error) {
-      console.error('Error fetching metrics:', error);
+    } catch {
+      if (request === requestId.current) setLoadFailed(true);
     } finally {
-      setLoading(false);
+      clearTimeout(timer);
+      if (request === requestId.current) setLoading(false);
     }
   };
 
@@ -1144,9 +1116,16 @@ export default function MetricsPage() {
     return 'text-red-600 bg-red-50';
   };
 
+  if (loadFailed && !loading) {
+    return <div className="p-6" role="alert">
+      <p>Metrics could not be loaded. Check your connection and try again.</p>
+      <button className="mt-3 text-teal-700 font-semibold" onClick={fetchMetrics}>Retry loading metrics</button>
+    </div>;
+  }
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
+      <div className="flex items-center justify-center gap-3 h-64" role="status">Loading metrics…
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600"></div>
       </div>
     );
@@ -1290,7 +1269,7 @@ export default function MetricsPage() {
       ) : (
         <div className="space-y-8">
           <p className="text-sm text-slate-600">
-            <span className="font-semibold text-slate-900">{activeMetrics.length}</span> with recent readings
+            <span className="font-semibold text-slate-900">{activeMetrics.length}</span> with recorded history
             <span aria-hidden="true" className="mx-2 text-slate-300">·</span>
             <span className="font-semibold text-slate-900">{trackedMetrics.length}</span> fed from a data source
             <span aria-hidden="true" className="mx-2 text-slate-300">·</span>
@@ -1300,11 +1279,11 @@ export default function MetricsPage() {
           <div>
             <div className="mb-4 flex items-center justify-between gap-4">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">{staleOnly ? 'Overdue Metrics' : 'Active Metrics'}</h2>
+                <h2 className="text-lg font-bold text-slate-900">{staleOnly ? 'Overdue Metrics' : 'Metrics with history'}</h2>
                 <p className="text-sm text-slate-600">
                   {staleOnly
                     ? 'These metrics have missed their usual update schedule, so their numbers are out of date.'
-                    : 'Metrics with recent readings.'}
+                    : 'Metrics with recorded history.'}
                 </p>
               </div>
               {staleOnly ? (
@@ -1316,7 +1295,7 @@ export default function MetricsPage() {
                 </Link>
               ) : (
                 <div className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-                  {activeMetrics.length} live card{activeMetrics.length === 1 ? '' : 's'}
+                  {activeMetrics.length} card{activeMetrics.length === 1 ? '' : 's'}
                 </div>
               )}
             </div>
@@ -1456,7 +1435,6 @@ export default function MetricsPage() {
             if (readingsImportedRef.current) {
               readingsImportedRef.current = false;
               fetchMetrics();
-              refreshFreshness();
             }
           }}
           onImported={() => { readingsImportedRef.current = true; }}

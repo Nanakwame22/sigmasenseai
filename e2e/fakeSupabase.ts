@@ -214,7 +214,9 @@ export class FakeSupabase {
     const prefer = req.headers()['prefer'] ?? '';
     const wantsObject = (req.headers()['accept'] ?? '').includes('vnd.pgrst.object');
     const reply = (result: Row[]) => {
-      const headers: Record<string, string> = {};
+      // The Supabase client reads counts from Content-Range on the actual
+      // response. Exposing it only on the OPTIONS preflight hides it from JS.
+      const headers: Record<string, string> = { 'access-control-expose-headers': 'content-range' };
       if (prefer.includes('count=')) headers['content-range'] = `${result.length ? `0-${result.length - 1}` : '*'}/${result.length}`;
       if (req.method() === 'HEAD') return route.fulfill({ status: 200, headers: { ...headers, 'access-control-allow-origin': '*' } });
       if (wantsObject) {
