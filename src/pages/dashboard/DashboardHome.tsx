@@ -5,7 +5,7 @@ import MetricTrendChart from './components/MetricTrendChart';
 import KPIHealthGrid from './components/KPIHealthGrid';
 import GettingStartedChecklist from './components/GettingStartedChecklist';
 import DataFreshnessNotice from './components/DataFreshnessNotice';
-import { useDataFreshness, shortDate, timeAgo } from '../../hooks/useDataFreshness';
+import { timeAgo } from '../../hooks/useDataFreshness';
 
 const cardVariants = {
   hidden: { opacity: 0, y: 18 },
@@ -67,11 +67,7 @@ function formatLastUpdated(date: Date) {
 
 export default function DashboardHome() {
   const navigate = useNavigate();
-  const { stats, loading, error, isRealtimeConnected, lastUpdated } = useDashboardData();
-  const { freshness } = useDataFreshness();
-  // "Live" only when the connection is up AND at least one metric is current.
-  const allStale = !!freshness && freshness.metrics_with_data > 0 && freshness.stale_count === freshness.metrics_with_data;
-
+  const { stats, loading, error, freshness, lastUpdated } = useDashboardData();
   if (loading) {
     return (
       <div className="space-y-6 animate-pulse">
@@ -169,17 +165,7 @@ export default function DashboardHome() {
           <div>
             <div className="flex items-center gap-3 mb-1.5">
               <h1 className="text-2xl font-semibold text-white tracking-[-0.02em]">Operations Intelligence</h1>
-              {allStale && freshness?.newest_at ? (
-                <div className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-400/15 border border-amber-300/30 rounded-full">
-                  <i aria-hidden="true" className="ri-time-line text-amber-300 text-xs"></i>
-                  <span className="text-xs font-semibold text-amber-200">Data from {shortDate(freshness.newest_at)}</span>
-                </div>
-              ) : isRealtimeConnected && stats.totalMetrics > 0 && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/15 border border-emerald-400/30 rounded-full">
-                  <div aria-hidden="true" className="w-1.5 h-1.5 bg-emerald-400 rounded-full"></div>
-                  <span className="text-xs font-semibold text-emerald-300">Live</span>
-                </div>
-              )}
+              <span className="text-xs text-white/80">{stats.coverage}</span>
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-white/65 text-sm">
               <span>{new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
@@ -188,7 +174,7 @@ export default function DashboardHome() {
                 <i className="ri-time-line"></i>
                 {freshness?.newest_at
                   ? `Latest reading ${timeAgo(freshness.newest_at)}`
-                  : `Refreshed ${formatLastUpdated(lastUpdated)}`}
+                  : `Dashboard refreshed ${formatLastUpdated(lastUpdated)}`}
               </span>
             </div>
             {/* Quick stats row */}
@@ -225,13 +211,13 @@ export default function DashboardHome() {
         {[
           {
             title: 'Total Metrics', value: stats.totalMetrics,
-            subtitle: 'Tracked across all processes', icon: 'ri-line-chart-line',
+            subtitle: 'Configured in this workspace', icon: 'ri-line-chart-line',
             iconBg: 'bg-slate-800', accent: 'bg-slate-300',
-            trend: stats.totalMetrics > 0 ? { value: `${stats.totalMetrics} active`, up: true } : null,
+            trend: null,
           },
           {
             title: 'Active Alerts', value: stats.activeAlerts,
-            subtitle: stats.activeAlerts > 0 ? 'Require attention' : stats.totalMetrics === 0 ? 'Nothing measured yet' : 'All systems normal',
+            subtitle: stats.activeAlerts > 0 ? 'Require attention' : stats.totalMetrics === 0 ? 'Nothing measured yet' : 'No open alerts',
             icon: 'ri-alert-line',
             iconBg: stats.activeAlerts > 0 ? 'bg-red-600' : 'bg-slate-800',
             accent: stats.activeAlerts > 0 ? 'bg-red-500' : 'bg-slate-300',
@@ -241,7 +227,7 @@ export default function DashboardHome() {
             title: 'Avg KPI Health', value: scoredCount > 0 ? `${stats.avgMetricValue.toFixed(1)}%` : '—',
             subtitle: scoredCount > 0
               ? `Attainment across ${scoredCount} metric${scoredCount === 1 ? '' : 's'} with targets`
-              : 'Set targets on metrics to score their health',
+              : 'No current readings with scoreable targets',
             icon: 'ri-speed-up-line',
             iconBg: 'bg-slate-800', accent: 'bg-slate-300',
             trend: null,
@@ -278,7 +264,7 @@ export default function DashboardHome() {
               </div>
               <div>
                 <h2 className="text-base font-semibold text-white leading-tight">AI Alerts</h2>
-                <p className="text-brand-300 text-xs">Live intelligence feed</p>
+                <p className="text-brand-300 text-xs">Workspace activity</p>
               </div>
             </div>
 
@@ -338,8 +324,8 @@ export default function DashboardHome() {
                   <div className="w-8 h-8 bg-emerald-400/20 rounded-premium flex items-center justify-center mx-auto mb-2">
                     <i className="ri-checkbox-circle-line text-emerald-300 text-lg"></i>
                   </div>
-                  <p className="text-white text-xs font-bold">{stats.totalMetrics === 0 ? 'Nothing to watch yet' : 'All Systems Normal'}</p>
-                  <p className="text-slate-500 text-sm mt-0.5">{stats.totalMetrics === 0 ? 'Alerts start once metrics have readings' : 'No active alerts'}</p>
+                  <p className="text-white text-xs font-bold">{stats.totalMetrics === 0 ? 'Nothing to watch yet' : 'No open alerts'}</p>
+                  <p className="text-slate-500 text-sm mt-0.5">{stats.totalMetrics === 0 ? 'Alerts start once metrics have readings' : 'Check reading coverage before assessing performance.'}</p>
                 </div>
               )}
             </div>

@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react';
+import type { DataFreshness } from './useDataFreshness';
+import { coverage, currentReading, validReading, type Reading } from '../lib/reporting';
+import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { lowerIsBetter } from '../services/aiEngine';
 import { metricHealthPct, summarizeHealth } from '../lib/metricHealth';
@@ -46,6 +48,7 @@ export interface KPIHealthItem {
 
 export interface DashboardStats {
   totalMetrics: number;
+  coverage: string;
   activeAlerts: number;
   completedActions: number;
   avgMetricValue: number;
@@ -118,6 +121,7 @@ export function useDashboardData() {
   const { user, organizationId } = useAuth();
   const [stats, setStats] = useState<DashboardStats>({
     totalMetrics: 0,
+    coverage: 'Coverage unavailable',
     activeAlerts: 0,
     completedActions: 0,
     avgMetricValue: 0,
@@ -135,8 +139,12 @@ export function useDashboardData() {
   const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
 
+  const [freshness, setFreshness] = useState<DataFreshness | null>(null);
+  const request = useRef(0);
   const fetchDashboardData = async () => {
+    const id = ++request.current;
     if (!organizationId) {
+      setError('Choose a workspace to load its metrics.');
       setLoading(false);
       return;
     }
@@ -144,13 +152,15 @@ export function useDashboardData() {
     try {
       // --- Counts ---
       const [
-        { count: metricsCount },
-        { count: alertsCount },
+        freshnessResult,
+        { count: metricsCount, error: metricError },
+        { count: alertsCount, error: alertError },
         { count: actionsCount },
         { count: anomaliesCount },
         { count: pendingRecsCount },
         { count: forecastsCount },
       ] = await Promise.all([
+        supabase.rpc('ss_data_freshness', { p_org: organizationId }),
         supabase.from('metrics').select('*', { count: 'exact', head: true }).eq('organization_id', organizationId),
         supabase.from('alerts').select('*', { count: 'exact', head: true }).eq('organization_id', organizationId).not('status', 'in', '(resolved,dismissed)'),
         supabase.from('action_items').select('*', { count: 'exact', head: true }).eq('organization_id', organizationId).eq('status', 'completed'),
@@ -159,11 +169,17 @@ export function useDashboardData() {
         supabase.from('forecasts').select('*', { count: 'exact', head: true }).eq('organization_id', organizationId).eq('status', 'completed'),
       ]);
 
+      const freshness = freshnessResult.error ? null : freshnessResult.data as DataFreshness | null;
+      if (metricError || alertError || metricsCount == null || alertsCount == null) {
+        throw metricError || alertError || new Error('Metric or alert count unavailable');
+      }
+
       // --- Avg metric value ---
-      const { data: metricsWithData } = await supabase
+      const { data: metricsWithData, error: definitionsError } = await supabase
         .from('metrics')
         .select('id, name, unit, target_value, current_value, category')
         .eq('organization_id', organizationId);
+      if (definitionsError) throw definitionsError;
       const oracleConnection = readSmartConnectionResult();
       const hasPersistedOracleMetrics = (metricsWithData || []).some((metric: any) =>
         ORACLE_PLATFORM_METRIC_NAMES.includes(metric.name)
@@ -178,6 +194,7 @@ export function useDashboardData() {
       const recentMetrics: DashboardStats['recentMetrics'] = [];
       let avgValue = 0;
       let healthScoredCount = 0;
+      const latest = new Map<string, Reading>();
 
       if (metricsWithData && metricsWithData.length > 0) {
         const prioritizedMetrics = [...metricsWithData].sort((a: any, b: any) => {
@@ -189,18 +206,19 @@ export function useDashboardData() {
 
         await Promise.all(
           prioritizedMetrics.map(async (metric: any) => {
-            const { data: metricRows } = await supabase
+            const { data: metricRows, error: readingsError } = await supabase
               .from('metric_data')
               .select('id, metric_id, value, timestamp, source')
               .eq('metric_id', metric.id)
               .order('timestamp', { ascending: false })
               .limit(180);
 
+            if (readingsError) throw readingsError;
             metricPointsById.set(
               metric.id,
-              (metricRows || []).map((row: any) => ({
+              (metricRows || []).filter(row => validReading(row)).map((row: any) => ({
                 id: row.id,
-                value: Number(row.value) || 0,
+                value: Number(row.value),
                 timestamp: row.timestamp,
                 source: row.source || undefined,
               }))
@@ -208,6 +226,9 @@ export function useDashboardData() {
           })
         );
 
+        for (const [metricId, rows] of metricPointsById) {
+          if (rows.length) latest.set(metricId, rows[0]);
+        }
         const recentMetricEntries = prioritizedMetrics
           .flatMap((metric: any) =>
             (metricPointsById.get(metric.id) || []).slice(0, 1).map((point) => ({
@@ -335,6 +356,8 @@ export function useDashboardData() {
               });
             }
 
+            // Keep historical charts visible, but never rate an unverified series.
+            if (currentReading(points[points.length - 1], freshness?.metrics?.[metric.id]) === null) return;
             const latestProvenance = points[points.length - 1]?.source
               ? String(points[points.length - 1].source)
               : '';
@@ -369,9 +392,9 @@ export function useDashboardData() {
           })
         );
 
-        // Health covers every metric with a target, not just the ones charted above.
+        // Score verified observations only, independently of the chart selection.
         const health = summarizeHealth(
-          metricsWithData.map((metric: any) => ({ name: metric.name, current: metric.current_value, target: metric.target_value })),
+          metricsWithData.map((metric: any) => ({ name: metric.name, current: currentReading(latest.get(metric.id), freshness?.metrics?.[metric.id]), target: metric.target_value })),
         );
         avgValue = health.pct ?? 0;
         healthScoredCount = health.count;
@@ -390,45 +413,10 @@ export function useDashboardData() {
           );
         }
 
-        if (kpiHealthGrid.length === 0) {
-          kpiHealthGrid.push(
-            ...oraclePlatformMetrics.map((metric) => {
-              const ratio = metric.targetValue > 0 ? (metric.currentValue / metric.targetValue) * 100 : 0;
-              return {
-                id: metric.id,
-                name: metric.name,
-                unit: metric.unit,
-                currentValue: metric.currentValue,
-                targetValue: metric.targetValue,
-                trend: 'stable' as const,
-                trendPct: 0,
-                healthPct: metric.targetValue > 0 ? Math.min(100, ratio) : null,
-                lowerIsBetter: lowerIsBetter(metric.name),
-                status: (metric.targetValue > 0 ? (ratio >= 90 ? 'on-track' : ratio >= 70 ? 'at-risk' : 'critical') : 'no-target') as KPIHealthItem['status'],
-                sparkline: [metric.currentValue],
-                category: metric.category,
-                historyPoints: 1,
-                lastTimestamp: metric.timestamp,
-                evidenceSummary: metric.evidenceSummary,
-                lineageSummary: metric.lineageSummary,
-                provenanceSummary: metric.provenanceSummary,
-              };
-            })
-          );
-        }
-
-        if (avgValue === 0) {
-          avgValue = Math.round(
-            oraclePlatformMetrics.reduce((sum, metric) => {
-              const ratio = metric.targetValue > 0 ? (metric.currentValue / metric.targetValue) * 100 : 0;
-              return sum + Math.min(100, Math.max(0, ratio));
-            }, 0) / oraclePlatformMetrics.length
-          );
-        }
       }
 
       // --- Recent alerts ---
-      const { data: recentAlertsData } = await supabase
+      const { data: recentAlertsData, error: recentError } = await supabase
         .from('alerts')
         .select('id, title, severity, status, created_at')
         .eq('organization_id', organizationId)
@@ -436,8 +424,12 @@ export function useDashboardData() {
         .order('created_at', { ascending: false })
         .limit(5);
 
+      if (recentError) throw recentError;
+      if (request.current !== id) return;
+      setFreshness(freshness);
       setStats({
-        totalMetrics: (metricsCount || 0) + oraclePlatformMetrics.length,
+        totalMetrics: metricsCount ?? 0,
+        coverage: coverage(metricsCount ?? 0, freshness?.metrics, latest),
         activeAlerts: alertsCount || 0,
         completedActions: actionsCount || 0,
         avgMetricValue: avgValue,
@@ -454,14 +446,17 @@ export function useDashboardData() {
       setLastUpdated(new Date());
       setError(null);
     } catch (err) {
+      if (request.current !== id) return;
       console.error('Error fetching dashboard data:', err);
       setError('Failed to load dashboard data');
     } finally {
-      setLoading(false);
+      if (request.current === id) setLoading(false);
     }
   };
 
   useEffect(() => {
+    setLoading(true);
+    setFreshness(null);
     fetchDashboardData();
 
     if (!organizationId) return;
@@ -485,6 +480,7 @@ export function useDashboardData() {
       .subscribe();
 
     return () => {
+      request.current++;
       supabase.removeChannel(metricDataChannel);
       supabase.removeChannel(alertsChannel);
       supabase.removeChannel(actionsChannel);
@@ -508,6 +504,7 @@ export function useDashboardData() {
 
   return {
     stats,
+    freshness,
     loading,
     error,
     refetch: fetchDashboardData,

@@ -418,8 +418,8 @@ const AnalyzePage = () => {
       }
 
       const rows = selected.map(item => ({
-        title: `Address Root Cause: ${item.variable}`,
-        description: `Root cause identified in Analyze Phase for project "${selectedProject}". Statistical evidence: Coefficient ${item.coefficient > 0 ? '+' : ''}${item.coefficient.toFixed(2)}, p-value = ${item.pValue.toFixed(4)}, Significance: ${item.significance}, Impact Level: ${item.impactLevel}. Develop and implement targeted improvement actions to address this factor.`,
+        title: `Investigate association with ${item.variable}`,
+        description: `Potential association identified in Analyze Phase for project "${selectedProject}". Statistical evidence: Coefficient ${item.coefficient > 0 ? '+' : ''}${item.coefficient.toFixed(2)}, p-value = ${item.pValue.toFixed(4)}, Significance: ${item.significance}, Impact Level: ${item.impactLevel}. Check for confounders and validate the relationship before changing the process.`,
         status: 'open' as const,
         priority: item.priority,
         category: 'Root Cause Analysis',
@@ -461,7 +461,7 @@ const AnalyzePage = () => {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
             <div>
               <h1 className="text-4xl font-bold text-slate-900 mb-2">Analyze Phase</h1>
-              <p className="text-slate-600">Advanced Regression & Causal Intelligence</p>
+              <p className="text-slate-600">Regression and statistical associations</p>
             </div>
 
             {/* DMAIC back link badge — only shown when arriving from DMAIC */}
@@ -1059,7 +1059,7 @@ tooltip="Information criteria for comparing models of this outcome with differen
           )}
         </motion.div>
 
-        {/* Root Cause Bridge */}
+        {/* Factors to investigate */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -1070,11 +1070,11 @@ tooltip="Information criteria for comparing models of this outcome with differen
             <div>
               <h2 className="text-xl font-bold text-slate-900 mb-2 flex items-center gap-2">
                 <i className="ri-links-line text-amber-600"></i>
-                Root Cause Bridge
+                Factors to investigate
               </h2>
               <p className="text-sm text-slate-600">
                 {coefficientData.some((d) => d.pValue < 0.05)
-                  ? 'Drivers with a statistically significant link to the outcome are ready for the Improve phase.'
+                  ? 'These statistical associations need investigation. Regression alone cannot establish cause and effect.'
                   : 'No driver has a statistically significant link yet. Treat these as leads to investigate, not confirmed root causes.'}
               </p>
             </div>
@@ -1107,12 +1107,12 @@ tooltip="Information criteria for comparing models of this outcome with differen
           </div>
 
           <div className="grid grid-cols-2 gap-4 mt-6">
-            {topDrivers.map((driver, index) => (
+            {topDrivers.map((driver) => (
             <div key={driver.variable} className="p-4 bg-white rounded-xl border border-amber-200">
               <div className="flex items-center justify-between mb-2">
                 <span className="font-semibold text-slate-900">{driver.variable}</span>
                 <span className={`px-3 py-1 text-xs font-semibold rounded-full border ${driver.pValue >= 0.05 ? 'bg-slate-100 text-slate-600 border-slate-300' : driver.impactLevel === 'High' ? 'bg-rose-100 text-rose-700 border-rose-300' : 'bg-blue-100 text-blue-700 border-blue-300'}`}>
-                  {driver.pValue >= 0.05 ? 'Not significant yet' : index === 0 || driver.impactLevel === 'High' ? 'Likely root cause' : 'Contributing factor'}
+                  {driver.pValue >= 0.05 ? 'Not significant yet' : 'Statistical association'}
                 </span>
               </div>
               <div className="text-sm text-slate-600">Coefficient: {driver.coefficient >= 0 ? '+' : ''}{driver.coefficient.toFixed(2)} | p = {driver.pValue.toFixed(4)} | {driver.impactLevel} Impact</div>
@@ -1331,7 +1331,7 @@ tooltip="Information criteria for comparing models of this outcome with differen
                           </div>
                           <div>
                             <h2 className="text-xl font-bold text-white">Send to Action Tracker</h2>
-                            <p className="text-teal-100 text-sm mt-0.5">Create action items from validated root causes</p>
+                            <p className="text-teal-100 text-sm mt-0.5">Create tasks to investigate these associations</p>
                           </div>
                         </div>
                         {!sendingToTracker && (
@@ -1356,7 +1356,7 @@ tooltip="Information criteria for comparing models of this outcome with differen
 
                           {/* Root cause items list */}
                           <div className="space-y-3">
-                            <p className="text-sm font-semibold text-slate-700">Select root causes to send as action items:</p>
+                            <p className="text-sm font-semibold text-slate-700">Select factors to investigate:</p>
                             {trackerItems.map((item, idx) => (
                               <div
                                 key={item.variable}
@@ -1500,7 +1500,7 @@ tooltip="Information criteria for comparing models of this outcome with differen
                           {trackerSentCount} Action{trackerSentCount !== 1 ? 's' : ''} Created!
                         </h3>
                         <p className="text-slate-600 text-sm mb-8 max-w-sm">
-                          Root causes from <strong>{selectedProject}</strong> have been added to the Action Tracker for assignment and follow-up.
+                          Investigation tasks from <strong>{selectedProject}</strong> have been added to the Action Tracker for assignment and follow-up.
                         </p>
                         <div className="flex items-center gap-3">
                           <button

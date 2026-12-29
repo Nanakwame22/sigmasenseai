@@ -197,7 +197,7 @@ export default function KPIHealthGrid({ items }: KPIHealthGridProps) {
         </div>
         <div>
           <p className="text-gray-500 font-medium text-sm">No KPI data yet</p>
-          <p className="text-gray-400 text-xs mt-1">Add metrics with targets to see health status</p>
+          <p className="text-gray-400 text-xs mt-1">Check for current readings and configured targets</p>
         </div>
         <Link
           to="/dashboard/metrics"
